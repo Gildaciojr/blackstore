@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
+import { adminCustomerSelect } from './admin-customer.select';
 
 @Controller('admin/orders')
 @UseGuards(AdminJwtGuard)
@@ -17,7 +18,7 @@ export class AdminOrdersController {
             variant: true,
           },
         },
-        customer: true,
+        customer: { select: adminCustomerSelect },
         address: true,
         payment: true,
       },
@@ -38,7 +39,7 @@ export class AdminOrdersController {
             variant: true,
           },
         },
-        customer: true,
+        customer: { select: adminCustomerSelect },
         address: true,
         payment: true,
       },

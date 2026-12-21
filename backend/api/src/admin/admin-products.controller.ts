@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
+  Get,
   Param,
   Patch,
   Post,
@@ -61,6 +63,78 @@ export class AdminProductsController {
 
     if (sizes.length !== uniqueSizes.size) {
       throw new BadRequestException('Não é permitido repetir tamanhos nas variantes');
+    }
+  }
+
+  /**
+   * Leitura administrativa: estoque físico e reservado, sem o desconto de
+   * reservas aplicado à rota pública /products.
+   */
+  @Get()
+  findAll() {
+    return this.prisma.product.findMany({
+      include: {
+        category: true,
+        medias: true,
+        variants: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
+
+  /**
+   * Decide se o estoque físico deve ser gravado. Pedir o valor atual não é uma
+   * alteração. Qualquer outro valor só é aceito quando o cliente informa o
+   * estoque que leu e ele ainda é o atual.
+   */
+  private changesStock(
+    label: string,
+    requested: number,
+    expected: number | undefined,
+    current: number,
+    reserved: number,
+  ) {
+    // O painel devolveu o que leu: não houve intenção de alterar.
+    if (expected !== undefined && requested === expected) {
+      return false;
+    }
+
+    if (expected === undefined) {
+      if (requested === current) {
+        return false;
+      }
+
+      throw new ConflictException(
+        `Não é possível alterar o estoque ${label} sem informar o valor lido antes da edição. Atualize a página do painel e abra o produto novamente.`,
+      );
+    }
+
+    if (expected !== current) {
+      throw this.staleStock(label, current);
+    }
+
+    if (requested < reserved) {
+      throw new BadRequestException(
+        `O estoque ${label} não pode ser menor que as ${reserved} unidade(s) reservada(s)`,
+      );
+    }
+
+    return requested !== current;
+  }
+
+  private staleStock(label: string, current: number) {
+    return new ConflictException(
+      `O estoque ${label} mudou enquanto o produto era editado (agora: ${current}). Abra o produto novamente.`,
+    );
+  }
+
+  private requireIntent(removedVariants: unknown[] | undefined) {
+    if (removedVariants === undefined) {
+      throw new ConflictException(
+        'Esta versão do painel não pode alterar o estoque por tamanho. Atualize a página e abra o produto novamente.',
+      );
     }
   }
 
@@ -139,6 +213,7 @@ export class AdminProductsController {
     }
 
     this.validateVariants(dto.variants);
+    this.validateVariants(dto.removedVariants);
 
     const slug = await this.getUniqueSlug(dto.slug || dto.name || existingForSlug.slug, id);
 
@@ -178,14 +253,43 @@ export class AdminProductsController {
         categoryId,
         medias,
         variants,
+        expectedStock,
+        removedVariants,
       } = dto;
 
       const variantsProvided = variants !== undefined;
 
-      let nextPhysicalStock = current.stock;
-      let nextReservedStock = current.reservedStock;
+      /**
+       * undefined = o estoque não mudou e não é gravado. reservedStock nunca é
+       * escrito aqui: pertence ao checkout e ao ciclo de pagamento.
+       */
+      let nextPhysicalStock: number | undefined;
 
-      if (variantsProvided) {
+      const removedBySize = new Map(
+        (removedVariants ?? []).map((variant) => [variant.size, variant.expectedStock]),
+      );
+
+      if (removedBySize.size > 0) {
+        if (!variants) {
+          throw new BadRequestException('A remoção de tamanhos exige o campo variants');
+        }
+
+        if (variants.some((variant) => removedBySize.has(variant.size))) {
+          throw new BadRequestException(
+            'Um tamanho não pode ser alterado e removido ao mesmo tempo',
+          );
+        }
+
+        for (const size of removedBySize.keys()) {
+          if (!current.variants.some((variant) => variant.size === size)) {
+            throw new ConflictException(
+              `O tamanho ${size} não existe neste produto. Abra o produto novamente.`,
+            );
+          }
+        }
+      }
+
+      if (variantsProvided && (current.variants.length > 0 || (variants ?? []).length > 0)) {
         const incomingVariants = variants ?? [];
 
         /**
@@ -223,6 +327,17 @@ export class AdminProductsController {
             );
           }
 
+          // Criar variações substitui o estoque do produto: exige a leitura atual.
+          if (expectedStock === undefined) {
+            throw new ConflictException(
+              'Para criar variações, informe o estoque lido antes da edição. Atualize a página do painel e abra o produto novamente.',
+            );
+          }
+
+          if (expectedStock !== current.stock) {
+            throw this.staleStock('do produto', current.stock);
+          }
+
           await tx.productVariant.createMany({
             data: incomingVariants.map((variant) => ({
               productId: id,
@@ -232,33 +347,63 @@ export class AdminProductsController {
           });
 
           nextPhysicalStock = incomingVariants.reduce((sum, variant) => sum + variant.stock, 0);
-          nextReservedStock = 0;
         } else if (current.variants.length > 0) {
+          // Leitura feita quando o produto ainda não tinha variações.
+          if (expectedStock !== undefined) {
+            throw new ConflictException(
+              'As variações deste produto mudaram enquanto ele era editado. Abra o produto novamente.',
+            );
+          }
+
           /**
            * Produto já possui variantes.
            *
            * Preservamos os IDs existentes e atualizamos por tamanho.
            */
           const incomingBySize = new Map(
-            incomingVariants.map((variant) => [variant.size, variant.stock]),
+            incomingVariants.map((variant) => [variant.size, variant]),
           );
 
           const currentBySize = new Map(current.variants.map((variant) => [variant.size, variant]));
 
-          for (const currentVariant of current.variants) {
-            const incomingStock = incomingBySize.get(currentVariant.size);
+          let variantsChanged = false;
 
-            /**
-             * Tamanho removido do formulário.
-             *
-             * Não apagamos a linha: zeramos o estoque para preservar
-             * referências históricas.
-             */
-            if (incomingStock === undefined) {
+          for (const currentVariant of current.variants) {
+            const incoming = incomingBySize.get(currentVariant.size);
+            const label = `do tamanho ${currentVariant.size}`;
+
+            if (incoming === undefined) {
+              const expected = removedBySize.get(currentVariant.size);
+
+              /**
+               * Ausente sem remoção declarada: não modificado. Pode ter sido
+               * cadastrado por outro administrador depois desta leitura.
+               */
+              if (expected === undefined) {
+                // Clientes antigos removiam omitindo o tamanho: recusar em vez de ignorar.
+                if (removedVariants === undefined && currentVariant.stock > 0) {
+                  this.requireIntent(removedVariants);
+                }
+
+                continue;
+              }
+
+              /**
+               * Remoção intencional. Não apagamos a linha: zeramos o estoque
+               * para preservar referências históricas.
+               */
+              if (expected !== currentVariant.stock) {
+                throw this.staleStock(label, currentVariant.stock);
+              }
+
               if (currentVariant.reservedStock > 0) {
                 throw new BadRequestException(
                   `Não é possível remover o tamanho ${currentVariant.size} enquanto existem ${currentVariant.reservedStock} unidade(s) reservada(s)`,
                 );
+              }
+
+              if (currentVariant.stock === 0) {
+                continue;
               }
 
               await tx.productVariant.update({
@@ -269,24 +414,34 @@ export class AdminProductsController {
                   stock: 0,
                 },
               });
+              variantsChanged = true;
 
               continue;
             }
 
-            if (incomingStock < currentVariant.reservedStock) {
-              throw new BadRequestException(
-                `O estoque do tamanho ${currentVariant.size} não pode ser menor que as ${currentVariant.reservedStock} unidade(s) reservada(s)`,
-              );
+            if (
+              !this.changesStock(
+                label,
+                incoming.stock,
+                incoming.expectedStock,
+                currentVariant.stock,
+                currentVariant.reservedStock,
+              )
+            ) {
+              continue;
             }
+
+            this.requireIntent(removedVariants);
 
             await tx.productVariant.update({
               where: {
                 id: currentVariant.id,
               },
               data: {
-                stock: incomingStock,
+                stock: incoming.stock,
               },
             });
+            variantsChanged = true;
           }
 
           const newVariants = incomingVariants.filter(
@@ -294,6 +449,15 @@ export class AdminProductsController {
           );
 
           if (newVariants.length > 0) {
+            this.requireIntent(removedVariants);
+
+            // Valor esperado indica um tamanho que o cliente acredita já existir.
+            if (newVariants.some((variant) => variant.expectedStock !== undefined)) {
+              throw new ConflictException(
+                'As variações deste produto mudaram enquanto ele era editado. Abra o produto novamente.',
+              );
+            }
+
             await tx.productVariant.createMany({
               data: newVariants.map((variant) => ({
                 productId: id,
@@ -301,60 +465,39 @@ export class AdminProductsController {
                 stock: variant.stock,
               })),
             });
+            variantsChanged = true;
           }
 
-          /**
-           * Todas as variantes omitidas ficaram com stock = 0.
-           * Portanto o total físico passa a ser exatamente a soma enviada.
-           */
-          nextPhysicalStock = incomingVariants.reduce((sum, variant) => sum + variant.stock, 0);
+          /** O agregado só é recalculado quando alguma variação mudou. */
+          if (variantsChanged) {
+            const aggregate = await tx.productVariant.aggregate({
+              where: { productId: id },
+              _sum: { stock: true },
+            });
 
-          nextReservedStock = current.variants.reduce(
-            (sum, variant) => sum + variant.reservedStock,
-            0,
-          );
-        } else {
-          /**
-           * Produto continua sem variantes.
-           */
-          const physicalStock = requestedStock ?? current.stock;
-
-          if (physicalStock < current.reservedStock) {
-            throw new BadRequestException(
-              `O estoque não pode ser menor que as ${current.reservedStock} unidade(s) reservada(s)`,
-            );
+            nextPhysicalStock = aggregate._sum.stock ?? 0;
           }
-
-          nextPhysicalStock = physicalStock;
-          nextReservedStock = current.reservedStock;
         }
       } else if (current.variants.length > 0) {
-        /**
-         * Produto com variantes, mas a requisição não alterou variantes.
-         *
-         * Ignoramos dto.stock para impedir que Product.stock seja
-         * desincronizado das variantes.
-         */
-        nextPhysicalStock = current.variants.reduce((sum, variant) => sum + variant.stock, 0);
-
-        nextReservedStock = current.variants.reduce(
-          (sum, variant) => sum + variant.reservedStock,
-          0,
-        );
-      } else {
-        /**
-         * Produto sem variantes.
-         */
-        const physicalStock = requestedStock ?? current.stock;
-
-        if (physicalStock < current.reservedStock) {
-          throw new BadRequestException(
-            `O estoque não pode ser menor que as ${current.reservedStock} unidade(s) reservada(s)`,
+        // Produto com variações: o total não é editável diretamente.
+        if (requestedStock !== undefined && requestedStock !== current.stock) {
+          throw new ConflictException(
+            'O estoque deste produto é definido por tamanho. Abra o produto novamente.',
           );
         }
-
-        nextPhysicalStock = physicalStock;
-        nextReservedStock = current.reservedStock;
+      } else if (requestedStock !== undefined) {
+        /** Produto sem variantes. */
+        if (
+          this.changesStock(
+            'do produto',
+            requestedStock,
+            expectedStock,
+            current.stock,
+            current.reservedStock,
+          )
+        ) {
+          nextPhysicalStock = requestedStock;
+        }
       }
 
       if (medias !== undefined) {
@@ -378,13 +521,7 @@ export class AdminProductsController {
           categoryId,
           slug,
 
-          /**
-           * Estes dois valores são sempre derivados da realidade física
-           * e das reservas, nunca confiados diretamente ao painel quando
-           * existem variantes.
-           */
           stock: nextPhysicalStock,
-          reservedStock: nextReservedStock,
 
           medias:
             medias && medias.length > 0

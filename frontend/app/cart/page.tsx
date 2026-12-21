@@ -68,11 +68,6 @@ export default function CartPage() {
     setZip(value);
   }
 
-  // 🔥 FRETE GRÁTIS
-  const FREE_SHIPPING_THRESHOLD = 299;
-  const subtotalValue = subtotal();
-  const remainingForFreeShipping = FREE_SHIPPING_THRESHOLD - subtotalValue;
-
   if (items.length === 0) {
     return (
       <section className="pt-32 pb-24 text-center px-6">
@@ -104,30 +99,6 @@ export default function CartPage() {
       <h1 className="text-3xl md:text-5xl tracking-widest uppercase mb-10 bs-title">
         Seu carrinho
       </h1>
-
-      {/* 🔥 FRETE BAR */}
-      <div className="mb-10">
-        <div className="flex justify-between text-xs text-white/60 mb-2 uppercase tracking-widest">
-          <span>Frete grátis</span>
-          <span>
-            {remainingForFreeShipping > 0
-              ? `Faltam R$ ${remainingForFreeShipping.toFixed(2)}`
-              : "Você desbloqueou"}
-          </span>
-        </div>
-
-        <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-[var(--gold)] transition-all duration-500"
-            style={{
-              width: `${Math.min(
-                (subtotalValue / FREE_SHIPPING_THRESHOLD) * 100,
-                100,
-              )}%`,
-            }}
-          />
-        </div>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
         {/* ITENS */}

@@ -1,6 +1,7 @@
 import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
+import { adminCustomerSelect } from './admin-customer.select';
 
 @Controller('admin/customers')
 @UseGuards(AdminJwtGuard)
@@ -13,7 +14,8 @@ export class AdminCustomersController {
   @Get()
   async findAll() {
     const customers = await this.prisma.customer.findMany({
-      include: {
+      select: {
+        ...adminCustomerSelect,
         orders: true,
       },
       orderBy: {
@@ -39,7 +41,8 @@ export class AdminCustomersController {
   getOne(@Param('id') id: string) {
     return this.prisma.customer.findUnique({
       where: { id },
-      include: {
+      select: {
+        ...adminCustomerSelect,
         addresses: true,
         orders: {
           include: {

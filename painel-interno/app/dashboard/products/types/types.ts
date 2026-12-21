@@ -6,6 +6,7 @@ export type ProductVariant = {
   id?: string;
   size: "PP" | "P" | "M" | "G" | "GG";
   stock: number;
+  reservedStock?: number;
 };
 
 export type Product = {
@@ -16,6 +17,7 @@ export type Product = {
   price: number;
   oldPrice?: number | null;
   stock: number;
+  reservedStock?: number;
   image: string;
   categoryId: string;
 

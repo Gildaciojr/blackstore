@@ -2,6 +2,7 @@
 
 import { apiFetch } from "@/lib/api";
 import { Order } from "../types/types";
+import { soldSizeLabel } from "../items";
 
 type Props = {
   order: Order | null;
@@ -309,6 +310,18 @@ export default function OrderDetails({
                   <div className="min-w-0">
 
                     <p className="break-words">{item.product.name}</p>
+
+                    {soldSizeLabel(item) && (
+                      <p className="text-sm mt-1 text-[var(--gold)]">
+                        Tamanho: {soldSizeLabel(item)}
+                      </p>
+                    )}
+
+                    {item.variantId && (
+                      <p className="text-xs text-white/40 mt-1 break-all">
+                        Variação: {item.variantId.slice(0, 8)}
+                      </p>
+                    )}
 
                     <p className="text-sm text-white/50 mt-1">
                       Quantidade: {item.quantity}

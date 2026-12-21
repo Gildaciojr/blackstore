@@ -8,6 +8,9 @@ export type OrderItem = {
   id: string;
   quantity: number;
   price: number;
+  /** Gravados no momento da compra; nulos em produtos sem variações. */
+  size?: string | null;
+  variantId?: string | null;
   product: OrderProduct;
 };
 

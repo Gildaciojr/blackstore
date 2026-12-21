@@ -7,6 +7,7 @@ import {
 import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { matchShippingQuote, quoteShipping } from '../shipping/shipping.rules';
 
 const orderDetails = {
   customer: {
@@ -227,14 +228,6 @@ export class OrdersService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const shippingPriceRaw = Number(data.shippingPrice || 0);
-
-        if (!Number.isFinite(shippingPriceRaw) || shippingPriceRaw < 0) {
-          throw new BadRequestException('Frete inválido');
-        }
-
-        const shippingPrice = Number(shippingPriceRaw.toFixed(2));
-
         const address = await tx.address.findFirst({
           where: {
             id: data.addressId,
@@ -245,6 +238,10 @@ export class OrdersService {
         if (!address) {
           throw new BadRequestException('Endereço inválido para este cliente');
         }
+
+        // Frete recalculado pelo CEP do endereço escolhido, antes de qualquer reserva.
+        const shipping = matchShippingQuote(await quoteShipping(tx, address.zipCode), data);
+        const shippingPrice = shipping.price;
 
         const cartItems = await tx.cartItem.findMany({
           where: {
@@ -297,9 +294,9 @@ export class OrdersService {
             couponId: coupon?.id ?? null,
             couponCode: coupon?.code ?? null,
             discount,
-            shippingMethod: data.shippingMethod,
-            shippingName: data.shippingName,
-            shippingDeadline: data.shippingDeadline,
+            shippingMethod: shipping.method,
+            shippingName: shipping.name,
+            shippingDeadline: shipping.deadline,
             status: 'pending',
           },
         });

@@ -14,6 +14,7 @@ import { apiFetch } from "@/lib/api";
 import OrderTable from "./components/OrderTable";
 import OrderDetails from "./components/OrderDetails";
 import { Order } from "./types/types";
+import { csvText, describeOrderItem } from "./items";
 
 type StatusFilter =
   | "all"
@@ -130,15 +131,24 @@ export default function OrdersPage() {
   }, [filteredOrders, page]);
 
   function exportOrdersCsv(): void {
-    const headers = ["pedido", "cliente", "email", "status", "total", "data"];
+    const headers = [
+      "pedido",
+      "cliente",
+      "email",
+      "status",
+      "total",
+      "data",
+      "itens",
+    ];
 
     const rows = filteredOrders.map((order) => [
-      order.id,
-      `${order.customer.name} ${order.customer.surname}`,
-      order.customer.email,
-      order.status,
+      csvText(order.id),
+      csvText(`${order.customer.name} ${order.customer.surname}`),
+      csvText(order.customer.email),
+      csvText(order.status),
       order.total.toFixed(2),
       new Date(order.createdAt).toLocaleDateString("pt-BR"),
+      csvText(order.items.map(describeOrderItem).join(" | ")),
     ]);
 
     const csv = [headers, ...rows]

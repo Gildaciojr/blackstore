@@ -658,6 +658,23 @@ export default function CheckoutPage() {
       const message =
         err instanceof Error ? err.message : "Erro ao finalizar checkout";
       alert(message);
+
+      // Frete recusado pelo servidor: busca as opções atuais do endereço.
+      // O carrinho é mantido e nenhum pedido foi criado.
+      if (/frete|método de entrega/i.test(message)) {
+        const address = addresses.find((item) => item.id === selectedAddress);
+
+        if (address) {
+          try {
+            await calculateShipping(normalizeZipCode(address.zipCode));
+            // Mantém o método que o cliente tinha escolhido, se ainda existir.
+            if (selectedShipping) selectShipping(selectedShipping.method);
+          } catch (shippingError) {
+            console.error("Erro ao atualizar o frete:", shippingError);
+          }
+        }
+      }
+
       setCheckoutLock(false);
       setLoading(false);
     } finally {

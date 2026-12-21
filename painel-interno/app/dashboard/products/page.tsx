@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Product } from "./types/types";
+import { stockChanges, type StockSnapshot } from "./stock";
 
 type Category = {
   id: string;
@@ -22,6 +23,7 @@ export default function ProductsPage() {
   const [uploading, setUploading] = useState(false);
 
   const uploadedImagesRef = useRef<string[]>([]);
+  const stockSnapshotRef = useRef<StockSnapshot | null>(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -40,6 +42,8 @@ export default function ProductsPage() {
   const [variants, setVariants] = useState<
     { size: "PP" | "P" | "M" | "G" | "GG"; stock: number }[]
   >([]);
+
+  const editingProduct = products.find((product) => product.id === editingId);
 
   function addVariant(size: "PP" | "P" | "M" | "G" | "GG") {
     setVariants((prev) => {
@@ -75,7 +79,7 @@ export default function ProductsPage() {
   }
 
   async function loadProducts() {
-    const data = await apiFetch<Product[]>("/products");
+    const data = await apiFetch<Product[]>("/admin/products");
     setProducts(data);
   }
 
@@ -176,6 +180,18 @@ export default function ProductsPage() {
           ? variants.reduce((sum, v) => sum + v.stock, 0)
           : Number(form.stock);
 
+      const stockFields =
+        editingId && stockSnapshotRef.current
+          ? stockChanges(
+              stockSnapshotRef.current,
+              Number(form.stock),
+              variants,
+            )
+          : {
+              stock: totalStock,
+              variants: variants.length > 0 ? variants : undefined,
+            };
+
       // 🔥 GARANTIA DE CONSISTÊNCIA
       const finalImages =
         uploadedImagesRef.current.length > 0
@@ -195,13 +211,11 @@ export default function ProductsPage() {
         // 🔥 NUNCA DEIXA QUEBRAR
         image: finalImages[0],
 
-        stock: totalStock,
+        ...stockFields,
         categoryId: form.categoryId,
 
         // 🔥 SÓ ENVIA SE EXISTIR
         medias: finalImages.length > 0 ? finalImages : undefined,
-
-        variants: variants.length > 0 ? variants : undefined,
       };
 
       console.log("🔥 PAYLOAD FINAL:", payload);
@@ -236,8 +250,13 @@ export default function ProductsPage() {
       setEditingId(null);
 
       await loadProducts();
-    } catch {
-      alert("Erro ao salvar produto");
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? `Erro ao salvar produto: ${error.message}`
+          : "Erro ao salvar produto",
+      );
+      await loadProducts();
     } finally {
       setSaving(false);
     }
@@ -245,6 +264,12 @@ export default function ProductsPage() {
 
   function handleEdit(product: Product) {
     setEditingId(product.id);
+
+    stockSnapshotRef.current = {
+      stock: product.stock,
+      variants:
+        product.variants?.map((v) => ({ size: v.size, stock: v.stock })) || [],
+    };
 
     const existingImages =
       product.medias?.map((m: { url: string }) => m.url) || [];
@@ -426,15 +451,27 @@ export default function ProductsPage() {
 
           <div>
             <label className="text-xs uppercase tracking-[0.2em] text-white/50 mb-1 block">
-              Estoque
+              {variants.length > 0
+                ? "Estoque físico (soma dos tamanhos)"
+                : "Estoque físico"}
             </label>
             <input
               type="number"
               name="stock"
-              value={form.stock}
+              value={
+                variants.length > 0
+                  ? variants.reduce((sum, v) => sum + v.stock, 0)
+                  : form.stock
+              }
+              disabled={variants.length > 0}
               onChange={handleChange}
               className="input"
             />
+            {editingProduct && variants.length === 0 && (
+              <p className="text-xs text-white/50 mt-1">
+                Reservado: {editingProduct.reservedStock ?? 0}
+              </p>
+            )}
           </div>
 
           <div>
@@ -503,6 +540,14 @@ export default function ProductsPage() {
                       className="input w-32"
                       placeholder="Estoque"
                     />
+
+                    {editingProduct && (
+                      <span className="text-xs text-white/50">
+                        Reservado:{" "}
+                        {editingProduct.variants?.find((o) => o.size === v.size)
+                          ?.reservedStock ?? 0}
+                      </span>
+                    )}
 
                     <button
                       type="button"
@@ -712,7 +757,10 @@ export default function ProductsPage() {
                   maximumFractionDigits: 2,
                 })}
               </span>
-              <span>{p.stock} un</span>
+              <span>
+                Físico {p.stock} · Reservado {p.reservedStock ?? 0} ·
+                Disponível {Math.max(0, p.stock - (p.reservedStock ?? 0))}
+              </span>
             </div>
 
             <div className="flex gap-4 items-center relative">
