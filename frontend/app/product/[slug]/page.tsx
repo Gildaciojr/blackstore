@@ -1,55 +1,65 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ShoppingBag, AlertCircle } from "lucide-react";
 import { useCart } from "@/store/cart";
 import { motion } from "framer-motion";
-import { apiFetch } from "@/lib/api";
-
-type Media = {
-  id: string;
-  type?: string;
-  title?: string | null;
-  url: string;
-  productId?: string | null;
-  createdAt?: string;
-};
-
-type Variant = {
-  id: string;
-  size: string;
-  stock: number;
-};
-
-type Product = {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string | null;
-  price: number;
-  oldPrice?: number | null;
-  image: string;
-  stock: number;
-  categoryId: string;
-  createdAt: string;
-  medias?: Media[];
-  variants?: Variant[];
-};
+import { API_URL } from "@/lib/api";
+import { parseProduct, type Product, type Variant } from "@/lib/parseProduct";
 
 type Props = {
-  params: {
+  params: Promise<{
     slug: string;
-  };
+  }>;
 };
 
+const REQUEST_TIMEOUT_MS = 10_000;
+
+type LoadResult =
+  | { slug: string; status: "ready"; product: Product }
+  | { slug: string; status: "not-found" }
+  | { slug: string; status: "error" };
+
+/**
+ * Retorna null quando o produto não existe. A API responde 200 com corpo
+ * vazio para um slug desconhecido, por isso o corpo é lido como texto.
+ */
+async function fetchProduct(
+  slug: string,
+  signal: AbortSignal,
+): Promise<Product | null> {
+  const response = await fetch(`${API_URL}/products/${slug}`, { signal });
+
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Erro na API (${response.status})`);
+
+  const body = await response.text();
+  if (!body) return null;
+
+  const data: unknown = JSON.parse(body);
+  if (data === null) return null;
+
+  const product = parseProduct(data);
+  if (!product) throw new Error("Resposta inválida da API");
+
+  return product;
+}
+
 export default function ProductPage({ params }: Props) {
+  const { slug } = use(params);
   const addItem = useCart((s) => s.addItem);
 
-  const [product, setProduct] = useState<Product | null>(null);
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
   const [selectedImage, setSelectedImage] = useState<string>("");
   const [sizeError, setSizeError] = useState(false);
+
+  // Um resultado de outro slug conta como "carregando".
+  const current = result?.slug === slug ? result : null;
+  const product = current?.status === "ready" ? current.product : null;
 
   function resolveImage(url: string) {
     if (!url) return "";
@@ -61,12 +71,21 @@ export default function ProductPage({ params }: Props) {
   }
 
   useEffect(() => {
-    if (!params?.slug) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let active = true;
 
     async function loadProduct() {
       try {
-        const data = await apiFetch<Product>(`/products/${params.slug}`);
-        setProduct(data);
+        const data = await fetchProduct(slug, controller.signal);
+        if (!active) return;
+
+        if (!data) {
+          setResult({ slug, status: "not-found" });
+          return;
+        }
+
+        setResult({ slug, status: "ready", product: data });
         setSelectedVariant(null);
 
         const mainImage = resolveImage(data.image);
@@ -76,12 +95,23 @@ export default function ProductPage({ params }: Props) {
 
         setSelectedImage(mediaImages[0] || mainImage);
       } catch (error) {
+        if (!active) return;
+
         console.error("Erro ao carregar produto:", error);
+        setResult({ slug, status: "error" });
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
     loadProduct();
-  }, [params?.slug]);
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [slug, attempt]);
 
   const galleryImages = useMemo(() => {
     if (!product) return [];
@@ -94,6 +124,47 @@ export default function ProductPage({ params }: Props) {
     const merged = [mainImage, ...mediaImages].filter(Boolean);
     return Array.from(new Set(merged));
   }, [product]);
+
+  if (current?.status === "not-found" || current?.status === "error") {
+    const isNotFound = current.status === "not-found";
+
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-black px-6 pt-24 pb-16 text-center">
+        <AlertCircle className="w-10 h-10 mb-4 text-[var(--gold)]" />
+        <h1 className="text-2xl md:text-3xl font-light text-white">
+          {isNotFound
+            ? "Produto não encontrado"
+            : "Não foi possível carregar o produto"}
+        </h1>
+        <p className="mt-3 max-w-sm text-sm text-white/60">
+          {isNotFound
+            ? "Esta peça não existe ou não está mais disponível."
+            : "Verifique sua conexão e tente novamente em instantes."}
+        </p>
+
+        <div className="mt-8 flex w-full max-w-xs flex-col gap-3 sm:max-w-md sm:flex-row">
+          {!isNotFound && (
+            <button
+              type="button"
+              onClick={() => {
+                setResult(null);
+                setAttempt((value) => value + 1);
+              }}
+              className="flex-1 rounded-full bg-[var(--gold)] px-8 py-4 text-xs font-medium uppercase tracking-[0.25em] text-black"
+            >
+              Tentar novamente
+            </button>
+          )}
+          <Link
+            href="/catalog"
+            className="flex-1 rounded-full border border-white/20 px-8 py-4 text-xs uppercase tracking-[0.25em] text-white/90 hover:border-[var(--gold)] hover:text-[var(--gold)]"
+          >
+            Ver catálogo
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!product) {
     return (

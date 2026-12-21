@@ -1,6 +1,7 @@
-import { Controller, Get, Post, Body } from '@nestjs/common';
+import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
 import { WeeklyBestSellersService } from './weekly-best-sellers.service';
 import { SetWeeklyBestSellersDto } from './dto/set-weekly-best-sellers.dto';
+import { AdminJwtGuard } from '../admin/guards/admin-jwt.guard';
 
 @Controller('weekly-best-sellers')
 export class WeeklyBestSellersController {
@@ -12,6 +13,7 @@ export class WeeklyBestSellersController {
   }
 
   @Post()
+  @UseGuards(AdminJwtGuard)
   async setRanking(@Body() data: SetWeeklyBestSellersDto[]) {
     return this.service.setRanking(data);
   }

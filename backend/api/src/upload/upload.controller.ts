@@ -3,19 +3,27 @@ import {
   Controller,
   Post,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { join } from 'path';
 import { UploadService } from './upload.service';
-import { imageFileFilter, productImageFilename } from './upload.utils';
+import { AdminJwtGuard } from '../admin/guards/admin-jwt.guard';
+import {
+  assertImageContent,
+  imageFileFilter,
+  MAX_IMAGE_SIZE_BYTES,
+  productImageFilename,
+} from './upload.utils';
 
 @Controller('upload')
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   @Post('product')
+  @UseGuards(AdminJwtGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
@@ -24,14 +32,16 @@ export class UploadController {
       }),
       fileFilter: imageFileFilter,
       limits: {
-        fileSize: 5 * 1024 * 1024,
+        fileSize: MAX_IMAGE_SIZE_BYTES,
       },
     }),
   )
-  uploadProductImage(@UploadedFile() file?: Express.Multer.File) {
+  async uploadProductImage(@UploadedFile() file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('Nenhum arquivo enviado.');
     }
+
+    await assertImageContent(file);
 
     console.log('📦 [UPLOAD]');
     console.log('FILENAME:', file.filename);

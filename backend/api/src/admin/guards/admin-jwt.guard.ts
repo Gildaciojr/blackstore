@@ -10,14 +10,24 @@ export class AdminJwtGuard implements CanActivate {
 
     const auth = request.headers.authorization;
 
-    if (!auth || typeof auth !== 'string') {
+    const secret = process.env.ADMIN_JWT_SECRET;
+
+    if (!auth?.startsWith('Bearer ') || !secret) {
       throw new UnauthorizedException();
     }
 
-    const token = auth.replace('Bearer ', '');
+    const token = auth.slice('Bearer '.length).trim();
 
     try {
-      jwt.verify(token, process.env.ADMIN_JWT_SECRET as string);
+      const payload = jwt.verify(token, secret);
+
+      /**
+       * Somente tokens emitidos pelo login administrativo (role "admin").
+       * Um token de cliente nunca concede acesso, mesmo com segredos iguais.
+       */
+      if (typeof payload === 'string' || payload.role !== 'admin') {
+        throw new UnauthorizedException();
+      }
 
       return true;
     } catch {

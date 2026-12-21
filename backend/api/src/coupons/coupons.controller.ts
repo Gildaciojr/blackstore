@@ -7,11 +7,13 @@ import {
   Param,
   Body,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 
 import { CouponsService } from './coupons.service';
 import { CreateCouponDto } from './dto/create-coupon.dto';
 import { UpdateCouponDto } from './dto/update-coupon.dto';
+import { AdminJwtGuard } from '../admin/guards/admin-jwt.guard';
 
 @Controller()
 export class CouponsController {
@@ -24,21 +26,25 @@ export class CouponsController {
    */
 
   @Post('admin/coupons')
+  @UseGuards(AdminJwtGuard)
   create(@Body() body: CreateCouponDto) {
     return this.couponsService.create(body);
   }
 
   @Get('admin/coupons')
+  @UseGuards(AdminJwtGuard)
   findAll() {
     return this.couponsService.findAll();
   }
 
   @Patch('admin/coupons/:id')
+  @UseGuards(AdminJwtGuard)
   update(@Param('id') id: string, @Body() body: UpdateCouponDto) {
     return this.couponsService.update(id, body);
   }
 
   @Delete('admin/coupons/:id')
+  @UseGuards(AdminJwtGuard)
   delete(@Param('id') id: string) {
     return this.couponsService.delete(id);
   }
