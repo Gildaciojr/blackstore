@@ -120,8 +120,8 @@ export default function CouponFloatingBanner() {
             {/* HEADER / BADGE DE ESCASSEZ */}
             <div className="flex items-center gap-2 mb-3">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--gold)]/15 border border-[var(--gold)]/30 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--gold)]">
-                <Sparkles size={11} className="animate-pulse" /> Oportunidade
-                Única
+                <Sparkles size={11} className="animate-pulse" /> Cupom
+                disponível
               </span>
 
               {remainingUses > 0 && remainingUses <= 15 && (
@@ -143,8 +143,7 @@ export default function CouponFloatingBanner() {
                   </span>
                 </h4>
                 <p className="text-xs text-white/60 mt-1 leading-relaxed">
-                  Ganhe desconto exclusivo preenchido automaticamente no seu
-                  checkout.
+                  Use o código no checkout.
                 </p>
               </div>
             </div>

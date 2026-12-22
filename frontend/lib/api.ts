@@ -1,3 +1,5 @@
+import { expireSession } from "@/lib/session";
+
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -67,6 +69,19 @@ export async function apiFetch<T = unknown>(
       }
     } catch {
       // fallback silencioso
+    }
+
+    // Token recusado em rota do cliente: a sessão acabou.
+    // Uma resposta atrasada de um token antigo não derruba a sessão atual.
+    if (
+      response.status === 401 &&
+      token &&
+      headers.Authorization === `Bearer ${token}` &&
+      !path.startsWith("/auth/") &&
+      localStorage.getItem("bs_token") === token
+    ) {
+      expireSession();
+      message = "Sua sessão expirou. Entre novamente.";
     }
 
     throw new Error(message);

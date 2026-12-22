@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { Eye, ShoppingBag, Sparkles, Check, X } from "lucide-react";
 import { useCart } from "@/store/cart";
+import { errorMessage, notify } from "@/store/toast";
 import ProductQuickView from "@/components/ui/ProductQuickView";
 
 type Media = {
@@ -30,7 +31,10 @@ type Product = {
   categoryId: string;
   category: Category;
   createdAt: string;
+  variants?: LookVariant[];
 };
+
+type LookVariant = { id: string; size: string; stock: number };
 
 type LookbookItem = {
   id: string;
@@ -56,7 +60,9 @@ type LookItem = {
   images: string[];
   slug: string;
   fabric: string;
-  sizes: string[];
+  variants: LookVariant[];
+  stock: number;
+  description?: string;
   top: string;
   left: string;
   label?: string | null;
@@ -69,6 +75,9 @@ type QuickProduct = {
   image: string;
   images: string[];
   oldPrice?: number;
+  variants?: LookVariant[];
+  stock?: number;
+  description?: string;
 };
 
 type LookbookProps = {
@@ -114,7 +123,9 @@ function normalizeFromApi(item: LookbookItem): LookItem {
       item.fabric ||
       product.description?.trim() ||
       "Tecido premium com ajuste confortável e toque macio.",
-    sizes: type === "top" ? ["PP", "P", "M", "G"] : ["P", "M", "G", "GG"],
+    variants: product.variants ?? [],
+    stock: product.stock,
+    description: product.description ?? undefined,
     top: item.top ?? (type === "top" ? "30%" : "60%"),
     left: item.left ?? (type === "top" ? "60%" : "52%"),
     label: item.label,
@@ -129,7 +140,62 @@ function toQuickProduct(item: LookItem): QuickProduct {
     image: item.image,
     images: item.images,
     oldPrice: item.oldPrice,
+    variants: item.variants,
+    stock: item.stock,
+    description: item.description,
   };
+}
+
+function SizePicker({
+  item,
+  value,
+  missing,
+  onSelect,
+}: {
+  item: LookItem;
+  value?: string;
+  missing: boolean;
+  onSelect: (variantId: string) => void;
+}) {
+  if (item.variants.length === 0) {
+    return (
+      <p className="mt-3.5 text-xs text-white/60">
+        {item.stock > 0 ? "Tamanho único" : "Esgotado"}
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-3.5">
+      <div
+        role="group"
+        aria-label={`Tamanho de ${item.name}`}
+        className="flex flex-wrap gap-2"
+      >
+        {item.variants.map((variant) => (
+          <button
+            key={variant.id}
+            type="button"
+            disabled={variant.stock <= 0}
+            aria-pressed={value === variant.id}
+            onClick={() => onSelect(variant.id)}
+            className={`min-h-11 min-w-11 rounded-full border px-3 text-xs uppercase transition-colors disabled:cursor-not-allowed disabled:line-through disabled:opacity-35 ${
+              value === variant.id
+                ? "border-[var(--gold)] bg-[var(--gold)] font-bold text-black"
+                : "border-white/20 text-white/80 hover:border-white/60"
+            }`}
+          >
+            {variant.size}
+          </button>
+        ))}
+      </div>
+      {missing && (
+        <p role="alert" className="mt-2 text-xs text-red-400">
+          Escolha um tamanho para continuar.
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function Lookbook({ items }: LookbookProps) {
@@ -139,6 +205,10 @@ export default function Lookbook({ items }: LookbookProps) {
   const [manualBottom, setManualBottom] = useState<LookItem | null>(null);
   const [quickProduct, setQuickProduct] = useState<QuickProduct | null>(null);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const [adding, setAdding] = useState(false);
+  // Tamanho escolhido por produto e peças que ainda precisam de um.
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [missingSize, setMissingSize] = useState<string[]>([]);
 
   // Estado para modal/drawer de troca de peça ao clicar nos hotspots
   const [selectingType, setSelectingType] = useState<LookItemType | null>(null);
@@ -208,37 +278,76 @@ export default function Lookbook({ items }: LookbookProps) {
     setManualBottom(bottom);
   }
 
-  async function handleAddSingle(item: LookItem) {
+  function chosenVariant(item: LookItem) {
+    return item.variants.find((variant) => variant.id === chosen[item.id]);
+  }
+
+  function needsSize(item: LookItem) {
+    return item.variants.length > 0 && !chosenVariant(item);
+  }
+
+  async function addPiece(item: LookItem) {
+    const variant = chosenVariant(item);
+
     await addItem({
       id: item.id,
       name: item.name,
       price: item.price,
       oldPrice: item.oldPrice,
       image: item.image,
+      variantId: variant?.id,
+      size: variant?.size,
+      available: variant ? variant.stock : item.stock,
     });
+  }
+
+  async function addPieces(pieces: LookItem[]) {
+    const missing = pieces.filter(needsSize);
+
+    if (missing.length > 0) {
+      setMissingSize(missing.map((item) => item.id));
+      notify.error(`Escolha o tamanho de ${missing.map((item) => item.name).join(" e ")}.`);
+      return false;
+    }
+
+    setAdding(true);
+    const added: string[] = [];
+
+    try {
+      for (const item of pieces) {
+        await addPiece(item);
+        added.push(item.name);
+      }
+    } catch (error) {
+      const reason = errorMessage(error, "Não foi possível adicionar à sacola.");
+      notify.error(
+        added.length > 0 ? `${added.join(", ")} foi para a sacola. ${reason}` : reason,
+      );
+      return false;
+    } finally {
+      setAdding(false);
+    }
+
+    notify.success(`${added.join(" e ")} na sacola.`, { label: "Ver sacola", href: "/cart" });
+    return true;
+  }
+
+  function selectSize(itemId: string, variantId: string) {
+    setChosen((current) => ({ ...current, [itemId]: variantId }));
+    setMissingSize((current) => current.filter((id) => id !== itemId));
+  }
+
+  async function handleAddSingle(item: LookItem) {
+    await addPieces([item]);
   }
 
   async function handleAddFullLook() {
     if (!selectedTop || !selectedBottom) return;
 
-    await addItem({
-      id: selectedTop.id,
-      name: selectedTop.name,
-      price: selectedTop.price,
-      oldPrice: selectedTop.oldPrice,
-      image: selectedTop.image,
-    });
-
-    await addItem({
-      id: selectedBottom.id,
-      name: selectedBottom.name,
-      price: selectedBottom.price,
-      oldPrice: selectedBottom.oldPrice,
-      image: selectedBottom.image,
-    });
-
-    setAddedFeedback(true);
-    setTimeout(() => setAddedFeedback(false), 2500);
+    if (await addPieces([selectedTop, selectedBottom])) {
+      setAddedFeedback(true);
+      setTimeout(() => setAddedFeedback(false), 2500);
+    }
   }
 
   if (!selectedTop || !selectedBottom) {
@@ -442,16 +551,12 @@ export default function Lookbook({ items }: LookbookProps) {
                       {selectedTop.fabric}
                     </p>
 
-                    <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      {selectedTop.sizes.map((size) => (
-                        <span
-                          key={size}
-                          className="px-2 py-0.5 text-[9px] uppercase border border-white/15 rounded text-white/70"
-                        >
-                          {size}
-                        </span>
-                      ))}
-                    </div>
+                    <SizePicker
+                      item={selectedTop}
+                      value={chosen[selectedTop.id]}
+                      missing={missingSize.includes(selectedTop.id)}
+                      onSelect={(variantId) => selectSize(selectedTop.id, variantId)}
+                    />
                   </div>
 
                   <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-2">
@@ -466,7 +571,8 @@ export default function Lookbook({ items }: LookbookProps) {
 
                     <button
                       onClick={() => handleAddSingle(selectedTop)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[9px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
+                      disabled={adding}
+                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[9px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
                     >
                       <ShoppingBag size={13} /> Adicionar
                     </button>
@@ -523,16 +629,12 @@ export default function Lookbook({ items }: LookbookProps) {
                       {selectedBottom.fabric}
                     </p>
 
-                    <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      {selectedBottom.sizes.map((size) => (
-                        <span
-                          key={size}
-                          className="px-2 py-0.5 text-[9px] uppercase border border-white/15 rounded text-white/70"
-                        >
-                          {size}
-                        </span>
-                      ))}
-                    </div>
+                    <SizePicker
+                      item={selectedBottom}
+                      value={chosen[selectedBottom.id]}
+                      missing={missingSize.includes(selectedBottom.id)}
+                      onSelect={(variantId) => selectSize(selectedBottom.id, variantId)}
+                    />
                   </div>
 
                   <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-2">
@@ -547,7 +649,8 @@ export default function Lookbook({ items }: LookbookProps) {
 
                     <button
                       onClick={() => handleAddSingle(selectedBottom)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[9px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
+                      disabled={adding}
+                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[9px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
                     >
                       <ShoppingBag size={13} /> Adicionar
                     </button>
@@ -584,6 +687,7 @@ export default function Lookbook({ items }: LookbookProps) {
                 <div className="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-3.5">
                   <button
                     onClick={handleAddFullLook}
+                    disabled={adding}
                     className={`
                       flex-1 inline-flex items-center justify-center gap-2.5
                       py-3.5 rounded-full text-[10px] md:text-xs uppercase tracking-[0.3em] font-bold transition-all duration-300 shadow-xl

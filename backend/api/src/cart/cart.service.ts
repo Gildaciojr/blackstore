@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ProductSize, ProductVariant } from '@prisma/client';
+import { Prisma, ProductSize, ProductVariant } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddToCartDto } from './dto/add-to-cart.dto';
 import { UpdateCartDto } from './dto/update-cart.dto';
@@ -68,6 +68,11 @@ export class CartService {
 
   async addToCart(data: AddToCartDto) {
     return this.prisma.$transaction(async (tx) => {
+      // Um envio por vez para cada cliente, para duas requisições não criarem duas linhas.
+      await tx.$queryRaw(
+        Prisma.sql`SELECT "id" FROM "Customer" WHERE "id" = ${data.customerId} FOR NO KEY UPDATE`,
+      );
+
       const product = await this.getProductWithVariants(data.productId);
 
       if (!product.variants.length && (data.size || data.variantId)) {
@@ -92,7 +97,21 @@ export class CartService {
         },
       });
 
-      const nextQuantity = existing ? existing.quantity + data.quantity : data.quantity;
+      const nextQuantity =
+        data.targetQuantity !== undefined
+          ? Math.max(existing?.quantity ?? 0, data.targetQuantity)
+          : (existing?.quantity ?? 0) + data.quantity;
+
+      // Envio repetido: a sacola já está como o cliente pediu.
+      if (existing && existing.quantity === nextQuantity) {
+        return tx.cartItem.findUniqueOrThrow({
+          where: { id: existing.id },
+          include: {
+            product: { include: { medias: true, category: true, variants: true } },
+            variant: true,
+          },
+        });
+      }
 
       if (selectedVariant) {
         const availableStock = this.getAvailableStock(
@@ -136,7 +155,7 @@ export class CartService {
         data: {
           customerId: data.customerId,
           productId: data.productId,
-          quantity: data.quantity,
+          quantity: nextQuantity,
           size,
           variantId,
         },

@@ -60,6 +60,7 @@ type QuickProduct = {
   oldPrice?: number;
   variants?: Variant[];
   description?: string;
+  stock?: number;
 };
 
 type WeeklyBestSellerItem = {
@@ -184,6 +185,7 @@ export default function HomePage() {
       images: getImages(product),
       oldPrice: product.oldPrice ?? undefined,
       variants: product.variants ?? [],
+      stock: product.stock,
       description: product.description ?? "",
     }),
     [getCover, getImages]

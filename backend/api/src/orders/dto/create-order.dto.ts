@@ -1,4 +1,28 @@
-import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+/** O que o cliente via na tela ao finalizar. */
+export class ExpectedItemDto {
+  @IsUUID()
+  productId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  variantId?: string;
+
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+}
 
 export class CreateOrderDto {
   @IsUUID()
@@ -26,4 +50,15 @@ export class CreateOrderDto {
   @IsOptional()
   @IsString()
   couponCode?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ExpectedItemDto)
+  expectedItems?: ExpectedItemDto[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  expectedTotal?: number;
 }

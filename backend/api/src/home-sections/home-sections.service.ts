@@ -22,6 +22,34 @@ export class HomeSectionsService {
   };
 
   /**
+   * A vitrine pública mostra o estoque disponível (físico menos reservado),
+   * o mesmo critério de GET /products.
+   */
+  private withAvailableStock<
+    I extends {
+      product: {
+        stock: number;
+        reservedStock: number;
+        variants: Array<{ stock: number; reservedStock: number }>;
+      };
+    },
+  >(item: I) {
+    const { product } = item;
+
+    return {
+      ...item,
+      product: {
+        ...product,
+        stock: Math.max(0, product.stock - product.reservedStock),
+        variants: product.variants.map((variant) => ({
+          ...variant,
+          stock: Math.max(0, variant.stock - variant.reservedStock),
+        })),
+      },
+    };
+  }
+
+  /**
    * =========================
    * HERO (com override completo)
    * =========================
@@ -168,11 +196,11 @@ export class HomeSectionsService {
     ]);
 
     return {
-      hero,
-      launches,
-      promotions,
-      lookbook,
-      bestSellers,
+      hero: hero.map((item) => this.withAvailableStock(item)),
+      launches: launches.map((item) => this.withAvailableStock(item)),
+      promotions: promotions.map((item) => this.withAvailableStock(item)),
+      lookbook: lookbook.map((item) => this.withAvailableStock(item)),
+      bestSellers: bestSellers.map((item) => this.withAvailableStock(item)),
     };
   }
 }

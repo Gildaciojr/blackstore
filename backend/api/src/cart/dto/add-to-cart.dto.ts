@@ -19,4 +19,13 @@ export class AddToCartDto {
   @IsOptional()
   @IsUUID()
   variantId?: string;
+
+  /**
+   * Envio da sacola do visitante: a quantidade final desejada. Repetir o mesmo
+   * envio (timeout, recarga, outra aba) não soma de novo.
+   */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  targetQuantity?: number;
 }

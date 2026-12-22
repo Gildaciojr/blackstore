@@ -12,6 +12,7 @@ import {
   Truck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 
 type Product = {
   id: string;
@@ -155,6 +156,7 @@ function getTotalItems(items: OrderItem[]) {
 }
 
 export default function OrdersPage() {
+  useRequireAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition, useCallback } from "react";
+import { Suspense, useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import ProductCard from "@/components/ui/ProductCard";
 import Reveal from "@/components/ui/Reveal";
 import ProductQuickView, {
@@ -8,6 +9,16 @@ import ProductQuickView, {
 } from "@/components/ui/ProductQuickView";
 import { Search } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import {
+  applyFilters,
+  availableUnits,
+  parseFilters,
+  PRICE_RANGES,
+  SIZES,
+  SORTS,
+  toSearch,
+  type CatalogFilters,
+} from "@/lib/catalog";
 
 type Media = {
   id: string;
@@ -36,6 +47,7 @@ type Product = {
   categoryId: string;
   stock: number;
   variants?: Variant[];
+  createdAt?: string;
 };
 
 type Category = {
@@ -44,13 +56,33 @@ type Category = {
   slug: string;
 };
 
-export default function CatalogPage() {
+export default function Page() {
+  return (
+    <Suspense>
+      <CatalogPage />
+    </Suspense>
+  );
+}
+
+function CatalogPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
 
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-  const [, startTransition] = useTransition();
+  const [bestSellerIds, setBestSellerIds] = useState<string[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  const searchParams = useSearchParams();
+  const filters = parseFilters(new URLSearchParams(searchParams.toString()), categories);
+
+  // Os filtros vivem no endereço: voltar do produto mantém a busca.
+  function update(changes: Partial<CatalogFilters>) {
+    window.history.replaceState(null, "", `/catalog${toSearch({ ...filters, ...changes })}`);
+  }
+
+  function clearFilters() {
+    window.history.replaceState(null, "", "/catalog");
+  }
 
   const [selectedProduct, setSelectedProduct] = useState<QuickProduct | null>(
     null,
@@ -66,13 +98,22 @@ export default function CatalogPage() {
 
         setProducts(productsData);
         setCategories(categoriesData);
+        setStatus("ready");
       } catch (err) {
         console.error("Erro ao carregar dados do catálogo:", err);
+        setStatus("error");
       }
     }
 
     loadData();
-  }, []);
+  }, [attempt]);
+
+  useEffect(() => {
+    if (!filters.bestSellers) return;
+    apiFetch<{ bestSellers: { productId: string }[] }>("/home")
+      .then((home) => setBestSellerIds(home.bestSellers.map((item) => item.productId)))
+      .catch(() => setBestSellerIds([]));
+  }, [filters.bestSellers]);
 
   function resolveImage(url: string) {
     if (!url) return "";
@@ -91,23 +132,8 @@ export default function CatalogPage() {
     return gallery;
   }, []);
 
-  // Busca otimizada usando transição para não travar a UI do mobile
-  const handleSearchChange = useCallback((value: string) => {
-    setQuery(value);
-  }, []);
-
-  const filtered = products.filter((p) => {
-    const matchesCategory =
-      category === "all" ||
-      categories.find((c) => c.slug === category)?.id === p.categoryId;
-
-    const matchesQuery =
-      !query.trim() ||
-      p.name.toLowerCase().includes(query.toLowerCase()) ||
-      (p.description && p.description.toLowerCase().includes(query.toLowerCase()));
-
-    return matchesCategory && matchesQuery;
-  });
+  const filtered = applyFilters(products, filters, categories, bestSellerIds);
+  const hasFilters = toSearch(filters) !== "";
 
   return (
     <main className="pt-16 pb-28 bg-[#0b0b0d] min-h-screen">
@@ -140,11 +166,9 @@ export default function CatalogPage() {
             <input
               type="text"
               placeholder="Buscar produto..."
-              value={query}
-              onChange={(e) => {
-                const val = e.target.value;
-                startTransition(() => handleSearchChange(val));
-              }}
+              value={filters.query}
+              aria-label="Buscar produto"
+              onChange={(e) => update({ query: e.target.value })}
               className="
                 w-full
                 pl-10 pr-4 py-3 md:py-4
@@ -165,15 +189,17 @@ export default function CatalogPage() {
         {/* TOOLBAR */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10 md:mb-12 overflow-hidden">
           <div className="text-[10px] md:text-xs tracking-[0.35em] uppercase text-white/40 whitespace-nowrap shrink-0">
-            {filtered.length} produtos
+            {status === "ready"
+              ? `${filtered.length} ${filtered.length === 1 ? "produto" : "produtos"}`
+              : "\u00a0"}
           </div>
 
           {/* CATEGORIAS COM SCROLL HORIZONTAL NATIVO */}
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide snap-x w-full md:w-auto">
             <button
-              onClick={() => setCategory("all")}
+              onClick={() => update({ category: "all", bestSellers: false })}
               className={`px-5 py-2.5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
-                category === "all"
+                filters.category === "all" && !filters.bestSellers
                   ? "bg-[var(--gold)] border-[var(--gold)] text-black font-semibold"
                   : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10"
               }`}
@@ -184,9 +210,9 @@ export default function CatalogPage() {
             {categories.map((cat) => (
               <button
                 key={cat.id}
-                onClick={() => setCategory(cat.slug)}
+                onClick={() => update({ category: cat.slug, bestSellers: false })}
                 className={`px-5 py-2.5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
-                  category === cat.slug
+                  filters.category === cat.slug
                     ? "bg-[var(--gold)] border-[var(--gold)] text-black font-semibold"
                     : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10"
                 }`}
@@ -197,18 +223,102 @@ export default function CatalogPage() {
           </div>
         </div>
 
+        {/* FILTROS E ORDENAÇÃO */}
+        <div className="-mt-6 mb-10 grid grid-cols-2 gap-3 md:flex md:flex-wrap md:items-center">
+          {filters.bestSellers && (
+            <p className="col-span-2 text-sm text-[var(--gold)]">Mostrando os mais vendidos</p>
+          )}
+          <select
+            aria-label="Ordenar por"
+            value={filters.sort}
+            onChange={(e) => update({ sort: e.target.value as CatalogFilters["sort"] })}
+            className="min-h-11 min-w-0 rounded-full border border-white/15 bg-black px-4 text-sm"
+          >
+            {SORTS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Tamanho"
+            value={filters.size}
+            onChange={(e) => update({ size: e.target.value })}
+            className="min-h-11 min-w-0 rounded-full border border-white/15 bg-black px-4 text-sm"
+          >
+            <option value="">Todos os tamanhos</option>
+            {SIZES.map((size) => (
+              <option key={size} value={size}>
+                Tamanho {size}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Faixa de preço"
+            value={filters.price}
+            onChange={(e) => update({ price: e.target.value })}
+            className="min-h-11 min-w-0 rounded-full border border-white/15 bg-black px-4 text-sm"
+          >
+            <option value="">Qualquer preço</option>
+            {PRICE_RANGES.map((range) => (
+              <option key={range.value} value={range.value}>
+                {range.label}
+              </option>
+            ))}
+          </select>
+          <label className="flex min-h-11 items-center gap-2 px-1 text-sm text-white/80">
+            <input
+              type="checkbox"
+              checked={filters.onlyAvailable}
+              onChange={(e) => update({ onlyAvailable: e.target.checked })}
+              className="h-4 w-4 accent-[var(--gold)]"
+            />
+            Só disponíveis
+          </label>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="col-span-2 min-h-11 text-sm text-white/70 underline underline-offset-4 hover:text-[var(--gold)]"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+
+        {status === "loading" && (
+          <p role="status" className="py-20 text-center text-sm text-white/60">
+            Carregando produtos...
+          </p>
+        )}
+
+        {status === "error" && (
+          <div role="alert" className="flex flex-col items-center py-20 text-center">
+            <p className="text-sm text-white/70">
+              Não foi possível carregar o catálogo. Verifique sua conexão.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setStatus("loading");
+                setAttempt((value) => value + 1);
+              }}
+              className="mt-5 min-h-11 rounded-full bg-[var(--gold)] px-8 text-xs font-semibold uppercase tracking-widest text-black"
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
         {/* EMPTY STATE */}
-        {filtered.length === 0 && (
+        {status === "ready" && filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <Search size={48} className="text-white/20 mb-4" />
             <p className="text-white/50 text-sm md:text-base">
               Nenhum produto encontrado para esta busca ou categoria.
             </p>
             <button
-              onClick={() => {
-                setQuery("");
-                setCategory("all");
-              }}
+              onClick={clearFilters}
               className="mt-6 px-6 py-2 text-xs tracking-widest uppercase border border-white/20 rounded-full hover:bg-white/5 transition"
             >
               Limpar Filtros
@@ -222,13 +332,10 @@ export default function CatalogPage() {
             const imageUrl = resolveImage(product.image);
             const productGallery = getImages(product);
 
-            const totalStock =
-              product.variants && product.variants.length > 0
-                ? product.variants.reduce((acc, v) => acc + v.stock, 0)
-                : product.stock;
+            const totalStock = availableUnits(product);
 
             return (
-              <Reveal key={product.id} delay={index * 0.03}>
+              <Reveal key={product.id} delay={Math.min(index, 8) * 0.03}>
                 <ProductCard
                   id={product.id}
                   slug={product.slug}
@@ -236,6 +343,7 @@ export default function CatalogPage() {
                   images={productGallery} // 🔥 Repassando as mídias para as setas internas do Card funcionarem no Catálogo
                   name={product.name}
                   price={product.price}
+                  oldPrice={product.oldPrice ?? undefined}
                   stock={totalStock}
                   variants={product.variants}
                   onQuickView={() =>
@@ -247,6 +355,7 @@ export default function CatalogPage() {
                       images: productGallery, // 🔥 Repassando a array completa de fotos resolvidas para o QuickView
                       oldPrice: product.oldPrice ?? undefined,
                       variants: product.variants,
+                      stock: totalStock,
                       description: product.description ?? undefined,
                     })
                   }

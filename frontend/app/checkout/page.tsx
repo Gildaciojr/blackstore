@@ -1,7 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useCart } from "@/store/cart";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isPendingItem, useCart } from "@/store/cart";
+import { useAuth } from "@/store/auth";
+import { notify } from "@/store/toast";
+import { isValidCpf } from "@/lib/validation";
+import { CHECKOUT_PENDING_KEY } from "@/lib/session";
+import CartIntegrityNotice from "@/components/cart/CartIntegrityNotice";
+import { lookupCep } from "@/lib/cep";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { apiFetch } from "@/lib/api";
 import {
   encryptCard,
@@ -134,7 +141,13 @@ export default function CheckoutPage() {
     appliedCouponCode,
     applyCoupon,
     removeCoupon,
+    status: cartStatus,
+    syncing,
   } = useCart();
+  useRequireAuth();
+  const user = useAuth((state) => state.user);
+  // Trava síncrona: dois cliques no mesmo instante não criam duas tentativas.
+  const submitting = useRef(false);
 
   // Dados Pessoais
   const [cpf, setCpf] = useState("");
@@ -260,6 +273,16 @@ export default function CheckoutPage() {
     })();
   }, [zip, calculateShipping]);
 
+  // O frete mostrado só vale para o CEP do endereço selecionado.
+  const addressZip = normalizeZipCode(
+    addresses.find((address) => address.id === selectedAddress)?.zipCode ?? "",
+  );
+  const shippingBelongsToAddress = !selectedAddress || addressZip === zipCode;
+  const visibleShippingOptions = shippingBelongsToAddress ? shippingOptions : [];
+  const activeShipping = shippingBelongsToAddress ? selectedShipping : null;
+  const hasPendingItems = Boolean(user) && items.some(isPendingItem);
+  const blockedByCart = cartStatus !== "ready" || syncing || hasPendingItems;
+
   // 🔥 INTEGRAÇÃO VIACEP
   async function handleCepSearch(value: string) {
     const formatted = formatZipCode(value);
@@ -269,20 +292,19 @@ export default function CheckoutPage() {
     if (cleanCep.length === 8) {
       setSearchingCep(true);
       try {
-        const res = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`);
-        const data = await res.json();
+        const found = await lookupCep(cleanCep);
 
-        if (!data.erro) {
-          setNewAddress((prev) => ({
-            ...prev,
-            street: data.logradouro || "",
-            district: data.bairro || "",
-            city: data.localidade || "",
-            state: data.uf || "",
-          }));
+        if (found) {
+          // Resposta de um CEP que já foi trocado é ignorada.
+          setNewAddress((prev) =>
+            normalizeZipCode(prev.zipCode) === cleanCep ? { ...prev, ...found } : prev,
+          );
+        } else {
+          notify.info("CEP não encontrado. Confira os números ou preencha o endereço.");
         }
       } catch (e) {
         console.error("Erro ViaCEP:", e);
+        notify.info("Não foi possível consultar o CEP. Preencha o endereço manualmente.");
       } finally {
         setSearchingCep(false);
       }
@@ -307,17 +329,17 @@ export default function CheckoutPage() {
       !newAddress.city.trim() ||
       !normalizedState
     ) {
-      alert("Preencha todos os campos obrigatórios do endereço.");
+      notify.error("Preencha todos os campos obrigatórios do endereço.");
       return;
     }
 
     if (normalizedZipCode.length !== 8) {
-      alert("Digite um CEP válido com 8 números.");
+      notify.error("Digite um CEP válido com 8 números.");
       return;
     }
 
     if (normalizedState.length !== 2) {
-      alert("Selecione uma UF válida.");
+      notify.error("Selecione uma UF válida.");
       return;
     }
 
@@ -360,7 +382,7 @@ export default function CheckoutPage() {
     } catch (error) {
       console.error("Erro ao salvar endereço:", error);
 
-      alert(
+      notify.error(
         error instanceof Error
           ? error.message
           : "Erro ao salvar endereço. Verifique os dados.",
@@ -378,7 +400,7 @@ export default function CheckoutPage() {
       await applyCoupon(couponCode);
     } catch (err) {
       setCouponCode("");
-      alert(err instanceof Error ? err.message : "Erro ao aplicar cupom");
+      notify.error(err instanceof Error ? err.message : "Erro ao aplicar cupom");
     } finally {
       setCouponLoading(false);
     }
@@ -388,12 +410,12 @@ export default function CheckoutPage() {
     const normalizedZip = normalizeZipCode(zip);
 
     if (!normalizedZip) {
-      alert("Digite seu CEP");
+      notify.error("Digite seu CEP");
       return;
     }
 
     if (normalizedZip.length !== 8) {
-      alert("Digite um CEP válido");
+      notify.error("Digite um CEP válido");
       return;
     }
 
@@ -401,40 +423,49 @@ export default function CheckoutPage() {
       setShippingLoading(true);
       await calculateShipping(normalizedZip);
     } catch {
-      alert("Erro ao calcular frete");
+      notify.error("Erro ao calcular frete");
     } finally {
       setShippingLoading(false);
     }
   }
 
   async function handleCheckout() {
-    if (loading || checkoutLock) return;
+    if (loading || checkoutLock || submitting.current) return;
+
+    if (blockedByCart) {
+      notify.error(
+        hasPendingItems
+          ? "Sincronize ou remova os itens pendentes antes de finalizar."
+          : "Aguarde a sacola terminar de carregar.",
+      );
+      return;
+    }
 
     const cleanCpf = cpf.replace(/\D/g, "");
     const cleanPhone = phone.replace(/\D/g, "");
 
-    if (cleanCpf.length !== 11) {
-      alert("Por favor, preencha um CPF válido.");
+    if (!isValidCpf(cleanCpf)) {
+      notify.error("Por favor, preencha um CPF válido.");
       return;
     }
 
     if (cleanPhone.length < 10) {
-      alert("Por favor, preencha um telefone válido com DDD.");
+      notify.error("Por favor, preencha um telefone válido com DDD.");
       return;
     }
 
     if (!items.length) {
-      alert("Seu carrinho está vazio");
+      notify.error("Seu carrinho está vazio");
       return;
     }
 
     if (!selectedAddress) {
-      alert("Selecione um endereço");
+      notify.error("Selecione um endereço");
       return;
     }
 
-    if (!selectedShipping) {
-      alert("Selecione o frete");
+    if (!activeShipping) {
+      notify.error("Selecione o frete");
       return;
     }
 
@@ -448,7 +479,7 @@ export default function CheckoutPage() {
     if (payment === "card") {
       const cardProblem = validateCard(card);
       if (cardProblem) {
-        alert(cardProblem);
+        notify.error(cardProblem);
         return;
       }
     }
@@ -459,11 +490,12 @@ export default function CheckoutPage() {
     try {
       customerId = getCustomerId();
     } catch {
-      alert("Sessão inválida. Faça login novamente.");
+      notify.error("Sessão inválida. Faça login novamente.");
       return;
     }
 
     let createdOrderId: string | null = null;
+    submitting.current = true;
 
     try {
       setLoading(true);
@@ -476,7 +508,7 @@ export default function CheckoutPage() {
       const checkoutFingerprint = JSON.stringify({
         customerId,
         addressId: selectedAddress,
-        shipping: selectedShipping,
+        shipping: activeShipping,
         couponCode: appliedCouponCode ?? null,
         payment,
         items: items.map((item) => ({
@@ -495,17 +527,26 @@ export default function CheckoutPage() {
       });
 
       // 2. Criar Pedido
+      // Se a resposta se perder, a sacola e o checkout avisam para conferir os pedidos.
+      localStorage.setItem(CHECKOUT_PENDING_KEY, checkoutKey);
       const order = await apiFetch<OrderResponse>("/orders/checkout", {
         method: "POST",
         body: JSON.stringify({
           checkoutKey,
           customerId,
           addressId: selectedAddress,
-          shippingPrice: selectedShipping.price,
-          shippingMethod: selectedShipping.method,
-          shippingName: selectedShipping.name,
-          shippingDeadline: selectedShipping.deadline,
+          shippingPrice: activeShipping.price,
+          shippingMethod: activeShipping.method,
+          shippingName: activeShipping.name,
+          shippingDeadline: activeShipping.deadline,
           couponCode: appliedCouponCode ?? undefined,
+          // O pedido só nasce se for igual ao que está na tela.
+          expectedItems: items.map((item) => ({
+            productId: item.id,
+            variantId: item.variantId ?? undefined,
+            quantity: item.quantity,
+          })),
+          expectedTotal: Number(total().toFixed(2)),
         }),
       });
 
@@ -513,6 +554,7 @@ export default function CheckoutPage() {
         throw new Error("Falha ao criar pedido");
       }
       createdOrderId = order.id;
+      localStorage.removeItem(CHECKOUT_PENDING_KEY);
 
       // 3. Processar Pagamento
       const payload: PaymentPayload = {
@@ -559,7 +601,14 @@ export default function CheckoutPage() {
         return;
       }
 
-      alert(message);
+      notify.error(message);
+
+      // Recusa da API é definitiva; só falha de conexão deixa o resultado em aberto.
+      if (!/Sem conexão|demorou para responder/.test(message)) {
+        localStorage.removeItem(CHECKOUT_PENDING_KEY);
+        // A tela volta a mostrar a sacola que está de fato na conta.
+        void loadCart();
+      }
 
       // Frete recusado pelo servidor: busca as opções atuais do endereço.
       // O carrinho é mantido e nenhum pedido foi criado.
@@ -581,6 +630,7 @@ export default function CheckoutPage() {
       setLoading(false);
     } finally {
       if (!redirecting) {
+        submitting.current = false;
         setLoading(false);
       }
     }
@@ -600,6 +650,8 @@ export default function CheckoutPage() {
       <h1 className="text-3xl sm:text-4xl md:text-5xl tracking-widest uppercase mb-10 sm:mb-12 bs-title">
         Finalizar compra
       </h1>
+
+      <CartIntegrityNotice />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-10 lg:gap-12">
         <div className="lg:col-span-2 space-y-10 sm:space-y-12 md:space-y-14">
@@ -1345,16 +1397,16 @@ export default function CheckoutPage() {
                 </p>
               )}
 
-              {shippingOptions.length > 0 && (
+              {visibleShippingOptions.length > 0 && (
                 <div className="mt-4 space-y-3">
-                  {shippingOptions.map((option) => (
+                  {visibleShippingOptions.map((option) => (
                     <button
                       key={option.method}
                       onClick={() => selectShipping(option.method)}
                       className={`
                         w-full text-left p-4 rounded-xl border transition
                         ${
-                          selectedShipping?.method === option.method
+                          activeShipping?.method === option.method
                             ? "border-[var(--gold)] bg-white/[0.02]"
                             : "border-white/10 hover:border-white/30"
                         }
@@ -1551,6 +1603,21 @@ export default function CheckoutPage() {
               Resumo do pedido
             </h2>
 
+            {/* O que será pedido, para conferir antes de finalizar. */}
+            <ul aria-label="Itens do pedido" className="mb-5 space-y-2 border-b border-white/10 pb-4 text-sm">
+              {items.map((item) => (
+                <li key={item.cartItemId} className="flex justify-between gap-3">
+                  <span className="min-w-0 break-words text-white/80">
+                    {item.quantity} × {item.name}
+                    {item.size ? ` (tamanho ${item.size})` : ""}
+                  </span>
+                  <span className="shrink-0 text-white/65">
+                    R$ {(item.price * item.quantity).toFixed(2)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
             <div className="space-y-3 text-sm">
               <div className="flex justify-between text-white/70">
                 <span>Subtotal</span>
@@ -1559,7 +1626,7 @@ export default function CheckoutPage() {
 
               <div className="flex justify-between text-white/70">
                 <span>Frete</span>
-                <span>R$ {shippingValue.toFixed(2)}</span>
+                <span>{activeShipping ? `R$ ${shippingValue.toFixed(2)}` : "A calcular"}</span>
               </div>
 
               {discountValue > 0 && (
@@ -1590,7 +1657,8 @@ export default function CheckoutPage() {
                 loading ||
                 checkoutLock ||
                 !selectedAddress ||
-                !selectedShipping ||
+                !activeShipping ||
+                blockedByCart ||
                 items.length === 0
               }
               className={`
@@ -1600,7 +1668,8 @@ export default function CheckoutPage() {
                   loading ||
                   checkoutLock ||
                   !selectedAddress ||
-                  !selectedShipping ||
+                  !activeShipping ||
+                blockedByCart ||
                   items.length === 0
                     ? "bg-[var(--gold)] opacity-50 cursor-not-allowed"
                     : "bg-[var(--gold)] text-black hover:scale-[1.02] active:scale-[0.98]"

@@ -8,6 +8,7 @@ import { useCart } from "@/store/cart";
 import { motion } from "framer-motion";
 import { API_URL } from "@/lib/api";
 import { parseProduct, type Product, type Variant } from "@/lib/parseProduct";
+import { errorMessage, notify } from "@/store/toast";
 
 type Props = {
   params: Promise<{
@@ -56,6 +57,9 @@ export default function ProductPage({ params }: Props) {
   const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
   const [selectedImage, setSelectedImage] = useState<string>("");
   const [sizeError, setSizeError] = useState(false);
+  const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Um resultado de outro slug conta como "carregando".
   const current = result?.slug === slug ? result : null;
@@ -87,6 +91,8 @@ export default function ProductPage({ params }: Props) {
 
         setResult({ slug, status: "ready", product: data });
         setSelectedVariant(null);
+        setQuantity(1);
+        setFeedback(null);
 
         const mainImage = resolveImage(data.image);
         const mediaImages = (data.medias ?? [])
@@ -191,33 +197,60 @@ export default function ProductPage({ params }: Props) {
     ? selectedVariant.stock <= 0
     : false;
   const isDisabled = isCompletelyOutOfStock || isSelectedOutOfStock;
+  // Teto da quantidade: o do tamanho escolhido ou, sem tamanhos, o do produto.
+  const available = hasVariants ? selectedVariant?.stock : product.stock;
+  const maxQuantity = Math.max(1, available ?? totalStock);
 
   function getButtonText() {
+    if (adding) return "Adicionando...";
     if (isCompletelyOutOfStock) return "Esgotado";
     if (isSelectedOutOfStock) return "Tamanho Esgotado";
     return "Adicionar ao carrinho";
   }
 
-  function handleAddToCart() {
+  async function handleAddToCart() {
     if (hasVariants && !selectedVariant) {
       setSizeError(true);
       setTimeout(() => setSizeError(false), 3000);
 
-      // Rola a tela suavemente para as variantes no mobile
-      window.scrollTo({ top: 400, behavior: "smooth" });
+      // Leva o cliente até os tamanhos, em qualquer altura de tela.
+      document
+        .getElementById("variants-section")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
 
-    if (isDisabled) return;
+    if (isDisabled || adding) return;
 
-    addItem({
-      id: product!.id,
-      name: product!.name,
-      price: product!.price,
-      image: imageUrl,
-      variantId: selectedVariant?.id,
-      size: selectedVariant?.size,
-    });
+    setAdding(true);
+    setFeedback(null);
+
+    try {
+      await addItem(
+        {
+          id: product!.id,
+          name: product!.name,
+          price: product!.price,
+          image: imageUrl,
+          variantId: selectedVariant?.id,
+          size: selectedVariant?.size,
+          available,
+        },
+        quantity,
+      );
+
+      const text = `${quantity} × ${product!.name}${
+        selectedVariant ? ` (tamanho ${selectedVariant.size})` : ""
+      } na sacola.`;
+      setFeedback({ ok: true, text });
+      notify.success(text, { label: "Ver sacola", href: "/cart" });
+    } catch (error) {
+      const text = errorMessage(error, "Não foi possível adicionar à sacola.");
+      setFeedback({ ok: false, text });
+      notify.error(text);
+    } finally {
+      setAdding(false);
+    }
   }
 
   return (
@@ -341,6 +374,8 @@ export default function ProductPage({ params }: Props) {
                       onClick={() => {
                         setSelectedVariant(v);
                         setSizeError(false);
+                        setFeedback(null);
+                        setQuantity((value) => Math.min(value, Math.max(1, v.stock)));
                       }}
                       className={`
                         min-w-[3rem] h-12 px-4 rounded-full border text-sm font-medium
@@ -362,10 +397,69 @@ export default function ProductPage({ params }: Props) {
             </div>
           )}
 
+          {/* QUANTIDADE */}
+          {!isDisabled && (
+            <div className="mt-8">
+              <p className="text-[10px] uppercase tracking-[0.4em] text-white/60 mb-3">
+                Quantidade
+              </p>
+              <div className="flex items-center gap-4">
+                <div className="inline-flex items-center rounded-full border border-white/20">
+                  <button
+                    type="button"
+                    aria-label="Diminuir quantidade"
+                    disabled={quantity <= 1}
+                    onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                    className="h-11 w-11 text-lg disabled:opacity-30"
+                  >
+                    −
+                  </button>
+                  <output aria-live="polite" className="min-w-8 text-center text-sm">
+                    {quantity}
+                  </output>
+                  <button
+                    type="button"
+                    aria-label="Aumentar quantidade"
+                    disabled={quantity >= maxQuantity || (hasVariants && !selectedVariant)}
+                    onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
+                    className="h-11 w-11 text-lg disabled:opacity-30"
+                  >
+                    +
+                  </button>
+                </div>
+                {hasVariants && !selectedVariant ? (
+                  <span className="text-xs text-white/60">Escolha o tamanho primeiro</span>
+                ) : (
+                  available !== undefined &&
+                  available <= 3 && (
+                    <span className="text-xs text-orange-300">
+                      {available === 1 ? "Última unidade" : `Restam ${available} unidades`}
+                    </span>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
+          {feedback && (
+            <p
+              role={feedback.ok ? "status" : "alert"}
+              className={`mt-5 text-sm ${feedback.ok ? "text-emerald-400" : "text-red-400"}`}
+            >
+              {feedback.text}{" "}
+              {feedback.ok && (
+                <Link href="/cart" className="font-medium text-[var(--gold)] underline underline-offset-4">
+                  Ver sacola
+                </Link>
+              )}
+            </p>
+          )}
+
           {/* CTA DESKTOP */}
           <div className="hidden lg:flex mt-12 flex-col sm:flex-row gap-4">
             <button
               onClick={handleAddToCart}
+              disabled={isDisabled || adding}
               className={`
                 flex-1
                 inline-flex items-center justify-center gap-3
@@ -402,9 +496,9 @@ export default function ProductPage({ params }: Props) {
           </div>
 
           <div className="mt-14 border-t border-white/10 pt-6 space-y-3 text-xs md:text-sm text-white/50 tracking-wide">
-            <p>✦ Envio rápido e seguro para todo o Brasil</p>
-            <p>✦ Troca facilitada em até 7 dias</p>
-            <p>✦ Atendimento premium especializado</p>
+            <p>✦ Frete calculado pelo CEP</p>
+            <p>✦ PIX ou cartão via PagBank</p>
+            <p>✦ Atendimento pelo WhatsApp</p>
           </div>
         </motion.div>
       </div>
@@ -430,6 +524,7 @@ export default function ProductPage({ params }: Props) {
 
         <button
           onClick={handleAddToCart}
+              disabled={isDisabled || adding}
           className={`
             px-6 py-3.5 rounded-full
             uppercase tracking-[0.2em] text-[10px] font-medium

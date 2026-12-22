@@ -4,6 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/store/cart";
 import { useEffect, useState } from "react";
+import { errorMessage, notify } from "@/store/toast";
+import { formatCep } from "@/lib/validation";
+import CartIntegrityNotice, { usePendingItems } from "@/components/cart/CartIntegrityNotice";
 
 export default function CartPage() {
   const {
@@ -23,13 +26,24 @@ export default function CartPage() {
     appliedCouponCode,
     applyCoupon,
     removeCoupon,
+    zipCode,
+    status,
+    syncing,
   } = useCart();
+  const pending = usePendingItems();
 
   const [zip, setZip] = useState("");
 
   // 🔥 NOVO (cupom)
   const [couponInput, setCouponInput] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
+  const [zipLoading, setZipLoading] = useState(false);
+  const [busyItem, setBusyItem] = useState<string | null>(null);
+
+  // Itens que não podem ser comprados como estão.
+  const blocked = items.filter(
+    (item) => item.available !== undefined && item.quantity > item.available,
+  );
 
   useEffect(() => {
     loadCart();
@@ -42,6 +56,11 @@ export default function CartPage() {
     }
   }, [appliedCouponCode]);
 
+  // CEP informado antes de recarregar a página.
+  useEffect(() => {
+    if (zipCode) setZip(formatCep(zipCode));
+  }, [zipCode]);
+
   async function handleApplyCoupon() {
     if (!couponInput.trim()) return;
 
@@ -50,7 +69,7 @@ export default function CartPage() {
       await applyCoupon(couponInput);
     } catch (err) {
       setCouponInput("");
-      alert(err instanceof Error ? err.message : "Erro ao aplicar cupom");
+      notify.error(errorMessage(err, "Erro ao aplicar cupom"));
     } finally {
       setCouponLoading(false);
     }
@@ -58,19 +77,80 @@ export default function CartPage() {
 
   // 🔥 MÁSCARA DO CEP
   function handleZipChange(e: React.ChangeEvent<HTMLInputElement>) {
-    let value = e.target.value.replace(/\D/g, ""); // Remove tudo que não for número
-    if (value.length > 5) {
-      value = value.replace(/^(\d{5})(\d)/, "$1-$2"); // Adiciona o traço
+    setZip(formatCep(e.target.value));
+  }
+
+  async function handleShipping() {
+    const normalizedZip = zip.replace(/\D/g, "");
+
+    if (normalizedZip.length !== 8) {
+      notify.error(normalizedZip ? "Digite um CEP válido" : "Digite seu CEP");
+      return;
     }
-    if (value.length > 9) {
-      value = value.substring(0, 9); // Limita o tamanho
+
+    setZipLoading(true);
+    try {
+      await calculateShipping(normalizedZip);
+    } catch (err) {
+      notify.error(errorMessage(err, "Não foi possível calcular o frete."));
+    } finally {
+      setZipLoading(false);
     }
-    setZip(value);
+  }
+
+  async function changeItem(id: string, action: (id: string) => Promise<void>) {
+    setBusyItem(id);
+    try {
+      await action(id);
+    } catch (err) {
+      notify.error(errorMessage(err, "Não foi possível atualizar a sacola."));
+    } finally {
+      setBusyItem(null);
+    }
+  }
+
+  function goToCheckout() {
+    if (syncing || status !== "ready") {
+      notify.error("Aguarde a sacola terminar de carregar.");
+      return;
+    }
+
+    if (pending.length > 0) {
+      notify.error("Sincronize ou remova os itens pendentes antes de finalizar.");
+      return;
+    }
+
+    if (blocked.length > 0) {
+      notify.error("Ajuste os itens sem estoque antes de continuar.");
+      return;
+    }
+
+    if (!selectedShipping) {
+      notify.error("Calcule e selecione o frete antes de continuar");
+      document.getElementById("cart-zip")?.focus();
+      return;
+    }
+
+    window.location.href = "/checkout";
+  }
+
+  if (items.length === 0 && status !== "ready") {
+    return (
+      <section className="max-w-xl mx-auto px-4 pt-10 md:pt-16 pb-24 text-center">
+        <CartIntegrityNotice />
+        {status === "loading" && (
+          <p role="status" className="text-sm text-white/70">
+            Carregando sua sacola...
+          </p>
+        )}
+      </section>
+    );
   }
 
   if (items.length === 0) {
     return (
       <section className="pt-32 pb-24 text-center px-6">
+        <CartIntegrityNotice />
         <h1 className="text-3xl md:text-5xl tracking-widest uppercase bs-title">
           Carrinho vazio
         </h1>
@@ -100,6 +180,8 @@ export default function CartPage() {
         Seu carrinho
       </h1>
 
+      <CartIntegrityNotice />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
         {/* ITENS */}
         <div className="lg:col-span-2 space-y-6">
@@ -116,7 +198,7 @@ export default function CartPage() {
                 transition-all duration-300
               "
             >
-              <div className="relative w-28 md:w-40 aspect-[3/4] overflow-hidden rounded-xl">
+              <div className="relative w-24 sm:w-28 md:w-40 shrink-0 aspect-[3/4] self-start overflow-hidden rounded-xl">
                 <Image
                   src={item.image}
                   alt={item.name}
@@ -125,7 +207,7 @@ export default function CartPage() {
                 />
               </div>
 
-              <div className="flex-1 flex flex-col justify-between">
+              <div className="min-w-0 flex-1 flex flex-col justify-between">
                 <div>
                   <h3 className="uppercase tracking-widest text-xs md:text-sm text-white/90">
                     {item.name}
@@ -140,13 +222,28 @@ export default function CartPage() {
                   <p className="mt-2 text-[var(--gold)] text-lg md:text-xl font-medium">
                     R$ {item.price.toFixed(2)}
                   </p>
+
+                  {item.available !== undefined && item.quantity > item.available && (
+                    <p role="alert" className="mt-2 text-xs text-red-400">
+                      {item.available === 0
+                        ? "Indisponível no momento. Remova para continuar."
+                        : `Só há ${item.available} em estoque. Diminua a quantidade.`}
+                    </p>
+                  )}
+                  {item.available !== undefined &&
+                    item.available > 0 &&
+                    item.quantity === item.available && (
+                      <p className="mt-2 text-xs text-orange-300">Quantidade máxima em estoque.</p>
+                    )}
                 </div>
 
-                <div className="flex items-center justify-between mt-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-6">
                   <div className="flex items-center gap-3 text-sm">
                     <button
-                      onClick={() => decrease(item.cartItemId)}
-                      className="w-9 h-9 border border-white/20 rounded-full hover:border-[var(--gold)] transition"
+                      aria-label={`Diminuir quantidade de ${item.name}`}
+                      disabled={busyItem === item.cartItemId}
+                      onClick={() => changeItem(item.cartItemId, decrease)}
+                      className="disabled:opacity-30 w-11 h-11 border border-white/20 rounded-full hover:border-[var(--gold)] transition"
                     >
                       −
                     </button>
@@ -156,16 +253,22 @@ export default function CartPage() {
                     </span>
 
                     <button
-                      onClick={() => increase(item.cartItemId)}
-                      className="w-9 h-9 border border-white/20 rounded-full hover:border-[var(--gold)] transition"
+                      aria-label={`Aumentar quantidade de ${item.name}`}
+                      disabled={
+                        busyItem === item.cartItemId ||
+                        (item.available !== undefined && item.quantity >= item.available)
+                      }
+                      onClick={() => changeItem(item.cartItemId, increase)}
+                      className="disabled:opacity-30 w-11 h-11 border border-white/20 rounded-full hover:border-[var(--gold)] transition"
                     >
                       +
                     </button>
                   </div>
 
                   <button
-                    onClick={() => removeItem(item.cartItemId)}
-                    className="text-red-400 text-[10px] uppercase tracking-widest hover:text-red-300 transition"
+                    onClick={() => changeItem(item.cartItemId, removeItem)}
+                    disabled={busyItem === item.cartItemId}
+                    className="min-h-11 px-1 text-red-400 text-[10px] uppercase tracking-widest hover:text-red-300 transition"
                   >
                     Remover
                   </button>
@@ -213,8 +316,9 @@ export default function CartPage() {
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value)}
                 placeholder="Digite seu cupom"
+                aria-label="Cupom de desconto"
                 className={`
-          flex-1 px-4 py-3 text-sm rounded-md bg-black border transition
+          min-w-0 flex-1 px-4 py-3 text-sm rounded-md bg-black border transition
           ${
             appliedCouponCode
               ? "border-green-500 text-green-400"
@@ -264,34 +368,31 @@ export default function CartPage() {
 
           {/* CEP */}
           <div className="mb-6">
-            <div className="flex gap-2">
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleShipping();
+              }}
+            >
               <input
+                id="cart-zip"
                 value={zip}
                 onChange={handleZipChange}
+                inputMode="numeric"
+                autoComplete="postal-code"
+                aria-label="CEP para cálculo do frete"
                 placeholder="Digite seu CEP"
-                className="flex-1 bg-black border border-white/20 px-3 py-2 text-sm rounded-md"
+                className="min-w-0 flex-1 bg-black border border-white/20 px-3 py-2 text-sm rounded-md"
               />
               <button
-                onClick={() => {
-                  const normalizedZip = zip.replace(/\D/g, "");
-
-                  if (!normalizedZip) {
-                    alert("Digite seu CEP");
-                    return;
-                  }
-
-                  if (normalizedZip.length !== 8) {
-                    alert("Digite um CEP válido");
-                    return;
-                  }
-
-                  calculateShipping(normalizedZip);
-                }}
-                className="px-4 bg-white text-black text-xs rounded-md"
+                type="submit"
+                disabled={zipLoading}
+                className="min-h-11 min-w-11 px-4 bg-white text-black text-xs rounded-md disabled:opacity-60"
               >
-                OK
+                {zipLoading ? "..." : "OK"}
               </button>
-            </div>
+            </form>
           </div>
 
           {/* FRETE */}
@@ -344,20 +445,13 @@ export default function CartPage() {
           {/* PROVA */}
           <div className="mt-6 text-[10px] md:text-xs text-white/60 uppercase tracking-widest space-y-1">
             <p>✦ Compra segura</p>
-            <p>✦ Envio rápido</p>
-            <p>✦ Troca facilitada</p>
+            <p>✦ Frete calculado pelo CEP</p>
+            <p>✦ PIX ou cartão via PagBank</p>
           </div>
 
           {/* CTA */}
           <button
-            onClick={() => {
-              if (!selectedShipping) {
-                alert("Calcule e selecione o frete antes de continuar");
-                return;
-              }
-
-              window.location.href = "/checkout";
-            }}
+            onClick={goToCheckout}
             className="
     block mt-8 py-4 text-center rounded-full 
     bg-[var(--gold)] text-black 
@@ -383,14 +477,7 @@ export default function CartPage() {
         </div>
 
         <button
-          onClick={() => {
-            if (!selectedShipping) {
-              alert("Calcule e selecione o frete antes de continuar");
-              return;
-            }
-
-            window.location.href = "/checkout";
-          }}
+          onClick={goToCheckout}
           className="
       px-6 py-3 
       bg-[var(--gold)] 

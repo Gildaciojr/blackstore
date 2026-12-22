@@ -9,6 +9,7 @@ import Footer from "@/components/layout/Footer";
 import GlowCursor from "@/components/ui/GlowCursor";
 import CartLoader from "@/components/cart/CartLoader";
 import AuthLoader from "@/components/auth/AuthLoader";
+import Toaster from "@/components/feedback/Toaster";
 
 import Script from "next/script";
 
@@ -47,6 +48,7 @@ export default function RootLayout({
         </main>
 
         <Footer />
+        <Toaster />
       </body>
     </html>
   );

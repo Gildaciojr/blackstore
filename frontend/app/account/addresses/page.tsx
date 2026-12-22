@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
+import { lookupCep } from "@/lib/cep";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { errorMessage, notify } from "@/store/toast";
 
 type Address = {
   id: string;
@@ -137,11 +140,14 @@ function validateAddressForm(form: AddressForm): AddressFormErrors {
 
 export default function AddressesPage() {
   const router = useRouter();
+  useRequireAuth();
+  const [cepStatus, setCepStatus] = useState<string | null>(null);
 
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
 
+  const latestCep = useRef("");
   const [form, setForm] = useState<AddressForm>(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState<AddressFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -206,6 +212,42 @@ export default function AddressesPage() {
 
     if (formError) {
       setFormError(null);
+    }
+
+    if (field === "zipCode") {
+      const cep = normalizeZipCode(nextValue);
+      setCepStatus(null);
+      latestCep.current = cep;
+      if (cep.length === 8) void fillFromCep(cep);
+    }
+  }
+
+  async function fillFromCep(cep: string) {
+    setCepStatus("Buscando o CEP...");
+    try {
+      const found = await lookupCep(cep);
+      // Aviso de um CEP antigo não aparece sobre o atual.
+      if (latestCep.current !== cep) return;
+      if (!found) {
+        setCepStatus("CEP não encontrado. Confira os números ou preencha o endereço.");
+        return;
+      }
+      setCepStatus(null);
+      // Ignora a resposta se o CEP digitado já mudou.
+      setForm((current) =>
+        normalizeZipCode(current.zipCode) === cep
+          ? {
+              ...current,
+              street: found.street || current.street,
+              district: found.district || current.district,
+              city: found.city || current.city,
+              state: found.state || current.state,
+            }
+          : current,
+      );
+    } catch {
+      if (latestCep.current !== cep) return;
+      setCepStatus("Não foi possível consultar o CEP. Preencha o endereço manualmente.");
     }
   }
 
@@ -310,9 +352,7 @@ export default function AddressesPage() {
     } catch (error) {
       console.error("Erro ao excluir endereço:", error);
 
-      alert(
-        error instanceof Error ? error.message : "Erro ao excluir endereço.",
-      );
+      notify.error(errorMessage(error, "Erro ao excluir endereço."));
     }
   }
 
@@ -569,6 +609,11 @@ export default function AddressesPage() {
               {formErrors.zipCode && (
                 <p className="mt-1.5 text-[10px] text-red-300">
                   {formErrors.zipCode}
+                </p>
+              )}
+              {cepStatus && (
+                <p role="status" className="mt-1.5 text-xs text-white/70">
+                  {cepStatus}
                 </p>
               )}
             </div>

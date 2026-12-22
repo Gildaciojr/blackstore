@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle } from "lucide-react";
+import { CheckCircle, Clock, XCircle } from "lucide-react";
 
 type OrderItem = {
   id: string;
@@ -40,6 +40,36 @@ const statusMap: Record<string, string> = {
   DELIVERED: "Entregue",
   CANCELED: "Cancelado",
 };
+
+/** A tela só chama de confirmado o que de fato foi pago. */
+function summaryFor(status: string) {
+  const normalized = status.toUpperCase();
+
+  if (["PAID", "SHIPPED", "DELIVERED"].includes(normalized)) {
+    return {
+      state: "paid" as const,
+      title: "Pedido confirmado",
+      text: "Recebemos o seu pagamento. Acompanhe as próximas etapas em Meus pedidos.",
+      totalLabel: "Total pago",
+    };
+  }
+
+  if (normalized === "CANCELED" || normalized === "CANCELLED") {
+    return {
+      state: "canceled" as const,
+      title: "Pedido cancelado",
+      text: "Este pedido foi cancelado e não será enviado. Em caso de dúvida, fale com a nossa equipe pelo WhatsApp.",
+      totalLabel: "Total do pedido",
+    };
+  }
+
+  return {
+    state: "pending" as const,
+    title: "Aguardando pagamento",
+    text: "Seu pedido foi criado, mas o pagamento ainda não foi confirmado.",
+    totalLabel: "Total a pagar",
+  };
+}
 
 export default function OrderSuccessPage() {
   const params = useParams<{ id: string }>();
@@ -93,8 +123,8 @@ export default function OrderSuccessPage() {
           Pedido não encontrado
         </h1>
         <p className="text-white/60 mb-8 max-w-md">
-          Não conseguimos localizar as informações deste pedido. Se você acabou
-          de comprar, aguarde alguns instantes e verifique seu e-mail.
+          Não conseguimos carregar este pedido agora. Antes de comprar de novo,
+          confira em Minha conta &gt; Pedidos.
         </p>
         <Link
           href="/catalog"
@@ -111,22 +141,28 @@ export default function OrderSuccessPage() {
     order.status ||
     "Processando";
 
+  const summary = summaryFor(order.status || "");
+  const StatusIcon =
+    summary.state === "paid" ? CheckCircle : summary.state === "canceled" ? XCircle : Clock;
+
   return (
     <section className="max-w-3xl mx-auto px-6 md:px-8 pt-32 pb-32 min-h-screen">
       {/* HEADER DE SUCESSO */}
       <div className="flex flex-col items-start md:items-center text-left md:text-center mb-12">
-        <CheckCircle className="text-[var(--gold)] w-16 h-16 mb-6 animate-pulse" />
+        <StatusIcon
+          aria-hidden
+          className={`w-16 h-16 mb-6 ${summary.state === "canceled" ? "text-red-400" : "text-[var(--gold)]"}`}
+        />
         <p className="text-white/50 uppercase text-[10px] md:text-xs tracking-[0.4em] mb-4">
           Pedido nº {order.id.split("-")[0]}
         </p>
 
         <h1 className="text-3xl md:text-5xl tracking-widest uppercase bs-title mb-6">
-          Pedido confirmado
+          {summary.title}
         </h1>
 
         <p className="text-white/60 max-w-xl text-sm md:text-base leading-relaxed">
-          Seu pedido foi criado com sucesso. Em breve você receberá as
-          atualizações no seu e-mail de cadastro.
+          {summary.text}
         </p>
       </div>
 
@@ -189,7 +225,7 @@ export default function OrderSuccessPage() {
         {/* TOTAL */}
         <div className="border-t border-white/10 mt-4 pt-6 flex justify-between items-center text-lg">
           <span className="text-sm uppercase tracking-widest text-white/70">
-            Total Pago
+            {summary.totalLabel}
           </span>
           <span className="text-[var(--gold)] font-semibold text-xl">
             R$ {order.total.toFixed(2)}
@@ -197,12 +233,16 @@ export default function OrderSuccessPage() {
         </div>
       </div>
 
-      {/* CONFIANÇA */}
-      <div className="mt-8 flex flex-wrap gap-4 text-[10px] uppercase tracking-widest text-white/40 justify-center md:justify-start">
-        <p>✦ Pagamento seguro</p>
-        <p>✦ Atualizações no e-mail</p>
-        <p>✦ Compra garantida</p>
-      </div>
+      {summary.state === "pending" && (
+        <div className="mt-8 text-center">
+          <Link
+            href={`/payment/${order.id}`}
+            className="inline-flex min-h-12 w-full md:w-auto items-center justify-center rounded-full bg-[var(--gold)] px-8 text-xs font-semibold uppercase tracking-[0.25em] text-black"
+          >
+            Pagar ou acompanhar pagamento
+          </Link>
+        </div>
+      )}
 
       {/* AÇÕES (Mobile Friendly) */}
       <div className="mt-12 flex flex-col md:flex-row gap-4 md:justify-center">

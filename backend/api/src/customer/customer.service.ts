@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { activeAddressFilter } from '../address/archived-address';
 
 @Injectable()
 export class CustomerService {
@@ -17,7 +18,7 @@ export class CustomerService {
         phone: true,
         cpf: true,
         createdAt: true,
-        addresses: true,
+        addresses: { where: activeAddressFilter },
         orders: true,
       },
     });

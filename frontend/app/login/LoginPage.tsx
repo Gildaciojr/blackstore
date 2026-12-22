@@ -1,10 +1,13 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/store/auth";
 import { useCart } from "@/store/cart";
+import { errorMessage, notify } from "@/store/toast";
+import { safeRedirect } from "@/lib/session";
+import { formatPhone, isValidEmail, onlyDigits } from "@/lib/validation";
 
 export default function LoginPage() {
   const params = useSearchParams();
@@ -31,26 +34,38 @@ export default function LoginPage() {
     password: "",
   });
 
+  // Aceita somente redirecionamentos internos (o middleware usa este parâmetro).
   function getCustomerRedirect() {
-    const redirect = params.get("redirect");
-
-    /*
-     * Aceita somente redirects internos da aplicação.
-     *
-     * O middleware usa esse parâmetro quando um visitante tenta acessar
-     * rotas protegidas, como /checkout.
-     */
-    if (!redirect || !redirect.startsWith("/") || redirect.startsWith("//")) {
-      return "/account";
-    }
-
-    return redirect;
+    return safeRedirect(params.get("redirect"));
   }
+
+  const ready = useAuth((state) => state.ready);
+  const user = useAuth((state) => state.user);
+  const arrived = useRef(false);
+  const expired = params.get("reason") === "expired";
+
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Quem já chega autenticado não precisa ver o formulário.
+  useEffect(() => {
+    if (!ready || arrived.current) return;
+    arrived.current = true;
+    if (user && !isAdmin) router.replace(safeRedirect(params.get("redirect")));
+  }, [ready, user, isAdmin, params, router]);
 
   async function handleLogin(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
 
     if (loading) {
+      return;
+    }
+
+    setFormError(null);
+
+    // No login não se impõem regras de senha: quem decide é a API.
+    if (!isValidEmail(login.email) || !login.password) {
+      setFormError("Informe o seu e-mail e a sua senha.");
       return;
     }
 
@@ -77,7 +92,7 @@ export default function LoginPage() {
 
         if (!response.ok) {
           setLoading(false);
-          alert("Credenciais inválidas");
+          setFormError("Credenciais inválidas");
           return;
         }
 
@@ -88,7 +103,7 @@ export default function LoginPage() {
         console.error("Erro ao realizar login admin:", error);
 
         setLoading(false);
-        alert("Erro ao realizar login admin");
+        setFormError("Erro ao realizar login admin");
         return;
       }
     }
@@ -96,11 +111,18 @@ export default function LoginPage() {
     /*
      * LOGIN DO CLIENTE
      */
-    const success = await loginUser(login.email, login.password);
+    let success: boolean;
+    try {
+      success = await loginUser(login.email, login.password);
+    } catch (error) {
+      setLoading(false);
+      setFormError(errorMessage(error, "Não foi possível entrar. Tente novamente."));
+      return;
+    }
 
     if (!success) {
       setLoading(false);
-      alert("Credenciais inválidas");
+      setFormError("E-mail ou senha incorretos.");
       return;
     }
 
@@ -116,7 +138,7 @@ export default function LoginPage() {
       setLoading(false);
 
       if (syncResult.failed > 0) {
-        alert(
+        notify.error(
           `${syncResult.failed} item(ns) da sua sacola não puderam ser sincronizados. Revise a sacola antes de finalizar a compra.`,
         );
 
@@ -130,7 +152,7 @@ export default function LoginPage() {
 
       setLoading(false);
 
-      alert(
+      notify.error(
         "Sua conta foi acessada, mas não foi possível sincronizar a sacola. Revise sua sacola antes de continuar.",
       );
 
@@ -142,6 +164,26 @@ export default function LoginPage() {
     event?.preventDefault();
 
     if (loading) {
+      return;
+    }
+
+    setFormError(null);
+
+    const phoneDigits = onlyDigits(register.phone);
+    const problem = !register.name.trim()
+      ? "Informe o seu nome."
+      : !register.surname.trim()
+        ? "Informe o seu sobrenome."
+        : !isValidEmail(register.email)
+          ? "Informe um e-mail válido."
+          : phoneDigits.length > 0 && phoneDigits.length < 10
+            ? "Informe o telefone com DDD."
+            : register.password.length < 6
+              ? "A senha precisa de pelo menos 6 caracteres."
+              : null;
+
+    if (problem) {
+      setFormError(problem);
       return;
     }
 
@@ -159,10 +201,10 @@ export default function LoginPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            name: register.name,
-            surname: register.surname,
-            phone: register.phone,
-            email: register.email,
+            name: register.name.trim(),
+            surname: register.surname.trim(),
+            phone: phoneDigits,
+            email: register.email.trim(),
             password: register.password,
           }),
         },
@@ -171,7 +213,17 @@ export default function LoginPage() {
       if (!response.ok) {
         setLoading(false);
 
-        alert("Erro ao criar conta. Verifique se o e-mail já está cadastrado.");
+        const body: unknown = await response.json().catch(() => null);
+        const duplicated =
+          typeof body === "object" &&
+          body !== null &&
+          (body as { message?: unknown }).message === "Email já cadastrado";
+
+        setFormError(
+          duplicated
+            ? "Este e-mail já tem uma conta. Use a aba Entrar."
+            : "Não foi possível criar a conta. Confira os dados e tente novamente.",
+        );
 
         return;
       }
@@ -185,7 +237,7 @@ export default function LoginPage() {
       if (!success) {
         setLoading(false);
 
-        alert("Conta criada com sucesso! Por favor, faça login.");
+        notify.success("Conta criada com sucesso! Por favor, faça login.");
 
         setLogin({
           email: register.email,
@@ -208,7 +260,7 @@ export default function LoginPage() {
         setLoading(false);
 
         if (syncResult.failed > 0) {
-          alert(
+          notify.error(
             `${syncResult.failed} item(ns) da sua sacola não puderam ser sincronizados. Revise a sacola antes de finalizar a compra.`,
           );
 
@@ -222,7 +274,7 @@ export default function LoginPage() {
 
         setLoading(false);
 
-        alert(
+        notify.error(
           "Sua conta foi criada, mas não foi possível sincronizar a sacola. Revise sua sacola antes de continuar.",
         );
 
@@ -232,7 +284,7 @@ export default function LoginPage() {
       console.error("Erro inesperado ao criar conta:", error);
 
       setLoading(false);
-      alert("Erro inesperado ao criar conta");
+      setFormError("Sem conexão com a loja. Verifique sua internet e tente novamente.");
     }
   }
 
@@ -348,7 +400,7 @@ export default function LoginPage() {
               ? "Painel de controle do administrador Blackstore."
               : activeTab === "login"
                 ? "Entre para acompanhar seus pedidos e acessar novidades em primeira mão."
-                : "Cadastre-se em instantes para ter um checkout agilizado e benefícios exclusivos."}
+                : "Cadastre-se em instantes para ter um checkout agilizado."}
           </p>
 
           {/* SELETOR DE LOGIN / CADASTRO */}
@@ -370,7 +422,10 @@ export default function LoginPage() {
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => setActiveTab("login")}
+                onClick={() => {
+                  setActiveTab("login");
+                  setFormError(null);
+                }}
                 className={`
                   min-w-0
                   flex-1
@@ -403,7 +458,10 @@ export default function LoginPage() {
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => setActiveTab("register")}
+                onClick={() => {
+                  setActiveTab("register");
+                  setFormError(null);
+                }}
                 className={`
                   min-w-0
                   flex-1
@@ -435,10 +493,17 @@ export default function LoginPage() {
             </div>
           )}
 
+          {expired && !isAdmin && (
+            <p role="status" className="mt-5 rounded-2xl border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-4 text-sm text-white/80">
+              Sua sessão expirou. Entre novamente para continuar.
+            </p>
+          )}
+
           {/* FORMULÁRIO DE LOGIN */}
           {activeTab === "login" || isAdmin ? (
             <form
               onSubmit={handleLogin}
+              noValidate
               aria-busy={loading}
               className="
                 mt-5
@@ -532,7 +597,7 @@ export default function LoginPage() {
 
                 <input
                   id="login-password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   autoComplete="current-password"
                   value={login.password}
@@ -564,7 +629,23 @@ export default function LoginPage() {
                     }))
                   }
                 />
+
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-white/70">
+                  <input
+                    type="checkbox"
+                    checked={showPassword}
+                    onChange={(event) => setShowPassword(event.target.checked)}
+                    className="h-4 w-4 accent-[var(--gold)]"
+                  />
+                  Mostrar senha
+                </label>
               </div>
+
+              {formError && (
+                <p role="alert" className="mt-4 text-sm text-red-400">
+                  {formError}
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -606,6 +687,7 @@ export default function LoginPage() {
             /* FORMULÁRIO DE CADASTRO */
             <form
               onSubmit={handleRegister}
+              noValidate
               aria-busy={loading}
               className="
                 mt-5
@@ -843,7 +925,7 @@ export default function LoginPage() {
                   onChange={(event) =>
                     setRegister((current) => ({
                       ...current,
-                      phone: event.target.value,
+                      phone: formatPhone(event.target.value),
                     }))
                   }
                 />
@@ -869,7 +951,7 @@ export default function LoginPage() {
 
                 <input
                   id="register-password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   minLength={6}
                   autoComplete="new-password"
@@ -902,10 +984,26 @@ export default function LoginPage() {
                   }
                 />
 
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-white/70">
+                  <input
+                    type="checkbox"
+                    checked={showPassword}
+                    onChange={(event) => setShowPassword(event.target.checked)}
+                    className="h-4 w-4 accent-[var(--gold)]"
+                  />
+                  Mostrar senha
+                </label>
+
                 <p className="mt-2 text-[10px] leading-relaxed text-white/35">
                   Use pelo menos 6 caracteres.
                 </p>
               </div>
+
+              {formError && (
+                <p role="alert" className="mt-4 text-sm text-red-400">
+                  {formError}
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -984,19 +1082,13 @@ export default function LoginPage() {
             </h2>
 
             <p className="mt-4 text-sm leading-relaxed text-white/60">
-              Sua conta integrada dá acesso instantâneo às nossas melhores
-              coleções e serviços exclusivos.
+              Sua conta reúne seus pedidos, endereços e favoritos.
             </p>
 
             <ul className="mt-8 space-y-4 text-xs uppercase tracking-widest text-white/70">
               <li className="flex items-start gap-3">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gold)]" />
-                <span>Acesso antecipado a lançamentos</span>
-              </li>
-
-              <li className="flex items-start gap-3">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gold)]" />
-                <span>Histórico e rastreio de pedidos</span>
+                <span>Histórico e status dos pedidos</span>
               </li>
 
               <li className="flex items-start gap-3">

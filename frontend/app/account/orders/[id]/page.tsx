@@ -15,6 +15,7 @@ import {
   Truck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 
 type Product = {
   id: string;
@@ -167,6 +168,7 @@ function getPaymentStatusLabel(payment?: Payment | null) {
 }
 
 export default function OrderPage() {
+  useRequireAuth();
   const params = useParams<{ id: string }>();
   const orderId = params.id;
 
@@ -412,7 +414,7 @@ export default function OrderPage() {
 
                 <div className="text-sm text-white/60 leading-relaxed">
                   <p className="text-white/85 font-medium">
-                    {order.address.name}
+                    {order.address.name?.replace(/^\[arquivado\] /, "")}
                   </p>
 
                   <p className="mt-2">

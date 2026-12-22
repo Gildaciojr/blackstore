@@ -9,15 +9,32 @@ import * as jwt from 'jsonwebtoken';
 export class AuthService {
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * E-mail não diferencia maiúsculas de minúsculas. O endereço exato tem
+   * prioridade; sem ele, só vale uma conta que seja a única correspondente.
+   */
+  private async findByEmail(email: string) {
+    const exact = await this.prisma.customer.findUnique({ where: { email } });
+    if (exact) return { user: exact, taken: true };
+
+    const candidates = await this.prisma.customer.findMany({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
+    // O filtro em memória evita que "_" ou "%" funcionem como curingas na busca.
+    const matches = candidates.filter(
+      (candidate) => candidate.email.toLowerCase() === email.toLowerCase(),
+    );
+
+    return { user: matches.length === 1 ? matches[0] : null, taken: matches.length > 0 };
+  }
+
   async register(data: RegisterDto) {
     /**
      * verificar se email já existe
      */
-    const exists = await this.prisma.customer.findUnique({
-      where: { email: data.email },
-    });
+    const { taken } = await this.findByEmail(data.email);
 
-    if (exists) {
+    if (taken) {
       throw new BadRequestException('Email já cadastrado');
     }
 
@@ -46,9 +63,7 @@ export class AuthService {
   }
 
   async login(data: LoginDto) {
-    const user = await this.prisma.customer.findUnique({
-      where: { email: data.email },
-    });
+    const { user } = await this.findByEmail(data.email);
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');

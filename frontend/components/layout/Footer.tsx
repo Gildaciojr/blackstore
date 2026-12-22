@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, ArrowRight, ShieldCheck, CreditCard } from "lucide-react";
+import { notify } from "@/store/toast";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -22,12 +23,17 @@ export default function Footer() {
               Blackstore Insider
             </h3>
             <p className="text-sm text-white/50 leading-relaxed">
-              Receba lançamentos antecipados, dicas de estilo e benefícios
-              exclusivos diretamente no seu e-mail.
+              Novidades por e-mail em breve.
             </p>
           </div>
 
-          <form className="flex w-full md:w-auto items-center border border-white/20 rounded-full overflow-hidden focus-within:border-[var(--gold)] transition-colors bg-white/5">
+          <form
+            // Ainda não há serviço de inscrição: avisa em vez de fingir que assinou.
+            onSubmit={(event) => {
+              event.preventDefault();
+              notify.info("A lista Blackstore Insider ainda não está disponível. Acompanhe as novidades pelo Instagram.");
+            }}
+            className="flex w-full md:w-auto items-center border border-white/20 rounded-full overflow-hidden focus-within:border-[var(--gold)] transition-colors bg-white/5">
             <div className="pl-5 pr-2 text-white/40">
               <Mail size={16} />
             </div>
@@ -35,7 +41,8 @@ export default function Footer() {
               type="email"
               placeholder="Digite seu e-mail"
               required
-              className="bg-transparent text-sm w-full md:w-64 px-2 py-3.5 outline-none text-white placeholder:text-white/30"
+              aria-label="E-mail"
+              className="min-w-0 bg-transparent text-sm w-full md:w-64 px-2 py-3.5 outline-none text-white placeholder:text-white/30"
             />
             <button
               type="submit"

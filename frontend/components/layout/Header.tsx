@@ -4,11 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShoppingBag, User } from "lucide-react";
 import { useCart } from "@/store/cart";
+import { useAuth } from "@/store/auth";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Header() {
   const count = useCart((s) => s.count());
+  const user = useAuth((s) => s.user);
   const [scrolled, setScrolled] = useState(false);
 
   // Otimização de Performance: Scroll listener limpo e performático
@@ -96,7 +98,7 @@ export default function Header() {
         <div className="flex items-center gap-3 md:gap-6">
           {/* CONTA */}
           <Link
-            href="/login"
+            href={user ? "/account" : "/login"}
             aria-label="Minha Conta"
             className="
               flex items-center justify-center

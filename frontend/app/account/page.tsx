@@ -1,39 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/store/auth";
+import { apiFetch } from "@/lib/api";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { 
   Package, 
   ShoppingBag, 
   MessageCircle, 
   LogOut, 
   User as UserIcon, 
+  MapPin,
   ArrowRight, 
   ShieldCheck 
 } from "lucide-react";
 
-interface BlackstoreUser {
-  name?: string;
-  firstName?: string;
-  email?: string;
-  username?: string;
-}
+type Profile = { name: string; surname: string; email: string };
 
 export default function AccountPage() {
-  const router = useRouter();
-  
-  const user = useAuth((s) => s.user) as BlackstoreUser | null;
+  const user = useRequireAuth();
   const logout = useAuth((s) => s.logout);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
-  async function handleLogout() {
-    await logout();
-    router.push("/login");
+  useEffect(() => {
+    if (!user) return;
+    apiFetch<Profile>(`/customer/${user.id}/profile`)
+      .then(setProfile)
+      .catch(() => setProfile(null));
+  }, [user]);
+
+  function handleLogout() {
+    logout();
+    // Recarrega a loja para não deixar dados da conta na memória.
+    window.location.assign("/login");
   }
 
-  // Fallback seguro tipado estritamente
-  const userName = user?.name || user?.firstName || "Cliente Blackstore";
-  const userEmail = user?.email || user?.username || "Acompanhe seus pedidos e gerencie sua conta.";
+  const userName = profile?.name || "Cliente Blackstore";
+  const userEmail = profile?.email || "Acompanhe seus pedidos e gerencie sua conta.";
 
   return (
     <section className="relative min-h-[80vh] flex flex-col justify-center max-w-6xl mx-auto px-4 md:px-8 py-20 md:py-28 overflow-hidden">
@@ -72,6 +76,21 @@ export default function AccountPage() {
       </div>
 
       {/* GRID DE CARDS DE AÇÃO */}
+      <nav aria-label="Dados da conta" className="relative z-10 mb-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Link
+          href="/account/profile"
+          className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
+        >
+          <UserIcon size={18} className="text-[var(--gold)]" /> Meus dados
+        </Link>
+        <Link
+          href="/account/addresses"
+          className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
+        >
+          <MapPin size={18} className="text-[var(--gold)]" /> Meus endereços
+        </Link>
+      </nav>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 relative z-10">
         
         {/* CARD 1: MEUS PEDIDOS */}
@@ -91,7 +110,7 @@ export default function AccountPage() {
             </h2>
 
             <p className="text-white/50 text-xs leading-relaxed">
-              Consulte o status em tempo real, código de rastreamento e histórico de compras.
+              Consulte o status e o histórico das suas compras.
             </p>
           </div>
 

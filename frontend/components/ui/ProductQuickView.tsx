@@ -6,6 +6,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useCart } from "@/store/cart";
 import { motion, AnimatePresence } from "framer-motion";
 import { API_URL } from "@/lib/api";
+import { errorMessage, notify } from "@/store/toast";
 
 type Variant = {
   id: string;
@@ -22,6 +23,8 @@ export type Product = {
   oldPrice?: number;
   variants?: Variant[];
   description?: string;
+  /** Unidades disponíveis de um produto sem tamanhos. */
+  stock?: number;
 };
 
 type Props = {
@@ -43,6 +46,8 @@ export default function ProductQuickView({ product, onClose }: Props) {
   const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
   const [index, setIndex] = useState(0);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   const [productStateId, setProductStateId] = useState(product.id);
 
@@ -51,6 +56,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
     setSelectedVariant(null);
     setIndex(0);
     setIsSuccess(false);
+    setAddError(null);
   }
 
   const hasVariants =
@@ -78,29 +84,35 @@ export default function ProductQuickView({ product, onClose }: Props) {
     setIndex((prev) => (prev - 1 + images.length) % images.length);
   }
 
-  function handleAddToCart() {
-    if (hasVariants) {
-      if (!selectedVariant) return;
-      if (selectedVariant.stock <= 0) return;
+  async function handleAddToCart() {
+    if (adding) return;
+    if (hasVariants && (!selectedVariant || selectedVariant.stock <= 0)) return;
 
-      addItem({
+    setAdding(true);
+    setAddError(null);
+
+    try {
+      await addItem({
         id: product.id,
         name: product.name,
         price: product.price,
         image: currentImage,
-        variantId: selectedVariant.id,
-        size: selectedVariant.size,
+        variantId: selectedVariant?.id,
+        size: selectedVariant?.size,
+        available: selectedVariant ? selectedVariant.stock : product.stock,
       });
-    } else {
-      addItem({
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        image: currentImage,
-      });
+    } catch (error) {
+      setAddError(errorMessage(error, "Não foi possível adicionar à sacola."));
+      setAdding(false);
+      return;
     }
 
+    setAdding(false);
     setIsSuccess(true);
+    notify.success(`${product.name} foi para a sacola.`, {
+      label: "Ver sacola",
+      href: "/cart",
+    });
     setTimeout(() => {
       onClose();
     }, 600);
@@ -301,12 +313,20 @@ export default function ProductQuickView({ product, onClose }: Props) {
               </div>
             )}
 
+            {addError && (
+              <p role="alert" className="mt-4 text-sm text-red-400">
+                {addError}
+              </p>
+            )}
+
             <div className="mt-8 pt-6 border-t border-white/10 flex gap-3 flex-col sm:flex-row">
               <button
                 onClick={handleAddToCart}
                 disabled={
                   (hasVariants && (!selectedVariant || selectedVariant.stock <= 0)) ||
-                  isSuccess
+                  isSuccess ||
+                  adding ||
+                  (!hasVariants && product.stock !== undefined && product.stock <= 0)
                 }
                 className={`
                   flex-1 inline-flex items-center justify-center gap-3

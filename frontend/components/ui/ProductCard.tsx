@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { ShoppingBag, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "@/store/cart";
 import { useRef, useState } from "react";
+import { errorMessage, notify } from "@/store/toast";
 import { API_URL } from "@/lib/api";
 
 type Variant = {
@@ -108,8 +109,14 @@ export default function ProductCard({
   }
 
   const hasVariants = Array.isArray(variants) && variants.length > 0;
+  // Em produto com tamanhos, a disponibilidade é a soma dos tamanhos.
+  const units = hasVariants
+    ? variants!.reduce((total, variant) => total + Math.max(0, variant.stock), 0)
+    : stock;
+  const soldOut = units !== undefined && units <= 0;
+  const [adding, setAdding] = useState(false);
 
-  function handleAddToCart(e: React.MouseEvent) {
+  async function handleAddToCart(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
 
@@ -125,13 +132,22 @@ export default function ProductCard({
       return;
     }
 
-    addItem({
-      id,
-      name,
-      price,
-      oldPrice,
-      image,
-    });
+    setAdding(true);
+    try {
+      await addItem({
+        id,
+        name,
+        price,
+        oldPrice,
+        image,
+        available: units,
+      });
+      notify.success(`${name} foi para a sacola.`, { label: "Ver sacola", href: "/cart" });
+    } catch (error) {
+      notify.error(errorMessage(error, "Não foi possível adicionar à sacola."));
+    } finally {
+      setAdding(false);
+    }
   }
 
   return (
@@ -230,9 +246,9 @@ export default function ProductCard({
         )}
 
         {/* STOCK STATUS BADGE */}
-        {stock !== undefined && stock <= 2 && (
-          <div className="absolute bottom-3 left-3 z-30 pointer-events-none">
-            {stock <= 0 ? (
+        {units !== undefined && units <= 2 && (
+          <div className="absolute bottom-[4.5rem] left-3 z-30 pointer-events-none">
+            {units <= 0 ? (
               <span className="inline-flex items-center px-3 py-1.5 text-[9px] uppercase tracking-[0.2em] rounded-full border border-white/15 bg-black/70 text-white/70 backdrop-blur-md whitespace-nowrap shadow-lg font-medium">
                 Produto esgotado
               </span>
@@ -299,13 +315,15 @@ export default function ProductCard({
         )}
 
         {/* BOTTOM CTA HOVER */}
-        <div className="absolute inset-x-0 bottom-0 p-3 z-20 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 pointer-events-none group-hover:pointer-events-auto">
+        {/* Sem mouse não existe "passar por cima": no toque o botão fica sempre visível. */}
+        <div className="absolute inset-x-0 bottom-0 p-3 z-20 transition-all duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-focus-within:pointer-events-auto">
           <button
             onClick={handleAddToCart}
-            className="w-full py-3 rounded-full bg-[var(--gold)] text-black text-[10px] uppercase tracking-[0.3em] font-semibold flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] shadow-xl transition-all duration-300"
+            disabled={soldOut || adding}
+            className="disabled:bg-neutral-700 disabled:text-white/70 disabled:cursor-not-allowed w-full min-h-11 py-3 rounded-full bg-[var(--gold)] text-black text-[10px] uppercase tracking-[0.15em] sm:tracking-[0.3em] font-semibold flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] shadow-xl transition-all duration-300"
           >
             <ShoppingBag size={14} />
-            {hasVariants ? "Ver opções" : "Comprar"}
+            {soldOut ? "Esgotado" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
           </button>
         </div>
       </div>

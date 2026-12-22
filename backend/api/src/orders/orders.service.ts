@@ -4,7 +4,9 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
+  ConflictException,
 } from '@nestjs/common';
+import { isArchivedAddress } from '../address/archived-address';
 import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -32,6 +34,31 @@ const orderDetails = {
   },
   payment: true,
 } satisfies Prisma.OrderInclude;
+
+const CART_CHANGED_MESSAGE =
+  'Sua sacola mudou. Confira os itens, as quantidades e o total antes de finalizar.';
+
+/** O pedido usa a sacola do servidor, que precisa ser a mesma que o cliente conferiu. */
+function assertSameItems(
+  expected: { productId: string; variantId?: string | null; quantity: number }[],
+  actual: { productId: string; variantId: string | null; quantity: number }[],
+) {
+  const summary = (items: typeof expected) => {
+    const totals = new Map<string, number>();
+    for (const item of items) {
+      const key = `${item.productId}:${item.variantId ?? ''}`;
+      totals.set(key, (totals.get(key) ?? 0) + item.quantity);
+    }
+    return [...totals]
+      .map(([key, quantity]) => `${key}x${quantity}`)
+      .sort()
+      .join('|');
+  };
+
+  if (summary(expected) !== summary(actual)) {
+    throw new ConflictException(CART_CHANGED_MESSAGE);
+  }
+}
 
 @Injectable()
 export class OrdersService {
@@ -236,6 +263,11 @@ export class OrdersService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // Impede que o endereço seja editado ou apagado enquanto o pedido nasce.
+        await tx.$queryRaw(
+          Prisma.sql`SELECT "id" FROM "Address" WHERE "id" = ${data.addressId} FOR SHARE`,
+        );
+
         const address = await tx.address.findFirst({
           where: {
             id: data.addressId,
@@ -243,7 +275,7 @@ export class OrdersService {
           },
         });
 
-        if (!address) {
+        if (!address || isArchivedAddress(address.name ?? '')) {
           throw new BadRequestException('Endereço inválido para este cliente');
         }
 
@@ -271,6 +303,10 @@ export class OrdersService {
           );
         }
 
+        if (data.expectedItems) {
+          assertSameItems(data.expectedItems, cartItems);
+        }
+
         const subtotal = Number(
           cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0).toFixed(2),
         );
@@ -290,6 +326,11 @@ export class OrdersService {
         const discountedSubtotal = Math.max(0, Number((subtotal - discount).toFixed(2)));
 
         const total = Number((discountedSubtotal + shippingPrice).toFixed(2));
+
+        // Preço ou desconto diferentes do que estava na tela: nada é criado.
+        if (data.expectedTotal !== undefined && Math.abs(total - data.expectedTotal) > 0.01) {
+          throw new ConflictException(CART_CHANGED_MESSAGE);
+        }
 
         const order = await tx.order.create({
           data: {

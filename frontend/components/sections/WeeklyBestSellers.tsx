@@ -25,6 +25,7 @@ type Product = {
   stock: number;
   categoryId: string;
   createdAt: string;
+  variants?: { id: string; size: string; stock: number }[];
 };
 
 type WeeklyBestSellerItem = {
@@ -40,6 +41,12 @@ type Props = {
   getCover: (product: Product) => string;
   getImages: (product: Product) => string[];
 };
+
+function availableStock(product: Product) {
+  return product.variants && product.variants.length > 0
+    ? product.variants.reduce((total, variant) => total + variant.stock, 0)
+    : product.stock;
+}
 
 function rankLabel(position: number) {
   return String(position).padStart(2, "0");
@@ -113,6 +120,8 @@ export default function WeeklyBestSellers({
                 name={topOne.product.name}
                 price={topOne.product.price}
                 oldPrice={undefined}
+                stock={availableStock(topOne.product)}
+                variants={topOne.product.variants}
                 onQuickView={() => onQuickView(topOne.product)}
               />
             </motion.div>
@@ -161,6 +170,8 @@ export default function WeeklyBestSellers({
                     name={product.name}
                     price={product.price}
                     oldPrice={undefined}
+                    stock={availableStock(product)}
+                    variants={product.variants}
                     onQuickView={() => onQuickView(product)}
                   />
                 </motion.div>

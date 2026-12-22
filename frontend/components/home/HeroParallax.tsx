@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Tag, Check } from "lucide-react";
 
 type SlideType = "collection" | "product" | "promo";
 
@@ -57,7 +56,6 @@ export default function HeroParallax({
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
-  const [couponCopied, setCouponCopied] = useState(false);
 
   const startRef = useRef<number | null>(null);
   const progressRef = useRef(0);
@@ -165,61 +163,6 @@ export default function HeroParallax({
 
       {/* OVERLAY DE LEITURA (GRADIENTE LUXO) */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/30 md:bg-gradient-to-r md:from-black/85 md:via-black/50 md:to-transparent pointer-events-none" />
-
-      {/* 🔥 CUPOM: Visível APENAS em telas médias/grandes (md:flex), totalmente oculto no celular para não cobrir o rosto */}
-      <div className="hidden md:flex absolute top-28 right-12 z-30">
-        <motion.div
-          initial={{ opacity: 0, y: -10, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.4 }}
-          className="
-            relative
-            bg-black/80 backdrop-blur-2xl
-            border border-[var(--gold)]/40
-            rounded-2xl px-5 py-3.5
-            shadow-[0_10px_30px_rgba(0,0,0,0.8)]
-            flex items-center gap-3
-          "
-        >
-          <div className="w-8 h-8 rounded-xl bg-[var(--gold)]/10 border border-[var(--gold)]/30 flex items-center justify-center text-[var(--gold)] shrink-0">
-            <Tag size={14} />
-          </div>
-
-          <div className="flex flex-col leading-tight">
-            <span className="text-[9px] uppercase tracking-widest text-white/50">
-              Desconto VIP
-            </span>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-sm font-bold text-[var(--gold)] tracking-wider">
-                10% OFF
-              </span>
-              <span className="text-[9px] text-white/30">•</span>
-              <span className="text-xs font-mono text-white/90">
-                BLACK10
-              </span>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText("BLACK10");
-              setCouponCopied(true);
-              localStorage.setItem("applied_coupon", "BLACK10");
-              setTimeout(() => setCouponCopied(false), 2000);
-            }}
-            className={`
-              ml-2 px-3 py-1.5 rounded-xl text-[10px] uppercase tracking-widest font-semibold transition-all duration-300 shadow-md
-              ${
-                couponCopied
-                  ? "bg-emerald-500 text-black font-bold"
-                  : "bg-white/10 text-white hover:bg-[var(--gold)] hover:text-black"
-              }
-            `}
-          >
-            {couponCopied ? <Check size={12} /> : "Copiar"}
-          </button>
-        </motion.div>
-      </div>
 
       {/* CONTEÚDO DA HERO */}
       <div className="relative z-10 flex items-center h-full pt-10">

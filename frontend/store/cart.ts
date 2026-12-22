@@ -2,8 +2,13 @@
 
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api";
+import {
+  COUPON_STORAGE_KEY,
+  GUEST_CART_STORAGE_KEY,
+  pendingCartKey,
+  SHIPPING_STORAGE_KEY,
+} from "@/lib/session";
 
-const GUEST_CART_STORAGE_KEY = "bs_guest_cart";
 const GUEST_CART_ID_PREFIX = "guest:";
 
 export type CartItem = {
@@ -16,6 +21,12 @@ export type CartItem = {
   quantity: number;
   variantId?: string | null;
   size?: string | null;
+  /** Unidades disponíveis agora. Ausente quando ainda não foi possível consultar. */
+  available?: number;
+  /** Conta para a qual o envio deste item local já começou. */
+  syncFor?: string;
+  /** Quantidade que a conta já tinha antes do primeiro envio. */
+  syncBaseline?: number;
 };
 
 export type ShippingOption = {
@@ -49,11 +60,23 @@ type CartApiItem = {
     price: number;
     oldPrice?: number | null;
     image: string;
+    stock?: number;
+    reservedStock?: number;
   };
   variant?: {
     id: string;
     size: string;
+    stock?: number;
+    reservedStock?: number;
   } | null;
+};
+
+/** Disponibilidade atual do catálogo, para a sacola de quem ainda não entrou. */
+type CatalogProduct = {
+  id: string;
+  price: number;
+  stock: number;
+  variants?: { id: string; stock: number }[];
 };
 
 type CartState = {
@@ -66,10 +89,20 @@ type CartState = {
   appliedCouponCode: string | null;
   couponPercent: number;
 
+  /** "error" nunca significa sacola vazia: a tela oferece tentar de novo. */
+  status: "loading" | "ready" | "error";
+  syncing: boolean;
+  /** Retira da sacola os itens que não entraram na conta. */
+  discardPending: () => void;
+
   loadCart: () => Promise<void>;
   syncGuestCart: () => Promise<GuestCartSyncResult>;
 
-  addItem: (item: Omit<CartItem, "quantity" | "cartItemId">) => Promise<void>;
+  /** Lança um erro com a mensagem para o cliente quando não dá para adicionar. */
+  addItem: (
+    item: Omit<CartItem, "quantity" | "cartItemId">,
+    quantity?: number,
+  ) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
   increase: (id: string) => Promise<void>;
   decrease: (id: string) => Promise<void>;
@@ -81,6 +114,8 @@ type CartState = {
   removeCoupon: () => void;
 
   clear: () => void;
+  /** Esquece a sacola exibida ao sair da conta, sem apagar nada no servidor. */
+  reset: () => void;
 
   count: () => number;
   subtotal: () => number;
@@ -177,6 +212,60 @@ function resolveImage(url: string) {
   return `${process.env.NEXT_PUBLIC_API_URL}${url}`;
 }
 
+/** CEP e forma de envio escolhidos; o preço é sempre recalculado pela API. */
+function readSavedShipping(): { zip: string; method: string | null } | null {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(SHIPPING_STORAGE_KEY) ?? "null");
+    if (typeof data !== "object" || data === null) return null;
+    const { zip, method } = data as { zip?: unknown; method?: unknown };
+    if (typeof zip !== "string" || !/^\d{8}$/.test(zip)) return null;
+    return { zip, method: typeof method === "string" ? method : null };
+  } catch {
+    return null;
+  }
+}
+
+function saveShipping(zip: string, method: string | null) {
+  localStorage.setItem(SHIPPING_STORAGE_KEY, JSON.stringify({ zip, method }));
+}
+
+function availableUnits(source?: { stock?: number; reservedStock?: number } | null) {
+  if (!source || typeof source.stock !== "number") return undefined;
+  return Math.max(0, source.stock - (source.reservedStock ?? 0));
+}
+
+function limitMessage(available: number) {
+  if (available <= 0) return "Este item está esgotado.";
+  return available === 1
+    ? "Só há 1 unidade disponível."
+    : `Só há ${available} unidades disponíveis.`;
+}
+
+function samePiece(a: CartItem, b: { id: string; variantId?: string | null }) {
+  return a.id === b.id && (a.variantId ?? null) === (b.variantId ?? null);
+}
+
+/** Atualiza preço e disponibilidade da sacola local a partir do catálogo. */
+async function refreshGuestItems(items: CartItem[]): Promise<CartItem[]> {
+  if (items.length === 0) return items;
+  try {
+    const catalog = await apiFetch<CatalogProduct[]>("/products");
+    return items.map((item) => {
+      const product = catalog.find((entry) => entry.id === item.id);
+      if (!product) return { ...item, available: 0 };
+      const variants = product.variants ?? [];
+      const available = item.variantId
+        ? (variants.find((entry) => entry.id === item.variantId)?.stock ?? 0)
+        : variants.length > 0
+          ? 0
+          : product.stock;
+      return { ...item, price: product.price, available };
+    });
+  } catch {
+    return items;
+  }
+}
+
 function mapApiCartItem(item: CartApiItem): CartItem {
   return {
     id: item.product.id,
@@ -188,7 +277,83 @@ function mapApiCartItem(item: CartApiItem): CartItem {
     quantity: item.quantity,
     variantId: item.variantId ?? null,
     size: item.variant?.size ?? null,
+    available: availableUnits(item.variant ?? item.product),
   };
+}
+
+/** Itens do navegador que ainda não estão na conta de quem entrou. */
+export function isPendingItem(item: CartItem) {
+  return isGuestCartItemId(item.cartItemId);
+}
+
+/** Impede que dois envios simultâneos da sacola somem os mesmos itens. */
+let pendingSync: { owner: string; run: Promise<GuestCartSyncResult> } | null = null;
+
+/** Só a resposta do pedido mais recente vale; sair da conta invalida todas. */
+let loadSequence = 0;
+let shippingSequence = 0;
+let couponSequence = 0;
+
+/** Cliques repetidos enquanto o mesmo item é enviado não somam de novo. */
+const addsInFlight = new Map<string, Promise<void>>();
+
+/** Uma aba por vez envia a sacola. */
+function withCartLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator === "undefined" || !navigator.locks) return task();
+  return navigator.locks.request("bs-cart-sync", task) as Promise<T>;
+}
+
+/** Devolve à sacola os itens guardados quando esta conta saiu. */
+function restoreParkedItems(customerId: string) {
+  const key = pendingCartKey(customerId);
+  const raw = localStorage.getItem(key);
+  if (!raw) return;
+
+  try {
+    const parked: unknown = JSON.parse(raw);
+    if (Array.isArray(parked)) {
+      const current = readGuestCart();
+      const restored = parked
+        .filter(isStoredCartItem)
+        .filter((item) => !current.some((entry) => entry.cartItemId === item.cartItemId));
+      writeGuestCart([...current, ...restored]);
+    }
+  } finally {
+    localStorage.removeItem(key);
+  }
+}
+
+/** Alteração feita direto na conta não pode ser desfeita por um reenvio. */
+function shiftBaseline(piece: { id: string; variantId?: string | null }, delta: number) {
+  const items = readGuestCart();
+  if (!items.some((item) => samePiece(item, piece) && item.syncBaseline !== undefined)) return;
+
+  writeGuestCart(
+    items.map((item) =>
+      samePiece(item, piece) && item.syncBaseline !== undefined
+        ? { ...item, syncBaseline: Math.max(0, item.syncBaseline + delta) }
+        : item,
+    ),
+  );
+}
+
+/**
+ * Remove os itens locais que a conta já tem (envio gravado cuja resposta se
+ * perdeu) e devolve os que continuam pendentes.
+ */
+function reconcilePending(customerId: string, server: CartItem[]): CartItem[] {
+  const pending = readGuestCart().filter((item) => !item.syncFor || item.syncFor === customerId);
+  const delivered = pending.filter(
+    (item) =>
+      item.syncBaseline !== undefined &&
+      (server.find((entry) => samePiece(entry, item))?.quantity ?? 0) >=
+        item.syncBaseline + item.quantity,
+  );
+  if (delivered.length === 0) return pending;
+
+  const done = new Set(delivered.map((item) => item.cartItemId));
+  writeGuestCart(readGuestCart().filter((item) => !done.has(item.cartItemId)));
+  return pending.filter((item) => !done.has(item.cartItemId));
 }
 
 export const useCart = create<CartState>((set, get) => ({
@@ -201,147 +366,206 @@ export const useCart = create<CartState>((set, get) => ({
   appliedCouponCode: null,
   couponPercent: 0,
 
+  status: "loading",
+  syncing: false,
+
+  discardPending: () => {
+    writeGuestCart([]);
+    set({ items: get().items.filter((item) => !isPendingItem(item)) });
+  },
+
   loadCart: async () => {
     const customerId = getAuthenticatedCustomerId();
+    const sequence = ++loadSequence;
+    const isCurrent = () =>
+      sequence === loadSequence && getAuthenticatedCustomerId() === customerId;
+
+    const savedShipping = typeof window !== "undefined" ? readSavedShipping() : null;
+    if (savedShipping && !get().zipCode) {
+      // A forma de envio salva é mantida pelo próprio cálculo.
+      void get()
+        .calculateShipping(savedShipping.zip)
+        .catch(() => undefined);
+    }
+
+    // Cupom informado antes de recarregar a página é conferido de novo na API.
+    const savedCoupon =
+      typeof window !== "undefined" ? localStorage.getItem(COUPON_STORAGE_KEY) : null;
+    if (savedCoupon && !get().appliedCouponCode) {
+      void get()
+        .applyCoupon(savedCoupon)
+        .catch(() => undefined);
+    }
 
     if (!customerId) {
-      set({
-        items: readGuestCart(),
-      });
+      const items = readGuestCart();
+      set({ items, status: "ready" });
+      const refreshed = await refreshGuestItems(items);
+      // Só aplica se a sacola não mudou enquanto o catálogo respondia.
+      if (isCurrent() && get().items === items) {
+        writeGuestCart(refreshed);
+        set({ items: refreshed });
+      }
       return;
     }
 
+    restoreParkedItems(customerId);
+    if (get().status !== "ready") set({ status: "loading" });
+
     try {
       const data = await apiFetch<CartApiItem[]>(`/cart/${customerId}`);
+      // Resposta atrasada, ou de outra conta, é descartada.
+      if (!isCurrent()) return;
 
-      set({
-        items: data.map(mapApiCartItem),
-      });
+      const server = data.map(mapApiCartItem);
+      // Itens do visitante que não entraram na conta continuam visíveis para revisão.
+      set({ items: [...server, ...reconcilePending(customerId, server)], status: "ready" });
     } catch (err) {
       console.error("Erro ao carregar carrinho autenticado:", err);
+      if (isCurrent()) set({ status: "error" });
     }
   },
 
-  syncGuestCart: async () => {
+  syncGuestCart: () => {
     const customerId = getAuthenticatedCustomerId();
 
     if (!customerId) {
-      throw new Error("Não é possível sincronizar a sacola sem autenticação");
+      return Promise.reject(new Error("Não é possível sincronizar a sacola sem autenticação"));
     }
 
-    const guestItems = readGuestCart();
+    if (pendingSync?.owner === customerId) return pendingSync.run;
 
-    if (guestItems.length === 0) {
+    const sameSession = () => getAuthenticatedCustomerId() === customerId;
+
+    const run = withCartLock(async (): Promise<GuestCartSyncResult> => {
+      restoreParkedItems(customerId);
+      const items = readGuestCart().filter(
+        (item) => !item.syncFor || item.syncFor === customerId,
+      );
+      const errors: string[] = [];
+      let synced = 0;
+
+      if (items.length > 0) {
+        set({ syncing: true });
+        let server: CartItem[];
+        try {
+          server = (await apiFetch<CartApiItem[]>(`/cart/${customerId}`)).map(mapApiCartItem);
+        } catch (error) {
+          await get().loadCart();
+          return {
+            synced: 0,
+            failed: items.length,
+            errors: [error instanceof Error ? error.message : "Sem conexão com a loja."],
+          };
+        }
+
+        for (const item of items) {
+          if (!sameSession()) break;
+
+          const inAccount = server.find((entry) => samePiece(entry, item))?.quantity ?? 0;
+          // O ponto de partida é gravado antes do envio e sobrevive a uma recarga.
+          const baseline =
+            item.syncBaseline === undefined
+              ? inAccount
+              : Math.min(item.syncBaseline, inAccount);
+          const target = baseline + item.quantity;
+          const forget = () =>
+            writeGuestCart(
+              readGuestCart().filter((entry) => entry.cartItemId !== item.cartItemId),
+            );
+
+          writeGuestCart(
+            readGuestCart().map((entry) =>
+              entry.cartItemId === item.cartItemId
+                ? { ...entry, syncFor: customerId, syncBaseline: baseline }
+                : entry,
+            ),
+          );
+
+          if (inAccount >= target) {
+            forget();
+            synced += 1;
+            continue;
+          }
+
+          try {
+            await apiFetch("/cart/add", {
+              method: "POST",
+              body: JSON.stringify({
+                productId: item.id,
+                quantity: item.quantity,
+                targetQuantity: target,
+                customerId,
+                variantId: item.variantId ?? null,
+                size: item.size ?? null,
+              }),
+            });
+            synced += 1;
+            forget();
+          } catch (error) {
+            errors.push(
+              error instanceof Error
+                ? error.message
+                : `Não foi possível sincronizar ${item.name}`,
+            );
+          }
+        }
+      }
+
       await get().loadCart();
 
       return {
-        synced: 0,
-        failed: 0,
-        errors: [],
+        synced,
+        failed: get().items.filter(isPendingItem).length,
+        errors,
       };
-    }
+    }).finally(() => {
+      if (pendingSync?.run === run) pendingSync = null;
+      set({ syncing: false });
+    });
 
-    let synced = 0;
-    const failedItems: CartItem[] = [];
-    const errors: string[] = [];
-
-    for (const item of guestItems) {
-      try {
-        await apiFetch("/cart/add", {
-          method: "POST",
-          body: JSON.stringify({
-            productId: item.id,
-            quantity: item.quantity,
-            customerId,
-            variantId: item.variantId ?? null,
-            size: item.size ?? null,
-          }),
-        });
-
-        synced += 1;
-      } catch (error) {
-        failedItems.push(item);
-
-        errors.push(
-          error instanceof Error
-            ? error.message
-            : `Não foi possível sincronizar ${item.name}`,
-        );
-      }
-    }
-
-    /*
-     * Itens sincronizados deixam de existir no guest cart.
-     *
-     * Itens que falharam permanecem armazenados para não haver
-     * perda silenciosa da sacola do cliente.
-     */
-    writeGuestCart(failedItems);
-
-    await get().loadCart();
-
-    /*
-     * Mantém eventuais itens não sincronizados visíveis nesta sessão
-     * para que o cliente possa revisá-los/removê-los.
-     */
-    if (failedItems.length > 0) {
-      set({
-        items: [...get().items, ...failedItems],
-      });
-    }
-
-    return {
-      synced,
-      failed: failedItems.length,
-      errors,
-    };
+    pendingSync = { owner: customerId, run };
+    return run;
   },
 
-  addItem: async (item) => {
+  addItem: async (item, quantity = 1) => {
     const customerId = getAuthenticatedCustomerId();
+    const current = get().items.find((entry) => samePiece(entry, item));
+    const available = item.available ?? current?.available;
+    const wanted = (current?.quantity ?? 0) + quantity;
+
+    if (available !== undefined && wanted > available) {
+      throw new Error(
+        current && available > 0
+          ? `${limitMessage(available)} Você já tem ${current.quantity} na sacola.`
+          : limitMessage(available),
+      );
+    }
 
     /*
-     * VISITANTE:
-     * a sacola é local e persistente.
-     *
-     * Nenhuma reserva de estoque é criada aqui.
+     * VISITANTE: a sacola é local e persistente. Nenhuma reserva de estoque é criada.
      */
     if (!customerId) {
       const guestItems = readGuestCart();
+      const exists = guestItems.some((entry) => samePiece(entry, item));
 
-      const existingIndex = guestItems.findIndex(
-        (current) =>
-          current.id === item.id &&
-          (current.variantId ?? null) === (item.variantId ?? null),
-      );
-
-      let updated: CartItem[];
-
-      if (existingIndex >= 0) {
-        updated = guestItems.map((current, index) =>
-          index === existingIndex
-            ? {
-                ...current,
-                quantity: current.quantity + 1,
-              }
-            : current,
-        );
-      } else {
-        updated = [
-          ...guestItems,
-          {
-            id: item.id,
-            cartItemId: createGuestCartItemId(item.id, item.variantId),
-            name: item.name,
-            price: item.price,
-            oldPrice: item.oldPrice,
-            image: item.image,
-            quantity: 1,
-            variantId: item.variantId ?? null,
-            size: item.size ?? null,
-          },
-        ];
-      }
+      const updated: CartItem[] = exists
+        ? guestItems.map((entry) =>
+            samePiece(entry, item)
+              ? { ...entry, quantity: entry.quantity + quantity, available }
+              : entry,
+          )
+        : [
+            ...guestItems,
+            {
+              ...item,
+              cartItemId: createGuestCartItemId(item.id, item.variantId),
+              quantity,
+              variantId: item.variantId ?? null,
+              size: item.size ?? null,
+              available,
+            },
+          ];
 
       writeGuestCart(updated);
       set({ items: updated });
@@ -350,73 +574,32 @@ export const useCart = create<CartState>((set, get) => ({
     }
 
     /*
-     * CLIENTE AUTENTICADO:
-     * permanece utilizando o carrinho persistido no backend.
+     * CLIENTE AUTENTICADO: o carrinho do servidor soma as quantidades e valida o estoque.
      */
-    try {
-      const existingIndex = get().items.findIndex(
-        (current) =>
-          !isGuestCartItemId(current.cartItemId) &&
-          current.id === item.id &&
-          (current.variantId ?? null) === (item.variantId ?? null),
-      );
+    const key = `${customerId}:${item.id}:${item.variantId ?? ""}:${quantity}`;
+    const running = addsInFlight.get(key);
+    if (running) return running;
 
-      if (existingIndex > -1) {
-        const updated = [...get().items];
-        const current = updated[existingIndex];
-
-        updated[existingIndex] = {
-          ...current,
-          quantity: current.quantity + 1,
-        };
-
-        set({ items: updated });
-
-        await apiFetch("/cart/update", {
-          method: "PATCH",
-          body: JSON.stringify({
-            cartItemId: updated[existingIndex].cartItemId,
-            quantity: updated[existingIndex].quantity,
-          }),
-        });
-      } else {
-        const tempId = `temp-${crypto.randomUUID()}`;
-
-        const newItem: CartItem = {
-          id: item.id,
-          cartItemId: tempId,
-          name: item.name,
-          price: item.price,
-          oldPrice: item.oldPrice,
-          image: item.image,
-          quantity: 1,
-          variantId: item.variantId ?? null,
-          size: item.size ?? null,
-        };
-
-        set({
-          items: [...get().items, newItem],
-        });
-
+    const request = (async () => {
+      try {
         await apiFetch("/cart/add", {
           method: "POST",
           body: JSON.stringify({
             productId: item.id,
-            quantity: 1,
+            quantity,
             customerId,
             variantId: item.variantId ?? null,
             size: item.size ?? null,
           }),
         });
+        shiftBaseline(item, quantity);
+      } finally {
+        await get().loadCart();
       }
+    })().finally(() => addsInFlight.delete(key));
 
-      void get().loadCart();
-    } catch (err) {
-      console.error("Erro ao adicionar item:", err);
-
-      void get().loadCart();
-      throw err;
-    }
+    addsInFlight.set(key, request);
+    return request;
   },
 
   removeItem: async (id) => {
@@ -434,6 +617,8 @@ export const useCart = create<CartState>((set, get) => ({
       return;
     }
 
+    const removed = get().items.find((item) => item.cartItemId === id);
+
     try {
       set({
         items: get().items.filter((item) => item.cartItemId !== id),
@@ -442,17 +627,24 @@ export const useCart = create<CartState>((set, get) => ({
       await apiFetch(`/cart/${id}`, {
         method: "DELETE",
       });
+      if (removed) shiftBaseline(removed, -removed.quantity);
 
       void get().loadCart();
     } catch (err) {
       console.error("Erro ao remover item:", err);
 
       void get().loadCart();
+      throw err;
     }
   },
 
   increase: async (id) => {
     const customerId = getAuthenticatedCustomerId();
+    const target = get().items.find((item) => item.cartItemId === id);
+
+    if (target?.available !== undefined && target.quantity >= target.available) {
+      throw new Error(limitMessage(target.available));
+    }
 
     if (!customerId || isGuestCartItemId(id)) {
       const updatedGuest = readGuestCart().map((item) =>
@@ -505,12 +697,14 @@ export const useCart = create<CartState>((set, get) => ({
           quantity: item.quantity,
         }),
       });
+      shiftBaseline(item, 1);
 
       void get().loadCart();
     } catch (err) {
       console.error("Erro ao aumentar quantidade:", err);
 
       void get().loadCart();
+      throw err;
     }
   },
 
@@ -586,33 +780,56 @@ export const useCart = create<CartState>((set, get) => ({
           quantity,
         }),
       });
+      shiftBaseline(item, -1);
 
       void get().loadCart();
     } catch (err) {
       console.error("Erro ao diminuir quantidade:", err);
 
       void get().loadCart();
+      throw err;
     }
   },
 
   calculateShipping: async (zip: string) => {
-    try {
-      const normalizedZip = zip.replace(/\D/g, "");
+    const normalizedZip = zip.replace(/\D/g, "");
+    const sequence = ++shippingSequence;
+    const owner = getAuthenticatedCustomerId();
+    const isCurrent = () =>
+      sequence === shippingSequence && getAuthenticatedCustomerId() === owner;
 
+    // Valores de outro CEP saem da tela assim que o CEP muda.
+    if (normalizedZip !== get().zipCode) {
+      set({ zipCode: normalizedZip, shippingOptions: [], selectedShipping: null });
+    }
+
+    try {
       const data = await apiFetch<ShippingOption[]>("/shipping/calculate", {
         method: "POST",
         body: JSON.stringify({
           cep: normalizedZip,
         }),
       });
+      if (!isCurrent()) return;
+
+      // Mantém a forma de envio já escolhida para o mesmo CEP.
+      const saved = readSavedShipping();
+      const kept =
+        saved?.zip === normalizedZip
+          ? data.find((option) => option.method === saved.method)
+          : undefined;
+      const selected = kept ?? data[0] ?? null;
+      saveShipping(normalizedZip, selected?.method ?? null);
 
       set({
         zipCode: normalizedZip,
         shippingOptions: data,
-        selectedShipping: data[0] || null,
+        selectedShipping: selected,
       });
     } catch (err) {
+      if (!isCurrent()) return;
       console.error("Erro ao calcular frete:", err);
+      set({ shippingOptions: [], selectedShipping: null });
 
       throw err;
     }
@@ -627,6 +844,7 @@ export const useCart = create<CartState>((set, get) => ({
       return;
     }
 
+    saveShipping(get().zipCode, option.method);
     set({
       selectedShipping: option,
     });
@@ -639,25 +857,51 @@ export const useCart = create<CartState>((set, get) => ({
       throw new Error("Cupom inválido");
     }
 
+    const sequence = ++couponSequence;
+    const owner = getAuthenticatedCustomerId();
     const coupon = await apiFetch<CouponResponse>(`/coupons/${normalizedCode}`);
+    if (sequence !== couponSequence || getAuthenticatedCustomerId() !== owner) return;
 
+    localStorage.setItem(COUPON_STORAGE_KEY, coupon.code);
     set({
       appliedCouponCode: coupon.code,
       couponPercent: coupon.discount,
     });
   },
 
-  removeCoupon: () =>
+  removeCoupon: () => {
+    couponSequence += 1;
+    localStorage.removeItem(COUPON_STORAGE_KEY);
     set({
       appliedCouponCode: null,
       couponPercent: 0,
-    }),
+    });
+  },
 
   clear: () => {
+    loadSequence += 1;
+    shippingSequence += 1;
+    couponSequence += 1;
     if (typeof window !== "undefined") {
-      localStorage.removeItem(GUEST_CART_STORAGE_KEY);
+      // A sacola local não entra em pedido: nada dela é apagado aqui.
+      localStorage.removeItem(COUPON_STORAGE_KEY);
+      localStorage.removeItem(SHIPPING_STORAGE_KEY);
     }
 
+    set({
+      items: readGuestCart(),
+      shippingOptions: [],
+      selectedShipping: null,
+      zipCode: "",
+      appliedCouponCode: null,
+      couponPercent: 0,
+    });
+  },
+
+  reset: () => {
+    loadSequence += 1;
+    shippingSequence += 1;
+    couponSequence += 1;
     set({
       items: [],
       shippingOptions: [],
@@ -665,6 +909,8 @@ export const useCart = create<CartState>((set, get) => ({
       zipCode: "",
       appliedCouponCode: null,
       couponPercent: 0,
+      status: "loading",
+      syncing: false,
     });
   },
 
