@@ -37,7 +37,15 @@ describe('PaymentService Phase D financial integrity', () => {
     const logs: Array<{ data: Record<string, unknown> }> = [];
 
     const prisma = {
+      $transaction: jest.fn().mockImplementation((callback) => callback(prisma)),
+      $queryRaw: jest.fn().mockResolvedValue([]),
       payment: {
+        findMany: jest.fn().mockImplementation(({ where }) => {
+          const match =
+            (where.providerId && payment.providerId === where.providerId) ||
+            (where.providerRef && payment.providerRef === where.providerRef);
+          return Promise.resolve(match ? [payment] : []);
+        }),
         findFirst: jest.fn().mockImplementation(({ where }) => {
           if (where.providerId) {
             return Promise.resolve(payment.providerId === where.providerId ? payment : null);
@@ -63,6 +71,13 @@ describe('PaymentService Phase D financial integrity', () => {
           return Promise.resolve({ count: 1 });
         }),
       },
+      paymentAttempt: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue({}),
+      },
       paymentLog: {
         create: jest.fn().mockImplementation(({ data }) => {
           logs.push({ data });
@@ -77,8 +92,7 @@ describe('PaymentService Phase D financial integrity', () => {
           order.status = 'paid';
           order.reservationStatus = 'COMMITTED';
         } else if (status === 'failed') {
-          order.status = 'canceled';
-          order.reservationStatus = 'RELEASED';
+          // Falha definitiva: pedido e reserva são preservados para nova tentativa.
         }
         return Promise.resolve({ ...payment });
       }),
@@ -116,6 +130,7 @@ describe('PaymentService Phase D financial integrity', () => {
       'paid',
       expect.objectContaining({ providerRef: 'ORDE_1', providerId: 'CHAR_1' }),
       undefined,
+      undefined,
     );
     expect(state.payment).toMatchObject({
       status: 'paid',
@@ -142,7 +157,8 @@ describe('PaymentService Phase D financial integrity', () => {
       'payment-1',
       'paid',
       expect.anything(),
-      expect.anything(),
+      undefined,
+      undefined,
     );
     expect(state.order.reservationStatus).toBe('RESERVED');
     expect(state.logs.some((entry) => entry.data.type === 'AMOUNT_MISMATCH')).toBe(true);
@@ -218,7 +234,7 @@ describe('PaymentService Phase D financial integrity', () => {
     async (failed) => {
       const state = harness();
       await state.webhook(failed);
-      expect(state.order).toMatchObject({ status: 'canceled', reservationStatus: 'RELEASED' });
+      expect(state.order).toMatchObject({ status: 'pending', reservationStatus: 'RESERVED' });
       state.lifecycle.applyPaymentStatus.mockClear();
 
       const paid = await state.webhook('PAID');

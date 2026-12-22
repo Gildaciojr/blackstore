@@ -21,4 +21,13 @@ export class CreatePaymentDto {
   @IsString()
   @IsOptional()
   holderName?: string;
+
+  /**
+   * Número da tentativa recusada que o cliente viu ao pedir outra. Sem ele, ou se
+   * estiver desatualizado, a requisição é tratada como repetição e não cobra de novo.
+   */
+  @IsInt()
+  @Min(0)
+  @IsOptional()
+  afterAttempt?: number;
 }

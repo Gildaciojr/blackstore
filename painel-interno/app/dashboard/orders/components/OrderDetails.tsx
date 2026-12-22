@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { nextStatusOptions, orderStatusLabel } from "../status";
 import { Order } from "../types/types";
 import { soldSizeLabel } from "../items";
 
@@ -9,15 +11,6 @@ type Props = {
   onClose: () => void;
   onUpdated: () => Promise<void>;
 };
-
-const STATUS_OPTIONS = [
-  "pending",
-  "processing",
-  "paid",
-  "shipped",
-  "delivered",
-  "cancelled",
-];
 
 function formatCurrency(value: number) {
   return value.toLocaleString("pt-BR", {
@@ -46,6 +39,7 @@ function statusBadge(status: string) {
     case "delivered":
       return `${base} bg-emerald-400/10 text-emerald-400`;
 
+    case "canceled":
     case "cancelled":
       return `${base} bg-red-400/10 text-red-400`;
 
@@ -69,19 +63,34 @@ export default function OrderDetails({
   onUpdated,
 }: Props) {
 
+  const [saving, setSaving] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
   if (!order) return null;
 
   const currentOrder = order;
+  const statusOptions = nextStatusOptions(order.status, order.payment?.status);
 
   async function handleStatusChange(status: string) {
+    if (saving) return;
+    setSaving(true);
+    setStatusError(null);
 
-    await apiFetch(`/admin/orders/${currentOrder.id}/status/${status}`, {
-      method: "PATCH",
-    });
+    try {
+      await apiFetch(`/admin/orders/${currentOrder.id}/status/${status}`, {
+        method: "PATCH",
+      });
 
-    await onUpdated();
-    onClose();
-
+      await onUpdated();
+      onClose();
+    } catch (error) {
+      // Recarregar a lista aqui fecharia a janela e esconderia o aviso.
+      setStatusError(
+        `${error instanceof Error ? error.message : "Não foi possível atualizar o status."} Feche e reabra o pedido para ver o status atual.`,
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -154,7 +163,7 @@ export default function OrderDetails({
 
         <div className="mb-8 sm:mb-10">
           <span className={statusBadge(order.status)}>
-            {order.status}
+            {orderStatusLabel(order.status)}
           </span>
         </div>
 
@@ -395,23 +404,34 @@ export default function OrderDetails({
 
           <div className="flex flex-wrap gap-2 sm:gap-3">
 
-            {STATUS_OPTIONS.map((status) => (
+            {statusOptions.map((status) => (
 
               <button
                 key={status}
                 onClick={() => void handleStatusChange(status)}
-                className={`px-3 sm:px-4 py-2 border rounded-full text-xs sm:text-sm transition ${
-                  order.status === status
-                    ? "border-[var(--gold)] text-[var(--gold)]"
-                    : "border-white/20 hover:border-white"
-                }`}
+                disabled={saving}
+                className="px-3 sm:px-4 py-2 border rounded-full text-xs sm:text-sm transition border-white/20 hover:border-white disabled:opacity-50"
               >
-                {status}
+                Marcar como {orderStatusLabel(status)}
               </button>
 
             ))}
 
           </div>
+
+          {!statusOptions.length && (
+            <p className="text-sm text-white/50">
+              {order.payment?.status === "paid"
+                ? "Não há mudança de status disponível para este pedido."
+                : "Pagamento não confirmado: o pedido não pode ser preparado nem enviado."}
+            </p>
+          )}
+
+          {statusError && (
+            <p role="alert" className="mt-3 text-sm text-red-400">
+              {statusError}
+            </p>
+          )}
 
         </div>
 

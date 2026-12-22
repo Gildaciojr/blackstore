@@ -13,6 +13,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import OrderTable from "./components/OrderTable";
 import OrderDetails from "./components/OrderDetails";
+import PaymentReviews from "./components/PaymentReviews";
 import { Order } from "./types/types";
 import { csvText, describeOrderItem } from "./items";
 
@@ -23,7 +24,7 @@ type StatusFilter =
   | "paid"
   | "shipped"
   | "delivered"
-  | "cancelled";
+  | "canceled";
 
 type QuickFilter = "all" | "today" | "pending";
 
@@ -65,6 +66,11 @@ export default function OrdersPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  /** Atualiza a lista sem o estado de carregamento, que desmontaria a tela. */
+  async function refreshOrders(): Promise<void> {
+    setOrders(await apiFetch<Order[]>("/admin/orders"));
   }
 
   useEffect(() => {
@@ -294,6 +300,8 @@ export default function OrdersPage() {
         </div>
       </div>
 
+      <PaymentReviews onChanged={() => void refreshOrders()} />
+
       {/* MÉTRICAS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
         {metricCards.map((card) => {
@@ -360,7 +368,7 @@ export default function OrdersPage() {
           ["paid", "Pagos"],
           ["shipped", "Enviados"],
           ["delivered", "Entregues"],
-          ["cancelled", "Cancelados"],
+          ["canceled", "Cancelados"],
         ].map(([value, label]) => {
           const active = statusFilter === value;
 

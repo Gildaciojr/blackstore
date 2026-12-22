@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useCart } from "@/store/cart";
 import { apiFetch } from "@/lib/api";
+import {
+  encryptCard,
+  formatCardNumber,
+  normalizeCvv,
+  normalizeExpiry,
+  normalizeInstallments,
+  validateCard,
+} from "@/lib/pagseguro";
 
 function getCustomerId() {
   const id = localStorage.getItem("bs_customer");
@@ -80,63 +88,7 @@ type PaymentPayload = {
   holderName?: string;
 };
 
-type PagSeguroEncryptCardInput = {
-  publicKey: string;
-  holder: string;
-  number: string;
-  expMonth: string;
-  expYear: string;
-  securityCode: string;
-};
-
-type PagSeguroEncryptCardError = {
-  code: string;
-  message: string;
-};
-
-type PagSeguroEncryptCardResult = {
-  encryptedCard: string;
-  hasErrors: boolean;
-  errors?: PagSeguroEncryptCardError[];
-};
-
-type PagSeguroSdk = {
-  encryptCard: (data: PagSeguroEncryptCardInput) => PagSeguroEncryptCardResult;
-};
-
-declare global {
-  interface Window {
-    PagSeguro?: PagSeguroSdk;
-  }
-}
-
 // Formatadores
-function normalizeCardNumber(value: string) {
-  return value.replace(/\D/g, "").slice(0, 16);
-}
-
-function formatCardNumber(value: string) {
-  const digits = normalizeCardNumber(value);
-  return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
-}
-
-function normalizeExpiry(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 4);
-  if (digits.length <= 2) return digits;
-  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-}
-
-function normalizeCvv(value: string) {
-  return value.replace(/\D/g, "").slice(0, 4);
-}
-
-function normalizeInstallments(value: string) {
-  const numeric = Number(value.replace(/\D/g, "") || "1");
-  if (numeric < 1) return 1;
-  if (numeric > 3) return 3;
-  return numeric;
-}
-
 function normalizeZipCode(value: string) {
   return value.replace(/\D/g, "").slice(0, 8);
 }
@@ -455,69 +407,6 @@ export default function CheckoutPage() {
     }
   }
 
-  function waitForPagSeguro(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const timeout = 5000;
-      const interval = 100;
-      let elapsed = 0;
-
-      const check = () => {
-        if (window.PagSeguro) {
-          resolve();
-        } else {
-          elapsed += interval;
-          if (elapsed >= timeout) {
-            reject(new Error("PagSeguro não carregou"));
-          } else {
-            setTimeout(check, interval);
-          }
-        }
-      };
-      check();
-    });
-  }
-
-  async function generateCardToken(): Promise<string> {
-    await waitForPagSeguro();
-
-    const publicKey = process.env.NEXT_PUBLIC_PAGBANK_PUBLIC_KEY;
-
-    if (!window.PagSeguro) {
-      throw new Error("PagSeguro não disponível");
-    }
-
-    if (!publicKey) {
-      throw new Error("Public key não configurada");
-    }
-
-    const [month, shortYear] = cardExpiry.split("/");
-
-    if (!month || !shortYear) {
-      throw new Error("Validade do cartão inválida");
-    }
-
-    const encrypted = window.PagSeguro.encryptCard({
-      publicKey,
-      holder: cardName.trim(),
-      number: cardNumber.replace(/\s/g, ""),
-      expMonth: month,
-      expYear: `20${shortYear}`,
-      securityCode: cardCvv,
-    });
-
-    if (encrypted.hasErrors) {
-      throw new Error(
-        encrypted.errors?.[0]?.message ?? "Erro ao gerar token do cartão",
-      );
-    }
-
-    if (!encrypted.encryptedCard) {
-      throw new Error("Token do cartão não retornado");
-    }
-
-    return encrypted.encryptedCard;
-  }
-
   async function handleCheckout() {
     if (loading || checkoutLock) return;
 
@@ -549,21 +438,17 @@ export default function CheckoutPage() {
       return;
     }
 
+    const card = {
+      number: cardNumber,
+      name: cardName,
+      expiry: cardExpiry,
+      cvv: cardCvv,
+    };
+
     if (payment === "card") {
-      if (!cardNumber || !cardName || !cardExpiry || !cardCvv) {
-        alert("Preencha todos os dados do cartão");
-        return;
-      }
-      if (normalizeCardNumber(cardNumber).length < 13) {
-        alert("Número do cartão inválido");
-        return;
-      }
-      if (!cardExpiry.includes("/") || cardExpiry.length !== 5) {
-        alert("Validade do cartão inválida");
-        return;
-      }
-      if (cardCvv.length < 3) {
-        alert("CVV inválido");
+      const cardProblem = validateCard(card);
+      if (cardProblem) {
+        alert(cardProblem);
         return;
       }
     }
@@ -578,9 +463,15 @@ export default function CheckoutPage() {
       return;
     }
 
+    let createdOrderId: string | null = null;
+
     try {
       setLoading(true);
       setCheckoutLock(true);
+
+      // O cartão é criptografado antes de qualquer pedido: se o SDK falhar,
+      // nada é criado e o carrinho fica como está.
+      const cardToken = payment === "card" ? await encryptCard(card) : null;
 
       const checkoutFingerprint = JSON.stringify({
         customerId,
@@ -621,6 +512,7 @@ export default function CheckoutPage() {
       if (!order?.id) {
         throw new Error("Falha ao criar pedido");
       }
+      createdOrderId = order.id;
 
       // 3. Processar Pagamento
       const payload: PaymentPayload = {
@@ -628,9 +520,8 @@ export default function CheckoutPage() {
         method: payment,
       };
 
-      if (payment === "card") {
-        const token = await generateCardToken();
-        payload.cardToken = token;
+      if (cardToken) {
+        payload.cardToken = cardToken;
         payload.installments = installments;
         payload.holderName = cardName.trim();
       }
@@ -657,6 +548,17 @@ export default function CheckoutPage() {
       console.error(err);
       const message =
         err instanceof Error ? err.message : "Erro ao finalizar checkout";
+
+      // O pedido já existe: a recuperação acontece nele, sem refazer a compra.
+      if (createdOrderId) {
+        clear();
+        finishCheckoutAttempt();
+        redirecting = true;
+        sessionStorage.setItem(`bs_payment_notice:${createdOrderId}`, message);
+        window.location.href = `/payment/${createdOrderId}`;
+        return;
+      }
+
       alert(message);
 
       // Frete recusado pelo servidor: busca as opções atuais do endereço.

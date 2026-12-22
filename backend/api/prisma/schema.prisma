@@ -232,10 +232,48 @@ model Payment {
   cardExpMonth   String?
   cardExpYear    String?
 
-  logs PaymentLog[]
+  logs     PaymentLog[]
+  attempts PaymentAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Histórico de tentativas de cobrança. `Payment` continua representando a tentativa atual.
+model PaymentAttempt {
+  id String @id @default(uuid())
+
+  paymentId String
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  number Int
+  method String
+  status String
+  amount Float
+
+  idempotencyKey String  @unique
+  providerRef    String?
+  providerId     String?
+
+  qrCode     String?
+  qrCodeText String?
+
+  /// Validade enviada ao PagBank; reenvios repetem exatamente este valor.
+  requestedExpiresAt DateTime?
+  /// Validade confirmada pelo PagBank; só ela conta para encerrar um PIX.
+  expiresAt          DateTime?
+
+  /// Preenchido enquanto a tentativa precisa de revisão manual.
+  reviewReason String?
+  reviewAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([paymentId, number])
+  @@index([providerRef])
+  @@index([providerId])
+  @@index([reviewReason])
 }
 
 model PaymentLog {

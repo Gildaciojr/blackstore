@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import Link from "next/link";
+import RetryPayment from "./RetryPayment";
 import {
   Copy,
   Check,
@@ -26,16 +27,23 @@ type Payment = {
   qrCodeText?: string | null;
   cardLast4?: string | null;
   cardBrand?: string | null;
+  attemptNumber?: number;
 };
 
 type Order = {
   id: string;
   total: number;
   status: string;
+  reservationStatus?: string | null;
+  reservationExpiresAt?: string | null;
 };
 
 function getStatusLabel(status: string) {
   const normalized = (status || "").toLowerCase();
+
+  if (normalized === "processing") {
+    return "Confirmando pagamento";
+  }
 
   if (normalized === "approved" || normalized === "paid") {
     return "Pagamento aprovado";
@@ -98,6 +106,7 @@ export default function PaymentPage() {
   const [loading, setLoading] = useState(true);
   const [loadingRefresh, setLoadingRefresh] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const intervalRef = useRef<number | null>(null);
   const redirectedRef = useRef(false);
@@ -119,14 +128,15 @@ export default function PaymentPage() {
           setLoadingRefresh(true);
         }
 
-        setError(null);
+        if (!background) setError(null);
 
         const [paymentData, orderData] = await Promise.all([
           apiFetch<Payment | null>(`/payment/${orderId}`),
           apiFetch<Order | null>(`/orders/order/${orderId}`),
         ]);
 
-        if (!paymentData || !orderData) {
+        // Pedido sem nenhuma tentativa de pagamento é um estado válido.
+        if (!orderData) {
           throw new Error("Dados inválidos");
         }
 
@@ -134,7 +144,10 @@ export default function PaymentPage() {
         setOrder(orderData);
       } catch (err) {
         console.error(err);
-        setError("Não foi possível carregar os dados do pagamento.");
+        // Uma falha na atualização automática não apaga o que já está na tela.
+        if (!background) {
+          setError("Não foi possível carregar os dados do pagamento.");
+        }
       } finally {
         fetchingRef.current = false;
 
@@ -150,6 +163,12 @@ export default function PaymentPage() {
 
   useEffect(() => {
     if (!orderId) return;
+    const key = `bs_payment_notice:${orderId}`;
+    const saved = sessionStorage.getItem(key);
+    if (saved) {
+      setNotice(saved);
+      sessionStorage.removeItem(key);
+    }
     void loadAll(false);
   }, [loadAll, orderId]);
 
@@ -199,8 +218,12 @@ export default function PaymentPage() {
     );
   }, [normalizedPaymentStatus]);
 
+  const isReleased = order?.reservationStatus === "RELEASED";
+  const canPay =
+    order?.reservationStatus === "RESERVED" && (!payment || isFailed);
+
   useEffect(() => {
-    if (loading || !payment || !order) return;
+    if (loading || !order) return;
 
     if (isApproved && !redirectedRef.current) {
       redirectedRef.current = true;
@@ -213,7 +236,7 @@ export default function PaymentPage() {
       intervalRef.current = null;
     }
 
-    if (!isApproved && !isFailed) {
+    if (!isApproved && !isFailed && !isReleased && payment) {
       intervalRef.current = window.setInterval(() => {
         void (async () => {
           await reconcile();
@@ -228,7 +251,16 @@ export default function PaymentPage() {
         intervalRef.current = null;
       }
     };
-  }, [loading, payment, order, isApproved, isFailed, loadAll, reconcile]);
+  }, [
+    loading,
+    payment,
+    order,
+    isApproved,
+    isFailed,
+    isReleased,
+    loadAll,
+    reconcile,
+  ]);
 
   async function copyPixCode() {
     if (!payment?.qrCodeText) return;
@@ -283,7 +315,7 @@ export default function PaymentPage() {
     );
   }
 
-  if (!payment || !order) {
+  if (!order) {
     return (
       <section className="min-h-screen flex flex-col items-center justify-center pt-20 px-6 text-center bg-[#0b0b0d]">
         <p className="text-white/60">Pagamento não encontrado.</p>
@@ -299,13 +331,48 @@ export default function PaymentPage() {
         </p>
 
         <h1 className="flex items-center gap-3 text-3xl md:text-5xl tracking-widest uppercase bs-title mb-10">
-          {payment.method === "pix" ? (
+          {payment?.method === "pix" ? (
             <QrCode className="text-[var(--gold)] w-8 h-8 md:w-10 md:h-10" />
           ) : (
             <CreditCard className="text-[var(--gold)] w-8 h-8 md:w-10 md:h-10" />
           )}
-          <span>{payment.method === "pix" ? "Pagar via PIX" : "Cartão"}</span>
+          <span>
+            {canPay
+              ? "Pagar pedido"
+              : payment?.method === "pix"
+                ? "Pagar via PIX"
+                : "Cartão"}
+          </span>
         </h1>
+
+        {(() => {
+          const message = isReleased
+            ? "A reserva deste pedido expirou e nenhum pagamento foi confirmado. Para comprar, adicione os produtos novamente. Se você foi cobrado, fale com a loja."
+            : canPay
+              ? (notice ??
+                (payment
+                  ? "O pagamento não foi aprovado. Seu pedido continua reservado: tente outro cartão ou pague com PIX."
+                  : "O pagamento ainda não foi iniciado. Seu pedido está reservado."))
+              : !isApproved && payment && !isFailed && !payment.providerRef
+                ? "Ainda não temos a confirmação do banco. Não pague novamente: aguarde ou fale com a loja."
+                : !isApproved && payment?.method === "card" && !isFailed
+                  ? "Pagamento em análise. Não é preciso pagar de novo."
+                  : null;
+          if (!message) return null;
+          const limit =
+            canPay && order.reservationExpiresAt
+              ? ` Pague até ${new Date(order.reservationExpiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`
+              : "";
+          return (
+            <p
+              role="status"
+              className="mb-8 border border-[var(--gold)]/40 rounded-2xl p-5 text-sm text-white/80 leading-relaxed"
+            >
+              {message}
+              {limit}
+            </p>
+          );
+        })()}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
           {/* DETALHES DO PAGAMENTO */}
@@ -316,9 +383,9 @@ export default function PaymentPage() {
                   Status da Transação
                 </p>
                 <p
-                  className={`text-lg md:text-xl font-medium tracking-wide ${getStatusTextClass(payment.status)}`}
+                  className={`text-lg md:text-xl font-medium tracking-wide ${getStatusTextClass(payment?.status ?? "")}`}
                 >
-                  {getStatusLabel(payment.status)}
+                  {isReleased ? "Reserva expirada" : getStatusLabel(payment?.status ?? "pending")}
                 </p>
               </div>
 
@@ -356,24 +423,24 @@ export default function PaymentPage() {
 
               <div className="flex justify-between items-center text-white/70">
                 <span>Método</span>
-                <span className="uppercase text-white">{payment.method}</span>
+                <span className="uppercase text-white">{payment?.method ?? "—"}</span>
               </div>
 
               <div className="flex justify-between items-center text-white/70">
                 <span>Total a Pagar</span>
                 <span className="text-[var(--gold)] font-medium text-base">
-                  {formatCurrency(payment.amount)}
+                  {formatCurrency(payment?.amount ?? order.total)}
                 </span>
               </div>
 
-              {payment.provider && (
+              {payment?.provider && (
                 <div className="flex justify-between items-center text-white/70">
                   <span>Gateway</span>
                   <span className="text-white">{payment.provider}</span>
                 </div>
               )}
 
-              {payment.providerId && (
+              {payment?.providerId && (
                 <div className="flex justify-between items-start text-white/70 gap-4 mt-2 pt-4 border-t border-white/5">
                   <span>Transação ID</span>
                   <span className="text-right text-xs break-all text-white/50 font-mono">
@@ -384,7 +451,7 @@ export default function PaymentPage() {
             </div>
 
             {/* QR CODE DISPLAY */}
-            {payment.method === "pix" && payment.qrCode && (
+            {payment?.method === "pix" && !isFailed && !isReleased && payment.qrCode && (
               <div className="mt-8 flex flex-col items-center">
                 <p className="text-[10px] uppercase tracking-widest text-white/50 mb-4 w-full text-left">
                   Escaneie o QR Code
@@ -400,7 +467,7 @@ export default function PaymentPage() {
               </div>
             )}
 
-            {payment.method === "pix" && !payment.qrCode && (
+            {payment?.method === "pix" && !isFailed && !isReleased && !payment.qrCode && (
               <div className="mt-8 border border-white/10 rounded-2xl p-5 bg-white/[0.02] flex items-center gap-3">
                 <AlertCircle className="text-white/40 shrink-0" />
                 <p className="text-white/60 text-xs md:text-sm leading-relaxed">
@@ -414,7 +481,20 @@ export default function PaymentPage() {
           {/* ÁREA DE AÇÃO */}
           <div className="flex flex-col">
             <div className="border border-white/10 rounded-3xl p-6 md:p-8 bg-white/[0.02] backdrop-blur-xl flex-1">
-              {payment.method === "pix" ? (
+              {canPay ? (
+                <RetryPayment
+                  orderId={order.id}
+                  afterAttempt={payment?.attemptNumber ?? 0}
+                  onFinished={async (message) => {
+                    setNotice(message);
+                    await loadAll(true);
+                  }}
+                />
+              ) : isReleased || !payment ? (
+                <p className="text-white/60 text-sm">
+                  Este pedido não aceita mais pagamento.
+                </p>
+              ) : payment.method === "pix" ? (
                 <>
                   <p className="text-[10px] uppercase tracking-widest text-white/50 mb-4">
                     Pix Copia e Cola
@@ -488,7 +568,7 @@ export default function PaymentPage() {
                 </Link>
               ) : (
                 <Link
-                  href="/checkout"
+                  href="/account/orders"
                   className="
                     w-full sm:w-1/2
                     px-8 py-4 rounded-full
@@ -497,7 +577,7 @@ export default function PaymentPage() {
                     hover:border-[var(--gold)] transition text-center
                   "
                 >
-                  Voltar
+                  Meus pedidos
                 </Link>
               )}
 

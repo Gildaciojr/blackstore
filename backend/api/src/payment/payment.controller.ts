@@ -21,6 +21,7 @@ import type { AuthenticatedCustomer } from '../auth/customer-jwt.guard';
 import { secureStringEqual, verifyPagbankWebhookSignature } from './pagbank-webhook-signature';
 import { PaymentReconciliationService } from './providers/payment-reconciliation.service';
 import { AdminJwtGuard } from '../admin/guards/admin-jwt.guard';
+import { toCustomerPaymentError } from './payment-errors';
 
 @Controller('payment')
 export class PaymentController {
@@ -31,8 +32,12 @@ export class PaymentController {
 
   @Post()
   @UseGuards(CustomerJwtGuard)
-  create(@Body() data: CreatePaymentDto, @CurrentCustomer() customer: AuthenticatedCustomer) {
-    return this.paymentService.createPayment(data, customer.id);
+  async create(@Body() data: CreatePaymentDto, @CurrentCustomer() customer: AuthenticatedCustomer) {
+    try {
+      return await this.paymentService.createPayment(data, customer.id);
+    } catch (error: unknown) {
+      throw toCustomerPaymentError(error);
+    }
   }
 
   /**

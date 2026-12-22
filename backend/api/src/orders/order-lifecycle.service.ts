@@ -2,6 +2,14 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma, ReservationStatus, type Payment } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PagbankPaymentStatus } from '../payment/providers/pagbank.provider';
+import { retryReservationMs } from './reservation.config';
+import { MANUAL_RELEASE_LOG, manualReleaseBlocker } from '../payment/manual-release';
+import {
+  flagAttempt,
+  latestAttempt,
+  lockOrder,
+  UNCERTAIN_REASONS,
+} from '../payment/payment-attempts';
 
 type ProviderPaymentData = Pick<
   Prisma.PaymentUncheckedUpdateInput,
@@ -202,8 +210,12 @@ export class OrderLifecycleService {
     incomingStatus: PagbankPaymentStatus,
     providerData: ProviderPaymentData = {},
     reservationExpiresAt?: Date | null,
+    attemptId?: string,
   ): Promise<Payment> {
     return this.prisma.$transaction(async (tx) => {
+      const target = await tx.payment.findUnique({ where: { id: paymentId } });
+      if (target) await lockOrder(tx, target.orderId);
+
       const payment = await tx.payment.findUnique({
         where: { id: paymentId },
         include: { order: true },
@@ -212,6 +224,38 @@ export class OrderLifecycleService {
       if (!payment) {
         throw new ConflictException('Payment disappeared during lifecycle update');
       }
+
+      const latest = await latestAttempt(tx, paymentId);
+
+      /*
+       * Um evento de uma tentativa anterior nunca altera a tentativa atual.
+       * O que ele informa fica registrado na própria tentativa de origem.
+       */
+      if (attemptId && latest && latest.id !== attemptId) {
+        if (incomingStatus === 'paid') {
+          await tx.paymentAttempt.update({ where: { id: attemptId }, data: { status: 'paid' } });
+          await flagAttempt(tx, attemptId, 'paid_on_previous_attempt');
+        }
+        return payment;
+      }
+
+      const mirrorAttempt = async (status: string, expiresAt?: Date | null) => {
+        if (!latest) return;
+        const settled =
+          status !== 'pending' && UNCERTAIN_REASONS.includes(latest.reviewReason ?? '');
+        await tx.paymentAttempt.update({
+          where: { id: latest.id },
+          data: {
+            status,
+            providerRef: providerData.providerRef,
+            providerId: providerData.providerId,
+            qrCode: providerData.qrCode,
+            qrCodeText: providerData.qrCodeText,
+            ...(expiresAt ? { expiresAt } : {}),
+            ...(settled ? { reviewReason: null, reviewAt: null } : {}),
+          },
+        });
+      };
 
       if (incomingStatus === 'pending') {
         if (payment.status === 'paid' || payment.status === 'failed') {
@@ -225,6 +269,8 @@ export class OrderLifecycleService {
           });
         }
 
+        await mirrorAttempt('pending', reservationExpiresAt);
+
         return tx.payment.update({
           where: { id: payment.id },
           data: {
@@ -234,16 +280,34 @@ export class OrderLifecycleService {
         });
       }
 
-      const targetReservationStatus =
-        incomingStatus === 'paid' ? ReservationStatus.COMMITTED : ReservationStatus.RELEASED;
+      /*
+       * Falha definitiva de uma tentativa: o pedido e a reserva são preservados
+       * para uma nova tentativa. A liberação acontece somente na expiração.
+       */
+      if (incomingStatus === 'failed') {
+        if (payment.status === 'paid' || payment.order.reservationStatus === 'COMMITTED') {
+          return payment;
+        }
 
-      const targetOrderStatus = incomingStatus === 'paid' ? 'paid' : 'canceled';
+        if (payment.status !== 'failed' && payment.order.reservationStatus === 'RESERVED') {
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: { reservationExpiresAt: new Date(Date.now() + retryReservationMs()) },
+          });
+        }
+
+        await mirrorAttempt('failed');
+
+        return tx.payment.update({
+          where: { id: payment.id },
+          data: { ...providerData, status: 'failed' },
+        });
+      }
 
       /*
        * Claim atômico do lifecycle.
        *
-       * Somente a transição RESERVED -> COMMITTED/RELEASED pode executar
-       * os efeitos de estoque e cupom.
+       * Somente a transição RESERVED -> COMMITTED executa a baixa de estoque e cupom.
        */
       const claim = await tx.order.updateMany({
         where: {
@@ -251,8 +315,8 @@ export class OrderLifecycleService {
           reservationStatus: ReservationStatus.RESERVED,
         },
         data: {
-          reservationStatus: targetReservationStatus,
-          status: targetOrderStatus,
+          reservationStatus: ReservationStatus.COMMITTED,
+          status: 'paid',
           ...(reservationExpiresAt ? { reservationExpiresAt } : {}),
         },
       });
@@ -267,98 +331,176 @@ export class OrderLifecycleService {
         }
 
         /*
-         * Evento repetido para o mesmo estado final:
-         * idempotência sem repetir baixa/liberação de estoque.
+         * Evento repetido: idempotência sem repetir a baixa de estoque.
          */
-        if (currentOrder.reservationStatus === targetReservationStatus) {
+        if (currentOrder.reservationStatus === ReservationStatus.COMMITTED) {
+          await mirrorAttempt('paid');
           return tx.payment.update({
             where: { id: payment.id },
-            data: {
-              ...providerData,
-              status: incomingStatus,
-            },
+            data: { ...providerData, status: 'paid' },
           });
-        }
-
-        /*
-         * Um FAILED tardio nunca pode desfazer uma venda já confirmada.
-         */
-        if (
-          incomingStatus === 'failed' &&
-          currentOrder.reservationStatus === ReservationStatus.COMMITTED
-        ) {
-          return payment;
         }
 
         throw new ConflictException(
           `Cannot transition reservation from ${
             currentOrder.reservationStatus ?? 'UNCLASSIFIED'
-          } to ${targetReservationStatus}`,
+          } to ${ReservationStatus.COMMITTED}`,
         );
       }
 
-      if (incomingStatus === 'paid') {
-        /*
-         * Somente agora o estoque físico é efetivamente reduzido.
-         */
-        await this.commitReservedStock(tx, payment.orderId);
+      /*
+       * Somente agora o estoque físico é efetivamente reduzido.
+       */
+      await this.commitReservedStock(tx, payment.orderId);
 
-        if (payment.order.couponId) {
-          const coupon = await tx.coupon.updateMany({
-            where: {
-              id: payment.order.couponId,
-              reserved: {
-                gt: 0,
-              },
+      if (payment.order.couponId) {
+        const coupon = await tx.coupon.updateMany({
+          where: {
+            id: payment.order.couponId,
+            reserved: {
+              gt: 0,
             },
-            data: {
-              reserved: {
-                decrement: 1,
-              },
-              used: {
-                increment: 1,
-              },
+          },
+          data: {
+            reserved: {
+              decrement: 1,
             },
-          });
+            used: {
+              increment: 1,
+            },
+          },
+        });
 
-          if (coupon.count !== 1) {
-            throw new ConflictException('Coupon reservation is inconsistent');
-          }
-        }
-      } else {
-        /*
-         * Falha/cancelamento:
-         * estoque físico permanece intacto.
-         * Apenas a reserva é liberada.
-         */
-        await this.releaseReservedStock(tx, payment.orderId);
-
-        if (payment.order.couponId) {
-          const coupon = await tx.coupon.updateMany({
-            where: {
-              id: payment.order.couponId,
-              reserved: {
-                gt: 0,
-              },
-            },
-            data: {
-              reserved: {
-                decrement: 1,
-              },
-            },
-          });
-
-          if (coupon.count !== 1) {
-            throw new ConflictException('Coupon reservation is inconsistent');
-          }
+        if (coupon.count !== 1) {
+          throw new ConflictException('Coupon reservation is inconsistent');
         }
       }
+
+      await mirrorAttempt('paid');
 
       return tx.payment.update({
         where: { id: payment.id },
         data: {
           ...providerData,
-          status: incomingStatus,
+          status: 'paid',
+        },
+      });
+    });
+  }
+
+  /**
+   * Libera estoque e cupom somente quando é comprovadamente seguro: prazo vencido e
+   * nenhuma cobrança em aberto (sem tentativa, ou todas com falha definitiva).
+   */
+  async releaseExpiredReservation(orderId: string, now = new Date()): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockOrder(tx, orderId);
+
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { payment: { include: { attempts: true } } },
+      });
+
+      if (
+        !order ||
+        order.reservationStatus !== ReservationStatus.RESERVED ||
+        !order.reservationExpiresAt ||
+        order.reservationExpiresAt > now
+      ) {
+        return false;
+      }
+
+      // Todas as tentativas precisam estar encerradas e sem nada a conferir.
+      if (
+        order.payment &&
+        (order.payment.status !== 'failed' ||
+          order.payment.attempts.some(
+            (attempt) => attempt.status !== 'failed' || Boolean(attempt.reviewReason),
+          ))
+      ) {
+        return false;
+      }
+
+      const claim = await tx.order.updateMany({
+        where: { id: orderId, reservationStatus: ReservationStatus.RESERVED },
+        data: { reservationStatus: ReservationStatus.RELEASED, status: 'canceled' },
+      });
+      if (claim.count !== 1) return false;
+
+      await this.releaseStockAndCoupon(tx, order);
+      return true;
+    });
+  }
+
+  private async releaseStockAndCoupon(
+    tx: Prisma.TransactionClient,
+    order: { id: string; couponId: string | null },
+  ) {
+    /*
+     * O estoque físico permanece intacto. Apenas a reserva é liberada.
+     */
+    await this.releaseReservedStock(tx, order.id);
+
+    if (order.couponId) {
+      const coupon = await tx.coupon.updateMany({
+        where: { id: order.couponId, reserved: { gt: 0 } },
+        data: { reserved: { decrement: 1 } },
+      });
+
+      if (coupon.count !== 1) {
+        throw new ConflictException('Coupon reservation is inconsistent');
+      }
+    }
+  }
+
+  /**
+   * Liberação decidida pelo administrador para um PIX vencido. O status financeiro não
+   * muda: se o dinheiro aparecer depois, o pedido entra em revisão como pago após liberação.
+   */
+  async releaseUnpaidPix(
+    orderId: string,
+    responsible: string,
+    verified: { attemptId: string; queriedAt: Date },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockOrder(tx, orderId);
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { payment: { include: { attempts: true } } },
+      });
+      if (!order) throw new ConflictException('Pedido não encontrado.');
+      const blocker = manualReleaseBlocker(order);
+      if (blocker || !order.payment) throw new ConflictException(blocker);
+
+      // Entre a consulta e o bloqueio nada pode ter mudado.
+      const latest = await latestAttempt(tx, order.payment.id);
+      const news = await tx.paymentLog.findFirst({
+        where: {
+          paymentId: order.payment.id,
+          type: 'WEBHOOK_RECEIVED',
+          createdAt: { gte: verified.queriedAt },
+        },
+      });
+      if (latest?.id !== verified.attemptId || news) {
+        throw new ConflictException('A cobrança mudou durante a consulta. Atualize e confira.');
+      }
+
+      const claim = await tx.order.updateMany({
+        where: { id: orderId, reservationStatus: ReservationStatus.RESERVED },
+        data: { reservationStatus: ReservationStatus.RELEASED, status: 'canceled' },
+      });
+      if (claim.count !== 1) throw new ConflictException('A reserva mudou. Atualize a lista.');
+      await this.releaseStockAndCoupon(tx, order);
+      await tx.paymentAttempt.updateMany({
+        where: { paymentId: order.payment.id, reviewReason: { in: [...UNCERTAIN_REASONS] } },
+        data: { reviewReason: null, reviewAt: null },
+      });
+      await tx.paymentLog.create({
+        data: {
+          paymentId: order.payment.id,
+          type: MANUAL_RELEASE_LOG,
+          message: 'Reservation released by an administrator for an unpaid PIX',
+          rawPayload: { orderId, responsible },
         },
       });
     });

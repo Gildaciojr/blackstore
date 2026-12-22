@@ -62,6 +62,7 @@ type Payment = {
 };
 
 type Order = {
+  reservationStatus?: string | null;
   id: string;
   subtotal: number;
   shippingPrice: number;
@@ -578,6 +579,16 @@ export default function OrderPage() {
                   </span>
                 </div>
               </div>
+
+              {order.reservationStatus === "RESERVED" &&
+                order.payment?.status !== "paid" && (
+                  <Link
+                    href={`/payment/${order.id}`}
+                    className="mt-6 w-full inline-flex items-center justify-center rounded-full bg-[var(--gold)] px-5 py-3.5 text-[10px] uppercase tracking-[0.25em] text-black"
+                  >
+                    Pagar ou acompanhar pagamento
+                  </Link>
+                )}
 
               <Link
                 href="/account/orders"

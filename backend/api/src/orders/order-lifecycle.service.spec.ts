@@ -165,6 +165,11 @@ describe('OrderLifecycleService Phase C', () => {
     const tx = {
       $queryRaw: jest.fn(async () => []),
 
+      paymentAttempt: {
+        findFirst: jest.fn(async () => null),
+        update: jest.fn(async () => ({})),
+      },
+
       payment: {
         findUnique: jest.fn(async () => ({
           ...payment,
@@ -238,6 +243,7 @@ describe('OrderLifecycleService Phase C', () => {
 
         findUnique: jest.fn(async () => ({
           ...order,
+          payment: { ...payment, attempts: [] },
         })),
 
         update: jest.fn(async ({ data }: OrderUpdateArgs) => {
@@ -415,7 +421,7 @@ describe('OrderLifecycleService Phase C', () => {
   });
 
   it.each([2, 5, 20])(
-    'releases FAILED exactly once across %i repetitions without changing physical stock',
+    'holds FAILED for retry and releases exactly once on expiry across %i repetitions',
     async (repetitions) => {
       const state = harness({
         coupon: true,
@@ -426,6 +432,20 @@ describe('OrderLifecycleService Phase C', () => {
           state.service.applyPaymentStatus('payment-1', 'failed'),
         ),
       );
+
+      // A falha definitiva preserva a reserva para uma nova tentativa.
+      expect(state.order.reservationStatus).toBe(ReservationStatus.RESERVED);
+      expect(state.order.status).toBe('pending');
+      expect(state.order.reservationExpiresAt).toBeInstanceOf(Date);
+      expect(state.product).toEqual({ stock: 1, reservedStock: 1 });
+      expect(await state.service.releaseExpiredReservation('order-1')).toBe(false);
+
+      const later = new Date(Date.now() + 31 * 60_000);
+      const released: boolean[] = [];
+      for (let index = 0; index < repetitions; index += 1) {
+        released.push(await state.service.releaseExpiredReservation('order-1', later));
+      }
+      expect(released.filter(Boolean)).toHaveLength(1);
 
       expect(state.order.reservationStatus).toBe(ReservationStatus.RELEASED);
       expect(state.order.status).toBe('canceled');
@@ -493,6 +513,7 @@ describe('OrderLifecycleService Phase C', () => {
     });
 
     await state.service.applyPaymentStatus('payment-1', 'failed');
+    await state.service.releaseExpiredReservation('order-1', new Date(Date.now() + 31 * 60_000));
 
     expect(state.variant).toEqual({
       stock: 1,
@@ -573,6 +594,7 @@ describe('OrderLifecycleService Phase C', () => {
     const state = harness();
 
     await state.service.applyPaymentStatus('payment-1', 'failed');
+    await state.service.releaseExpiredReservation('order-1', new Date(Date.now() + 31 * 60_000));
 
     expect(state.product).toEqual({
       stock: 1,

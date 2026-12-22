@@ -45,6 +45,21 @@ describe('PaymentService Phase B idempotency', () => {
         findUnique: jest.fn().mockResolvedValue(order),
         update: jest.fn().mockImplementation(({ data }) => ({ ...order, ...data })),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      paymentAttempt: (() => {
+        const attempts: Array<Record<string, unknown>> = [];
+        return {
+          create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => {
+            const attempt = { id: `attempt-${attempts.length + 1}`, ...data };
+            attempts.push(attempt);
+            return Promise.resolve(attempt);
+          }),
+          findFirst: jest.fn().mockImplementation(() => Promise.resolve(attempts.at(-1) ?? null)),
+          findUnique: jest.fn().mockImplementation(() => Promise.resolve(attempts.at(-1) ?? null)),
+          findMany: jest.fn().mockResolvedValue([]),
+          update: jest.fn().mockResolvedValue({}),
+        };
+      })(),
       customer: { findUnique: jest.fn().mockResolvedValue(customer) },
       paymentLog: { create: jest.fn().mockResolvedValue({ id: 'log-1' }) },
       payment: {
@@ -83,6 +98,7 @@ describe('PaymentService Phase B idempotency', () => {
             Promise.resolve(args?.include?.order && payment ? { ...payment, order } : payment),
           ),
         findFirst: jest.fn().mockImplementation(() => Promise.resolve(payment)),
+        findMany: jest.fn().mockImplementation(() => Promise.resolve(payment ? [payment] : [])),
         update: jest.fn().mockImplementation(({ data }) => {
           if (!payment) throw new Error('missing payment');
           payment = { ...payment, ...data, updatedAt: new Date(Date.now() + sequence++) };
@@ -160,6 +176,7 @@ describe('PaymentService Phase B idempotency', () => {
       'pending',
       expect.any(Object),
       new Date(expiration),
+      'attempt-1',
     );
   });
 
@@ -193,7 +210,7 @@ describe('PaymentService Phase B idempotency', () => {
       .mockReturnValue(providerPromise);
 
     const winner = service.createPayment({ orderId: order.id, method: 'pix' }, customer.id);
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     const concurrent = await service.createPayment(
       { orderId: order.id, method: 'pix' },
       customer.id,
@@ -217,7 +234,13 @@ describe('PaymentService Phase B idempotency', () => {
       service.createPayment({ orderId: order.id, method: 'pix' }, customer.id),
     ).rejects.toMatchObject({ code: 'ECONNABORTED' });
     expect(getPayment()?.status).toBe('pending');
-    expect(lifecycle.applyPaymentStatus).toHaveBeenCalledWith('payment-123', 'pending');
+    expect(lifecycle.applyPaymentStatus).toHaveBeenCalledWith(
+      'payment-123',
+      'pending',
+      {},
+      null,
+      'attempt-1',
+    );
 
     await service.createPayment({ orderId: order.id, method: 'pix' }, customer.id);
 
@@ -227,7 +250,7 @@ describe('PaymentService Phase B idempotency', () => {
     );
   });
 
-  it('releases the reservation after a definitive failure before a PagBank result', async () => {
+  it('records a definitive failure before a PagBank result', async () => {
     const { service, lifecycle } = harness();
     jest
       .spyOn(PagbankProvider.prototype, 'createPixPayment')
@@ -236,7 +259,13 @@ describe('PaymentService Phase B idempotency', () => {
     await expect(
       service.createPayment({ orderId: order.id, method: 'pix' }, customer.id),
     ).rejects.toThrow('definitive request rejection');
-    expect(lifecycle.applyPaymentStatus).toHaveBeenCalledWith('payment-123', 'failed');
+    expect(lifecycle.applyPaymentStatus).toHaveBeenCalledWith(
+      'payment-123',
+      'failed',
+      {},
+      null,
+      'attempt-1',
+    );
   });
 
   it('returns an existing completed Payment without another external request', async () => {

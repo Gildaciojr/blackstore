@@ -85,6 +85,7 @@ describe('Payment reconciliation Phase E', () => {
     };
     const logs: Array<Record<string, unknown>> = [];
     const prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn().mockImplementation((callback) => callback(prisma)),
       payment: {
         findUnique: jest.fn().mockImplementation(({ where, include }) => {
@@ -108,6 +109,13 @@ describe('Payment reconciliation Phase E', () => {
           return Promise.resolve({ count: 1 });
         }),
       },
+      paymentAttempt: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue({}),
+      },
       paymentLog: {
         create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => {
           logs.push(data);
@@ -128,9 +136,6 @@ describe('Payment reconciliation Phase E', () => {
         if (status === 'paid') {
           order.status = 'paid';
           order.reservationStatus = ReservationStatus.COMMITTED;
-        } else if (status === 'failed') {
-          order.status = 'canceled';
-          order.reservationStatus = ReservationStatus.RELEASED;
         }
         return Promise.resolve({ ...payment });
       }),
@@ -150,8 +155,8 @@ describe('Payment reconciliation Phase E', () => {
 
   it.each([
     ['PAID', 'paid', 'paid', ReservationStatus.COMMITTED],
-    ['DECLINED', 'failed', 'canceled', ReservationStatus.RELEASED],
-    ['CANCELED', 'failed', 'canceled', ReservationStatus.RELEASED],
+    ['DECLINED', 'failed', 'pending', ReservationStatus.RESERVED],
+    ['CANCELED', 'failed', 'pending', ReservationStatus.RESERVED],
   ] as const)(
     'recovers %s through the shared lifecycle',
     async (external, paymentStatus, orderStatus, reservation) => {
@@ -255,13 +260,19 @@ describe('Payment reconciliation Phase E', () => {
       ...providerResult('WAITING'),
       status: 'pending',
     });
+    // Tentativa criada por este código: a validade enviada ficou registrada.
+    state.prisma.paymentAttempt.findFirst.mockResolvedValue({
+      id: 'attempt-1',
+      number: 1,
+      requestedExpiresAt: new Date('2099-08-10T14:00:00.000Z'),
+    });
 
     await state.reconciliation.reconcileOrder('order-1', 'customer-1');
     expect(retry).toHaveBeenCalledWith(
       expect.objectContaining({
         referenceId: 'order-1',
         idempotencyKey: createPagbankIdempotencyKey('order-1', 'pix'),
-        expirationDate: '2026-08-10T14:00:00.000Z',
+        expirationDate: '2099-08-10T14:00:00.000Z',
       }),
     );
     expect(state.payment.providerRef).toBe('ORDE_1');
@@ -288,7 +299,7 @@ describe('Payment reconciliation Phase E', () => {
     const getOrder = jest.spyOn(PagbankProvider.prototype, 'getOrder').mockReturnValue(pending);
 
     const first = state.reconciliation.reconcileOrder('order-1', 'customer-1');
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     const second = await state.reconciliation.reconcileOrder('order-1', 'customer-1');
     expect(second.outcome).toBe('throttled');
     expect(getOrder).toHaveBeenCalledTimes(1);

@@ -1,6 +1,8 @@
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
 export async function apiFetch<T = unknown>(
   path: string,
   options?: RequestInit,
@@ -31,11 +33,21 @@ export async function apiFetch<T = unknown>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      ...options,
+      headers,
+      credentials: "include",
+    });
+  } catch (error) {
+    throw new Error(
+      error instanceof Error && error.name === "TimeoutError"
+        ? "O servidor demorou para responder. Antes de tentar de novo, confira em Minha conta > Pedidos."
+        : "Sem conexão com a loja. Verifique sua internet e tente novamente.",
+    );
+  }
 
   /**
    * tratamento profissional de erro
@@ -60,7 +72,9 @@ export async function apiFetch<T = unknown>(
     throw new Error(message);
   }
 
-  const data = (await response.json()) as T;
+  // Resposta vazia (ex.: pedido ainda sem pagamento) vira null.
+  const body = await response.text();
+  const data = (body ? JSON.parse(body) : null) as T;
 
   return data;
 }

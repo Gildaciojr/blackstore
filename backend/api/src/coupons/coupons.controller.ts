@@ -75,7 +75,8 @@ export class CouponsController {
       throw new BadRequestException('Cupom expirado');
     }
 
-    if (coupon.used >= coupon.maxUses) {
+    // Reservas em aberto também ocupam usos do cupom.
+    if (coupon.used + coupon.reserved >= coupon.maxUses) {
       throw new BadRequestException('Cupom esgotado');
     }
 

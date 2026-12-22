@@ -3,11 +3,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Prisma, ReservationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { matchShippingQuote, quoteShipping } from '../shipping/shipping.rules';
+import { orderReservationMs, paymentDrainMode } from './reservation.config';
 
 const orderDetails = {
   customer: {
@@ -226,6 +228,12 @@ export class OrdersService {
       return existing;
     }
 
+    if (paymentDrainMode()) {
+      throw new ServiceUnavailableException(
+        'A loja está em manutenção e não está abrindo novos pedidos. Tente novamente em instantes.',
+      );
+    }
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const address = await tx.address.findFirst({
@@ -258,7 +266,9 @@ export class OrdersService {
         });
 
         if (!cartItems.length) {
-          throw new BadRequestException('Cart is empty');
+          throw new BadRequestException(
+            'Seu carrinho está vazio. Se você já finalizou o pedido, acesse Minha conta > Pedidos.',
+          );
         }
 
         const subtotal = Number(
@@ -285,7 +295,7 @@ export class OrdersService {
           data: {
             checkoutKey: data.checkoutKey,
             reservationStatus: ReservationStatus.RESERVED,
-            reservationExpiresAt: null,
+            reservationExpiresAt: new Date(Date.now() + orderReservationMs()),
             customerId: authenticatedCustomerId,
             addressId: data.addressId,
             subtotal: discountedSubtotal,
