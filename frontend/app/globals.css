@@ -190,3 +190,9 @@ input:focus, button:focus, select:focus{
     transition-duration: .01ms !important;
   }
 }
+
+/* Foco visível no teclado, mesmo onde o contorno foi removido para o clique. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not(main)):focus-visible {
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 2px;
+}

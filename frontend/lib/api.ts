@@ -12,9 +12,10 @@ export async function apiFetch<T = unknown>(
   const token =
     typeof window !== "undefined" ? localStorage.getItem("bs_token") : null;
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  // Só declara o tipo quando há corpo: leituras públicas dispensam a pré-consulta CORS.
+  const headers: Record<string, string> = options?.body
+    ? { "Content-Type": "application/json" }
+    : {};
 
   /**
    * merge headers externos

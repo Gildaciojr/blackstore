@@ -137,7 +137,8 @@ export default function HeroParallax({
       className="relative w-full h-[88vh] md:h-[92vh] overflow-hidden bg-black"
     >
       {/* BACKGROUND DA HERO */}
-      <AnimatePresence mode="wait">
+      {/* A primeira imagem aparece sem esmaecer: é o maior conteúdo da tela. */}
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={slide.image}
           initial={{ opacity: 0 }}
@@ -151,7 +152,7 @@ export default function HeroParallax({
             alt="Blackstore"
             fill
             priority
-            quality={100}
+            fetchPriority="high"
             sizes="100vw"
             className="w-full h-full object-cover object-center"
             style={{

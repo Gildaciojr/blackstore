@@ -137,7 +137,8 @@ export default function CartPage() {
 
   if (items.length === 0 && status !== "ready") {
     return (
-      <section className="max-w-xl mx-auto px-4 pt-10 md:pt-16 pb-24 text-center">
+      // A chave evita que o navegador trate a tela seguinte como um deslocamento desta.
+      <section key="carregando" className="max-w-xl mx-auto px-4 pt-10 md:pt-16 pb-24 text-center">
         <CartIntegrityNotice />
         {status === "loading" && (
           <p role="status" className="text-sm text-white/70">
@@ -210,9 +211,9 @@ export default function CartPage() {
 
               <div className="min-w-0 flex-1 flex flex-col justify-between">
                 <div>
-                  <h3 className="uppercase tracking-widest text-xs md:text-sm text-white/90">
+                  <h2 className="uppercase tracking-widest text-xs md:text-sm text-white/90">
                     {item.name}
-                  </h3>
+                  </h2>
 
                   {item.size && (
                     <p className="mt-2 text-[11px] uppercase tracking-widest text-white/60">

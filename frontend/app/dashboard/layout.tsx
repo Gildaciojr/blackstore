@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { privateMetadata } from "@/lib/seo";
+
+export const metadata = privateMetadata("Painel");
 
 export default function DashboardLayout({
   children,

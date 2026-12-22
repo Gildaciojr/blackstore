@@ -28,6 +28,8 @@ type Props = {
   stock?: number;
   variants?: Variant[];
   onQuickView?: () => void;
+  /** Carrega a imagem de imediato (itens da primeira tela). */
+  priority?: boolean;
 };
 
 function brl(v: number) {
@@ -57,6 +59,7 @@ export default function ProductCard({
   stock,
   variants,
   onQuickView,
+  priority = false,
 }: Props) {
   const addItem = useCart((s) => s.addItem);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -206,7 +209,8 @@ export default function ProductCard({
                   alt={name}
                   fill
                   sizes="(max-width:768px) 80vw, (max-width:1200px) 30vw, 20vw"
-                  loading="lazy"
+                  loading={priority ? "eager" : "lazy"}
+                  fetchPriority={priority && imgIndex === 0 ? "high" : "auto"}
                   decoding="async"
                   draggable={false}
                   className="object-cover object-center transition-transform duration-[1000ms] ease-out group-hover:scale-105"
@@ -230,7 +234,8 @@ export default function ProductCard({
                   alt={name}
                   fill
                   sizes="(max-width:768px) 80vw, (max-width:1200px) 30vw, 20vw"
-                  loading="lazy"
+                  loading={priority ? "eager" : "lazy"}
+                  fetchPriority={priority && imgIndex === 0 ? "high" : "auto"}
                   decoding="async"
                   draggable={false}
                   className="object-cover object-center transition-transform duration-[1000ms] ease-out group-hover:scale-105"

@@ -272,7 +272,9 @@ export default function ProductPage({ params }: Props) {
               alt={product.name}
               fill
               className="object-cover transition duration-700 hover:scale-[1.04]"
+              sizes="(max-width: 1023px) 100vw, 50vw"
               priority
+              fetchPriority="high"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
           </div>
@@ -297,6 +299,7 @@ export default function ProductPage({ params }: Props) {
                     src={img || "/images/placeholder.png"}
                     alt={`${product.name} ${i + 1}`}
                     fill
+                    sizes="96px"
                     className="object-cover"
                   />
                 </button>

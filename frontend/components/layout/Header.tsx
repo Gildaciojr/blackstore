@@ -129,7 +129,6 @@ export default function Header() {
           {/* CART */}
           <Link
             href="/cart"
-            aria-label="Carrinho de Compras"
             className="
               relative w-11 h-11
               flex items-center justify-center
@@ -143,6 +142,8 @@ export default function Header() {
             "
           >
             <ShoppingBag size={18} className="text-white/90" />
+            {/* O nome do link é o texto oculto mais a quantidade visível. */}
+            <span className="sr-only">Carrinho de Compras </span>
 
             <AnimatePresence>
               {count > 0 && (

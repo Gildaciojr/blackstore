@@ -137,7 +137,7 @@ function CatalogPage() {
   const hasFilters = toSearch(filters) !== "";
 
   return (
-    <main className="pt-4 md:pt-8 pb-24 bg-[#0b0b0d] min-h-screen">
+    <div className="pt-4 md:pt-8 pb-24 bg-[#0b0b0d] min-h-screen">
       <div className="max-w-[1500px] mx-auto px-4 md:px-8">
         {/* HEADER */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-6 md:mb-10">
@@ -341,7 +341,8 @@ function CatalogPage() {
         )}
 
         {/* GRID */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 md:gap-x-8 gap-y-8 md:gap-y-14">
+        <h2 className="sr-only">Produtos</h2>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 md:gap-x-8 gap-y-8 md:gap-y-14">
           {filtered.map((product, index) => {
             const imageUrl = resolveImage(product.image);
             const productGallery = getImages(product);
@@ -351,6 +352,8 @@ function CatalogPage() {
             return (
               <Reveal key={product.id} delay={Math.min(index, 8) * 0.03}>
                 <ProductCard
+                  // As primeiras imagens são o maior conteúdo da primeira tela.
+                  priority={index < 2}
                   id={product.id}
                   slug={product.slug}
                   image={imageUrl}
@@ -386,6 +389,6 @@ function CatalogPage() {
           onClose={() => setSelectedProduct(null)}
         />
       )}
-    </main>
+    </div>
   );
 }

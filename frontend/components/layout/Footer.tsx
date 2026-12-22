@@ -19,9 +19,9 @@ export default function Footer() {
         {/* NEWSLETTER SECTION (E-commerce Premium) */}
         <div className="border-b border-white/10 pb-12 mb-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="max-w-md">
-            <h3 className="text-xl font-light text-white mb-2">
+            <h2 className="text-xl font-light text-white mb-2">
               Blackstore Insider
-            </h3>
+            </h2>
             <p className="text-sm text-white/65 leading-relaxed">
               Novidades por e-mail em breve.
             </p>
@@ -133,6 +133,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/sobre"
+                  prefetch={false}
                   className="hover:text-[var(--gold)] transition-colors inline-block"
                 >
                   Sobre a Blackstore
@@ -141,6 +142,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/trocas"
+                  prefetch={false}
                   className="hover:text-[var(--gold)] transition-colors inline-block"
                 >
                   Trocas e Devoluções
@@ -149,6 +151,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/privacidade"
+                  prefetch={false}
                   className="hover:text-[var(--gold)] transition-colors inline-block"
                 >
                   Política de Privacidade
@@ -157,6 +160,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/termos"
+                  prefetch={false}
                   className="hover:text-[var(--gold)] transition-colors inline-block"
                 >
                   Termos de Serviço
