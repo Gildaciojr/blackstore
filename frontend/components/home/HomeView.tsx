@@ -55,9 +55,12 @@ export default function HomeView({
   categories,
   covers,
   renderedAt,
+  heroShapes,
 }: {
   initialHome: HomeResponse | null;
   categories: Category[];
+  /** Fotos da abertura mais largas que altas, por caminho cadastrado. */
+  heroShapes: Record<string, boolean>;
   covers: Record<string, string>;
   renderedAt: number;
 }) {
@@ -148,6 +151,7 @@ export default function HomeView({
       return {
         type: normalizedType,
         image: resolveImage(item.hero.image ?? item.product.image),
+        wide: heroShapes[item.hero.image ?? item.product.image],
         focus: item.hero.focus ?? "center 25%",
         focusDesktop: item.hero.focusDesktop ?? "center 22%",
         title1: item.hero.title1 ?? item.product.name,
@@ -160,7 +164,7 @@ export default function HomeView({
         cta2: item.hero.cta2 ?? `/product/${item.product.slug}`,
       };
     });
-  }, [home, resolveImage]);
+  }, [home, resolveImage, heroShapes]);
 
   const launchProducts = useMemo(() => home?.launches?.map((item) => item.product) ?? [], [home]);
   const promotionItems = useMemo(() => home?.promotions ?? [], [home]);

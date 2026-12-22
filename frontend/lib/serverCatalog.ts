@@ -2,7 +2,8 @@
 // O mesmo leitor que protege a página de produto no navegador.
 import { cache } from "react";
 import { parseProduct, type Product } from "@/lib/parseProduct";
-import { parseCategories, parseHome } from "@/lib/homeData";
+import { parseCategories, parseHome, type HomeResponse } from "@/lib/homeData";
+import { imageSize, readHead, uploadUrl } from "@/lib/imageSize";
 
 export type CatalogProduct = Product;
 
@@ -65,6 +66,42 @@ export async function getCatalog() {
   return { products: products.data, categories: parseCategories(categories.data) };
 }
 
+/** Cada envio de foto gera um nome novo, então o formato lido não muda. */
+const wideByPath = new Map<string, boolean>();
+
+async function isWide(path: string): Promise<boolean | undefined> {
+  // Só arquivos enviados à própria loja; nada de buscar endereços de terceiros.
+  const url = uploadUrl(path, SERVER_API_URL);
+  if (!url) return undefined;
+  const known = wideByPath.get(path);
+  if (known !== undefined) return known;
+  try {
+    const head = await readHead(url, 1500);
+    if (!head) return undefined;
+    const size = imageSize(head);
+    if (!size) return undefined;
+    if (wideByPath.size >= 200) wideByPath.clear();
+    wideByPath.set(path, size.width > size.height);
+    return size.width > size.height;
+  } catch {
+    // Sem a resposta, o navegador decide o formato quando a foto chega.
+    return undefined;
+  }
+}
+
+/** Formato de cada foto da abertura, pelo caminho cadastrado. */
+async function heroShapes(home: HomeResponse | null): Promise<Record<string, boolean>> {
+  const shapes: Record<string, boolean> = {};
+  await Promise.all(
+    (home?.hero ?? []).map(async (item) => {
+      const path = item.hero.image ?? item.product.image;
+      const wide = await isWide(path);
+      if (wide !== undefined) shapes[path] = wide;
+    }),
+  );
+  return shapes;
+}
+
 export async function getHomePage() {
   const [home, categories, products] = await Promise.all([
     read("/home", true),
@@ -81,9 +118,12 @@ export async function getHomePage() {
     }
   }
 
+  const parsedHome = home.status === "ok" ? parseHome(home.data) : null;
+
   return {
     covers,
-    home: home.status === "ok" ? parseHome(home.data) : null,
+    heroShapes: await heroShapes(parsedHome),
+    home: parsedHome,
     categories: categories.status === "ok" ? parseCategories(categories.data) : [],
   };
 }

@@ -250,3 +250,14 @@ input:focus, button:focus, select:focus{
 @media (max-width: 1023px){
   body:has([data-buybar]) .bs-coupon{ bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 }
+
+/* Com o teclado virtual aberto, a barra fixa de compra sairia por cima do campo.
+   Ela volta com um pequeno atraso: se reaparecesse no instante do toque, engoliria
+   o clique no botão que está logo abaixo do campo (ex.: "Calcular frete"). */
+@media (pointer: coarse){
+  [data-buybar]{ transition: visibility 0s linear .4s; }
+  body:has(:is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus) [data-buybar]{
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+}

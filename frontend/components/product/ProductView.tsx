@@ -309,6 +309,11 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                 <p className="text-xs uppercase tracking-[0.18em] text-white/75">
                   Escolha o tamanho
                 </p>
+                {selectedVariant && (
+                  <span className="text-sm font-semibold text-[var(--gold)]">
+                    {selectedVariant.size} selecionado
+                  </span>
+                )}
                 {sizeError && (
                   <span className="text-red-400 text-[11px] flex items-center gap-1 uppercase tracking-widest animate-pulse">
                     <AlertCircle size={12} /> Obrigatório
@@ -326,6 +331,8 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                     <button
                       key={v.id}
                       disabled={disabled}
+                      aria-pressed={selectedVariant?.id === v.id}
+                      title={disabled ? `Tamanho ${v.size} esgotado` : undefined}
                       onClick={() => {
                         setSelectedVariant(v);
                         setSizeError(false);
@@ -338,10 +345,10 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                         transition-all duration-200
                         ${
                           selectedVariant?.id === v.id
-                            ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                            ? "bg-[var(--gold)] text-black border-[var(--gold)] ring-2 ring-[var(--gold)] ring-offset-2 ring-offset-black font-bold"
                             : "border-white/20 text-white hover:border-white/60 bg-black/50"
                         }
-                        ${disabled ? "opacity-35 line-through border-dashed cursor-not-allowed bg-transparent" : ""}
+                        ${disabled ? "relative overflow-hidden opacity-45 border-dashed cursor-not-allowed bg-transparent after:absolute after:left-1/2 after:top-1/2 after:h-px after:w-[140%] after:-translate-x-1/2 after:-rotate-45 after:bg-white/70" : ""}
                       `}
                     >
                       {v.size}
@@ -473,6 +480,11 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
               minimumFractionDigits: 2,
             })}
           </span>
+          {hasVariants && !isCompletelyOutOfStock && (
+            <span className="mt-1 text-[11px] text-white/70">
+              {selectedVariant ? `Tamanho ${selectedVariant.size}` : "Escolha o tamanho"}
+            </span>
+          )}
         </div>
 
         <button

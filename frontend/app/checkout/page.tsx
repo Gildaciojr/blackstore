@@ -1424,6 +1424,9 @@ export default function CheckoutPage() {
                     setZip(e.target.value.replace(/\D/g, "").slice(0, 8))
                   }
                   placeholder="Digite seu CEP"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  aria-label="CEP de entrega"
                   className="flex-1 border border-white/10 p-3 bg-black rounded-md text-sm"
                 />
 
@@ -1432,7 +1435,7 @@ export default function CheckoutPage() {
                   disabled={shippingLoading}
                   className="px-6 py-3 bg-[var(--gold)] text-black rounded-md text-sm sm:text-base"
                 >
-                  {shippingLoading ? "Calculando..." : "Calcular"}
+                  {shippingLoading ? "Calculando..." : "Calcular frete"}
                 </button>
               </div>
 

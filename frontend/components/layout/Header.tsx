@@ -71,7 +71,8 @@ export default function Header() {
             alt="Blackstore"
             width={130}
             height={44}
-            sizes="130px"
+            // O logotipo aparece com 45 a 63 px de largura; não há por que baixar 256 px.
+            sizes="64px"
             className="h-[30px] w-auto object-contain md:h-[42px]"
             priority
           />

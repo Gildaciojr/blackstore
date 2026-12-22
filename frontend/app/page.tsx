@@ -5,13 +5,14 @@ import { getHomePage, renderStamp } from "@/lib/serverCatalog";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const { home, categories, covers } = await getHomePage();
+  const { home, categories, covers, heroShapes } = await getHomePage();
 
   return (
     <HomeView
       initialHome={home}
       categories={categories}
       covers={covers}
+      heroShapes={heroShapes}
       renderedAt={renderStamp()}
     />
   );

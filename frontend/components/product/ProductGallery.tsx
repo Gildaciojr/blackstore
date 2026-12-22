@@ -79,7 +79,7 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
         </button>
 
         {images.length > 1 && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center gap-1.5">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-7 hidden justify-center gap-1.5 sm:flex">
             {images.map((image, index) => (
               <span
                 key={image}
@@ -88,10 +88,30 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
             ))}
           </div>
         )}
+        {/* No celular os próprios indicadores trocam a foto: as miniaturas empurrariam
+            o preço e os tamanhos para fora da primeira tela. */}
+        {images.length > 1 && (
+          <div className="absolute inset-x-14 bottom-2 flex justify-center sm:hidden">
+            {images.map((image, index) => (
+              <button
+                key={image}
+                type="button"
+                aria-label={`Ver foto ${index + 1}`}
+                aria-current={index === active}
+                onClick={() => show(index)}
+                className="flex h-11 min-w-0 flex-1 max-w-9 items-center justify-center"
+              >
+                <span
+                  className={`h-2 rounded-full shadow-[0_0_4px_rgba(0,0,0,0.8)] transition-all ${index === active ? "w-5 bg-[var(--gold)]" : "w-2 bg-white/80"}`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {images.length > 1 && (
-        <div className="scrollbar-hide flex gap-2 overflow-x-auto p-0.5">
+        <div className="scrollbar-hide hidden gap-2 overflow-x-auto p-0.5 sm:flex">
           {images.map((image, index) => (
             <button
               key={image}

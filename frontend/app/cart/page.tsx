@@ -385,9 +385,9 @@ export default function CartPage() {
               <button
                 type="submit"
                 disabled={zipLoading}
-                className="min-h-11 min-w-11 px-4 bg-white text-black text-xs rounded-md disabled:opacity-60"
+                className="min-h-11 shrink-0 px-4 bg-white text-black text-xs font-semibold rounded-md disabled:opacity-60"
               >
-                {zipLoading ? "..." : "OK"}
+                {zipLoading ? "Calculando..." : "Calcular frete"}
               </button>
             </form>
           </div>
@@ -457,7 +457,7 @@ export default function CartPage() {
       </div>
 
       {/* 🔥 MOBILE FIXO */}
-      <div className="fixed bottom-0 left-0 w-full bg-black/95 border-t border-white/10 p-4 flex items-center justify-between lg:hidden z-50">
+      <div data-buybar className="pb-safe fixed bottom-0 left-0 w-full bg-black/95 border-t border-white/10 px-4 pt-3 flex items-center justify-between gap-3 lg:hidden z-50">
         <div>
           <p className="text-[11px] uppercase text-white/65 tracking-widest">
             Total
@@ -471,7 +471,7 @@ export default function CartPage() {
           onClick={goToCheckout}
           className="bs-btn bs-btn-primary"
         >
-          Finalizar
+          Finalizar compra
         </button>
       </div>
     </section>

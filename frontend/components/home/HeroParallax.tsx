@@ -17,6 +17,8 @@ type Slide = {
   subtitle: string;
   cta1: string;
   cta2: string;
+  /** Foto deitada. Sem valor quando o servidor não conseguiu ler o formato. */
+  wide?: boolean;
 };
 
 const fallbackSlides: Slide[] = [
@@ -103,7 +105,7 @@ export default function HeroParallax({
 
   if (!slide) return null;
 
-  const wide = wideImages[slide.image] === true;
+  const wide = slide.wide ?? wideImages[slide.image] === true;
 
   return (
     <>
@@ -134,7 +136,7 @@ export default function HeroParallax({
             sizes={wide ? "100vw" : "(max-width: 767px) 100vw, 56vw"}
             onLoad={(event) => {
               const { naturalWidth, naturalHeight } = event.currentTarget;
-              if (naturalWidth > naturalHeight) {
+              if (slide.wide === undefined && naturalWidth > naturalHeight) {
                 setWideImages((known) => ({ ...known, [slide.image]: true }));
               }
             }}
@@ -196,7 +198,7 @@ export default function HeroParallax({
               transition={{ duration: 0.8 }}
               className="mt-2 text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-tight text-balance [@media(max-height:500px)]:!text-3xl"
             >
-              <span className="block text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.6)]">
+              <span className="text-white line-clamp-3 break-words [text-shadow:0_2px_16px_rgba(0,0,0,0.6)]">
                 {slide.title1}
               </span>
               <span className="block text-[var(--gold)] [text-shadow:0_2px_16px_rgba(0,0,0,0.6)]">

@@ -64,9 +64,11 @@ export default function Footer() {
               <Image
                 src="/images/logo-v2.png"
                 alt="Blackstore"
-                width={140}
-                height={55}
-                className="object-contain mb-6"
+                width={130}
+                height={44}
+                // Mesma medida do cabeçalho: o navegador baixa o logotipo uma só vez.
+                sizes="130px"
+                className="h-auto w-[130px] object-contain mb-6"
               />
             </Link>
 
