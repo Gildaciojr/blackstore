@@ -47,7 +47,10 @@ services:
       - blackstore_network
 
   painel:
-    build: ./painel-interno
+    build:
+      context: ./painel-interno
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     container_name: blackstore_painel
     restart: always
     depends_on:

@@ -36,7 +36,12 @@ export default function CouponFloatingBanner() {
 
         const data = await apiFetch<FeaturedCoupon | null>("/coupons-featured");
 
-        if (data && data.code && data.code !== appliedCouponCode) {
+        if (
+          data &&
+          typeof data.code === "string" &&
+          typeof data.discount === "number" &&
+          data.code !== appliedCouponCode
+        ) {
           setCoupon(data);
 
         }

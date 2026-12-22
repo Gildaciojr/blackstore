@@ -1,5 +1,5 @@
 /** Formato da home e das categorias, conferido antes de ser desenhado no servidor. */
-import { parseProduct, type Product } from "@/lib/parseProduct";
+import { isImageUrl, parseProduct, type Product } from "@/lib/parseProduct";
 
 export type Category = { id: string; name: string; slug: string };
 
@@ -64,28 +64,76 @@ export function parseCategories(value: unknown): Category[] {
   );
 }
 
+const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+
+/**
+ * Campo fora do formato é descartado e a tela usa o valor padrão. O slide continua,
+ * porque o produto dele é válido.
+ */
+function parseHeroFields(value: unknown): HeroSlideApi["hero"] {
+  const hero = isRecord(value) ? value : {};
+  const type = hero.type;
+
+  return {
+    type: type === "COLLECTION" || type === "PRODUCT" || type === "PROMO" ? type : undefined,
+    image: isImageUrl(hero.image) ? hero.image : undefined,
+    focus: text(hero.focus),
+    focusDesktop: text(hero.focusDesktop),
+    title1: text(hero.title1),
+    title2: text(hero.title2),
+    subtitle: text(hero.subtitle),
+    cta1: text(hero.cta1),
+    cta2: text(hero.cta2),
+  };
+}
+
 /** Itens com produto malformado saem da lista; o restante da página continua. */
-function parseItems<T>(value: unknown, extra: (item: Record<string, unknown>) => boolean): T[] {
+function parseItems<T>(
+  value: unknown,
+  extra: (item: Record<string, unknown>) => Partial<T> | null,
+): T[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) => {
-    if (!isRecord(item) || typeof item.id !== "string" || !extra(item)) return [];
+    if (!isRecord(item) || typeof item.id !== "string") return [];
+    const fields = extra(item);
     const product = parseProduct(item.product);
-    return product ? [{ ...item, product } as T] : [];
+    if (!fields || !product) return [];
+    const position = typeof item.position === "number" ? item.position : 0;
+    return [{ ...fields, id: item.id, position, product } as T];
   });
 }
 
 export function parseHome(value: unknown): HomeResponse | null {
   if (!isRecord(value)) return null;
-  const always = () => true;
+  const plain = () => ({});
 
   return {
-    hero: parseItems<HeroSlideApi>(value.hero, (item) => isRecord(item.hero)),
-    launches: parseItems<HomeSectionItem>(value.launches, always),
-    promotions: parseItems<HomeSectionItem>(value.promotions, always),
-    lookbook: parseItems<LookbookItem>(
-      value.lookbook,
-      (item) => item.type === "TOP" || item.type === "BOTTOM",
+    hero: parseItems<HeroSlideApi>(value.hero, (item) =>
+      isRecord(item.hero) ? { hero: parseHeroFields(item.hero) } : null,
     ),
-    bestSellers: parseItems<WeeklyBestSellerItem>(value.bestSellers, always),
+    launches: parseItems<HomeSectionItem>(value.launches, plain),
+    promotions: parseItems<HomeSectionItem>(value.promotions, plain),
+    lookbook: parseItems<LookbookItem>(value.lookbook, (item) =>
+      item.type === "TOP" || item.type === "BOTTOM"
+        ? {
+            type: item.type,
+            label: text(item.label),
+            top: text(item.top),
+            left: text(item.left),
+            fabric: text(item.fabric),
+            active: item.active !== false,
+          }
+        : null,
+    ),
+    bestSellers: parseItems<WeeklyBestSellerItem>(value.bestSellers, (item) => ({
+      productId: text(item.productId) ?? "",
+    })),
   };
+}
+
+export function parseBestSellerIds(value: unknown): string[] {
+  if (!isRecord(value) || !Array.isArray(value.bestSellers)) return [];
+  return value.bestSellers.flatMap((item: unknown) =>
+    isRecord(item) && typeof item.productId === "string" ? [item.productId] : [],
+  );
 }

@@ -10,6 +10,8 @@ import ProductQuickView, {
 import { Search, SlidersHorizontal } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
+import { parseProduct } from "@/lib/parseProduct";
+import { parseBestSellerIds, parseCategories } from "@/lib/homeData";
 import {
   applyFilters,
   availableUnits,
@@ -108,12 +110,16 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
     async function loadData() {
       try {
         const [productsData, categoriesData] = await Promise.all([
-          apiFetch<Product[]>("/products"),
-          apiFetch<Category[]>("/categories"),
+          apiFetch<unknown>("/products"),
+          apiFetch<unknown>("/categories"),
         ]);
+        // Mesmas regras da leitura no servidor: item malformado fica de fora.
+        if (!Array.isArray(productsData) || !Array.isArray(categoriesData)) {
+          throw new Error("Resposta inválida do catálogo");
+        }
 
-        setProducts(productsData);
-        setCategories(categoriesData);
+        setProducts(productsData.flatMap((item: unknown) => parseProduct(item) ?? []));
+        setCategories(parseCategories(categoriesData));
         setStatus("ready");
       } catch (err) {
         console.error("Erro ao carregar dados do catálogo:", err);
@@ -126,8 +132,8 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
 
   useEffect(() => {
     if (!filters.bestSellers) return;
-    apiFetch<{ bestSellers: { productId: string }[] }>("/home")
-      .then((home) => setBestSellerIds(home.bestSellers.map((item) => item.productId)))
+    apiFetch<unknown>("/home")
+      .then((home) => setBestSellerIds(parseBestSellerIds(home)))
       .catch(() => setBestSellerIds([]));
   }, [filters.bestSellers]);
 

@@ -303,6 +303,21 @@ let couponSequence = 0;
 /** Cliques repetidos enquanto o mesmo item é enviado não somam de novo. */
 const addsInFlight = new Map<string, Promise<void>>();
 
+type QuantityWrite = {
+  /** Última quantidade pedida pelo cliente. */
+  wanted: number;
+  /** Última quantidade confirmada pela API. */
+  saved: number;
+  run: Promise<void>;
+};
+
+/**
+ * Cliques seguidos no mesmo item: um envio por vez, sempre com a última quantidade
+ * pedida. Envios paralelos podiam chegar fora de ordem e gravar um valor antigo.
+ */
+const quantityWrites = new Map<string, QuantityWrite>();
+const writeKey = (customerId: string, cartItemId: string) => `${customerId}:${cartItemId}`;
+
 /** Uma aba por vez envia a sacola. */
 function withCartLock<T>(task: () => Promise<T>): Promise<T> {
   if (typeof navigator === "undefined" || !navigator.locks) return task();
@@ -373,7 +388,68 @@ function reconcilePending(customerId: string, server: CartItem[]): CartItem[] {
   return pending.filter((item) => !done.has(item.cartItemId));
 }
 
-export const useCart = create<CartState>((set, get) => ({
+export const useCart = create<CartState>((set, get) => {
+  /** Mostra a quantidade pedida e a envia à conta. */
+  function writeQuantity(customerId: string, item: CartItem, quantity: number): Promise<void> {
+    set({
+      items: get().items.map((current) =>
+        current.cartItemId === item.cartItemId ? { ...current, quantity } : current,
+      ),
+    });
+
+    const key = writeKey(customerId, item.cartItemId);
+    const running = quantityWrites.get(key);
+    if (running) {
+      running.wanted = quantity;
+      return running.run;
+    }
+
+    const sameSession = captureSession();
+    const write: QuantityWrite = { wanted: quantity, saved: item.quantity, run: Promise.resolve() };
+    // Deixa de valer quando o item é removido ou a sessão muda.
+    const active = () => sameSession() && quantityWrites.get(key) === write;
+
+    // Registrado antes de começar: o envio confere se ainda é o do item.
+    quantityWrites.set(key, write);
+    write.run = (async () => {
+      try {
+        while (active() && write.wanted !== write.saved) {
+          const sending = write.wanted;
+          await apiFetch("/cart/update", {
+            method: "PATCH",
+            body: JSON.stringify({ cartItemId: item.cartItemId, quantity: sending }),
+          });
+          if (!sameSession()) return;
+          shiftBaseline(item, sending - write.saved);
+          write.saved = sending;
+        }
+        if (!active()) return;
+        quantityWrites.delete(key);
+        void get().loadCart();
+      } catch (err) {
+        console.error("Erro ao alterar quantidade:", err);
+        if (!active()) return;
+        quantityWrites.delete(key);
+        void get().loadCart();
+        throw err;
+      } finally {
+        if (quantityWrites.get(key) === write) quantityWrites.delete(key);
+      }
+    })();
+
+    return write.run;
+  }
+
+  /** Encerra os envios de um item e espera o que já saiu, antes de removê-lo. */
+  async function cancelWrite(customerId: string, cartItemId: string) {
+    const key = writeKey(customerId, cartItemId);
+    const write = quantityWrites.get(key);
+    if (!write) return;
+    quantityWrites.delete(key);
+    await write.run.catch(() => undefined);
+  }
+
+  return {
   items: [],
 
   zipCode: "",
@@ -434,7 +510,11 @@ export const useCart = create<CartState>((set, get) => ({
       // Resposta atrasada, ou de outra conta, é descartada.
       if (!isCurrent()) return;
 
-      const server = data.map(mapApiCartItem);
+      // Uma leitura no meio de um envio não desfaz a quantidade que o cliente pediu.
+      const server = data.map(mapApiCartItem).map((item) => {
+        const write = quantityWrites.get(writeKey(customerId, item.cartItemId));
+        return write ? { ...item, quantity: write.wanted } : item;
+      });
       // Itens do visitante que não entraram na conta continuam visíveis para revisão.
       set({ items: [...server, ...reconcilePending(customerId, server)], status: "ready" });
     } catch (err) {
@@ -611,6 +691,11 @@ export const useCart = create<CartState>((set, get) => ({
 
     const sameSession = captureSession();
     const request = (async () => {
+      // Uma alteração de quantidade ainda em envio não pode apagar esta adição.
+      if (current) {
+        await quantityWrites.get(writeKey(customerId, current.cartItemId))?.run.catch(() => undefined);
+        if (!sameSession()) return;
+      }
       try {
         await apiFetch("/cart/add", {
           method: "POST",
@@ -655,6 +740,8 @@ export const useCart = create<CartState>((set, get) => ({
         items: get().items.filter((item) => item.cartItemId !== id),
       });
 
+      await cancelWrite(customerId, id);
+      if (!sameSession()) return;
       await apiFetch(`/cart/${id}`, {
         method: "DELETE",
       });
@@ -705,43 +792,8 @@ export const useCart = create<CartState>((set, get) => ({
       return;
     }
 
-    const sameSession = captureSession();
-    try {
-      const updated = get().items.map((item) =>
-        item.cartItemId === id
-          ? {
-              ...item,
-              quantity: item.quantity + 1,
-            }
-          : item,
-      );
-
-      set({ items: updated });
-
-      const item = updated.find((current) => current.cartItemId === id);
-
-      if (!item) {
-        return;
-      }
-
-      await apiFetch("/cart/update", {
-        method: "PATCH",
-        body: JSON.stringify({
-          cartItemId: item.cartItemId,
-          quantity: item.quantity,
-        }),
-      });
-      if (!sameSession()) return;
-      shiftBaseline(item, 1);
-
-      void get().loadCart();
-    } catch (err) {
-      console.error("Erro ao aumentar quantidade:", err);
-
-      if (!sameSession()) return;
-      void get().loadCart();
-      throw err;
-    }
+    if (!target) return;
+    await writeQuantity(customerId, target, target.quantity + 1);
   },
 
   decrease: async (id) => {
@@ -784,50 +836,15 @@ export const useCart = create<CartState>((set, get) => ({
       return;
     }
 
-    const sameSession = captureSession();
-    try {
-      const item = get().items.find((current) => current.cartItemId === id);
+    const item = get().items.find((current) => current.cartItemId === id);
+    if (!item) return;
 
-      if (!item) {
-        return;
-      }
-
-      const quantity = item.quantity - 1;
-
-      if (quantity <= 0) {
-        await get().removeItem(id);
-        return;
-      }
-
-      const updated = get().items.map((current) =>
-        current.cartItemId === id
-          ? {
-              ...current,
-              quantity,
-            }
-          : current,
-      );
-
-      set({ items: updated });
-
-      await apiFetch("/cart/update", {
-        method: "PATCH",
-        body: JSON.stringify({
-          cartItemId: item.cartItemId,
-          quantity,
-        }),
-      });
-      if (!sameSession()) return;
-      shiftBaseline(item, -1);
-
-      void get().loadCart();
-    } catch (err) {
-      console.error("Erro ao diminuir quantidade:", err);
-
-      if (!sameSession()) return;
-      void get().loadCart();
-      throw err;
+    if (item.quantity <= 1) {
+      await get().removeItem(id);
+      return;
     }
+
+    await writeQuantity(customerId, item, item.quantity - 1);
   },
 
   calculateShipping: async (zip: string) => {
@@ -938,6 +955,7 @@ export const useCart = create<CartState>((set, get) => ({
   },
 
   reset: () => {
+    quantityWrites.clear();
     loadSequence += 1;
     shippingSequence += 1;
     couponSequence += 1;
@@ -989,4 +1007,5 @@ export const useCart = create<CartState>((set, get) => ({
 
     return total < 0 ? 0 : total;
   },
-}));
+};
+});

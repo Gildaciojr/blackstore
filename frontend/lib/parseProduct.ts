@@ -44,7 +44,7 @@ function isStock(value: unknown): value is number {
  * Aceita caminho do próprio site ou da API e URL http(s) bem formada.
  * Um valor fora desses formatos pode fazer o next/image lançar erro.
  */
-function isImageUrl(value: unknown): value is string {
+export function isImageUrl(value: unknown): value is string {
   if (!isText(value) || value !== value.trim() || value.startsWith("//")) {
     return false;
   }
