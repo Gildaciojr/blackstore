@@ -39,12 +39,6 @@ export default function CouponFloatingBanner() {
         if (data && data.code && data.code !== appliedCouponCode) {
           setCoupon(data);
 
-          // Delay sutil para entrada elegante após o carregamento da página
-          const timerShow = setTimeout(() => {
-            setIsVisible(true);
-          }, 1500);
-
-          return () => clearTimeout(timerShow);
         }
       } catch (err) {
         console.error("Erro ao buscar cupom em destaque:", err);
@@ -53,6 +47,22 @@ export default function CouponFloatingBanner() {
 
     void fetchFeatured();
   }, [appliedCouponCode]);
+
+  // Só aparece depois que o visitante passa da abertura da página, para não
+  // cobrir a chamada principal nem os destaques.
+  useEffect(() => {
+    if (!coupon || sessionStorage.getItem("bs_promo_coupon_dismissed")) return;
+
+    function showAfterHero() {
+      if (window.scrollY < window.innerHeight * 0.6) return;
+      setIsVisible(true);
+      window.removeEventListener("scroll", showAfterHero);
+    }
+
+    window.addEventListener("scroll", showAfterHero, { passive: true });
+    showAfterHero();
+    return () => window.removeEventListener("scroll", showAfterHero);
+  }, [coupon]);
 
   // Auto-dismiss após 9 segundos de exibição se o usuário não clicar
   useEffect(() => {
@@ -104,14 +114,14 @@ export default function CouponFloatingBanner() {
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="fixed bottom-5 right-4 sm:right-6 z-50 max-w-[380px] w-[calc(100vw-2rem)]"
         >
-          <div className="relative overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-[#0b0b0d]/90 backdrop-blur-2xl p-5 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(212,175,55,0.15)]">
+          <div className="relative overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-[#0b0b0d]/95 p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(212,175,55,0.15)]">
             {/* EFEITO GLOW DOURADO DE FUNDO */}
             <div className="pointer-events-none absolute -top-12 -right-12 h-32 w-32 rounded-full bg-[var(--gold)]/15 blur-2xl" />
 
             {/* BOTÃO FECHAR */}
             <button
               onClick={handleClose}
-              className="absolute top-3 right-3 w-7 h-7 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 transition-colors z-10"
+              className="absolute top-1 right-1 w-11 h-11 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors z-10"
               aria-label="Fechar notificação"
             >
               <X size={14} />
@@ -119,13 +129,13 @@ export default function CouponFloatingBanner() {
 
             {/* HEADER / BADGE DE ESCASSEZ */}
             <div className="flex items-center gap-2 mb-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--gold)]/15 border border-[var(--gold)]/30 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--gold)]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--gold)]/15 border border-[var(--gold)]/30 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--gold)]">
                 <Sparkles size={11} className="animate-pulse" /> Cupom
                 disponível
               </span>
 
               {remainingUses > 0 && remainingUses <= 15 && (
-                <span className="text-[10px] uppercase tracking-wider text-rose-400 font-medium">
+                <span className="text-[11px] uppercase tracking-wider text-rose-400 font-medium">
                   Restam {remainingUses} unidades
                 </span>
               )}
@@ -138,11 +148,11 @@ export default function CouponFloatingBanner() {
                   <span className="text-[var(--gold)] font-bold">
                     {coupon.discount}% OFF
                   </span>
-                  <span className="text-white/40 text-xs font-normal">
+                  <span className="text-white/60 text-xs font-normal">
                     na sua compra
                   </span>
                 </h4>
-                <p className="text-xs text-white/60 mt-1 leading-relaxed">
+                <p className="hidden sm:block text-xs text-white/60 mt-1 leading-relaxed">
                   Use o código no checkout.
                 </p>
               </div>

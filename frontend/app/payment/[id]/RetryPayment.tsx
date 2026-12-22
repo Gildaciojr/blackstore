@@ -81,7 +81,7 @@ export default function RetryPayment({
 
   return (
     <div data-testid="retry-payment">
-      <p className="text-[10px] uppercase tracking-widest text-white/50 mb-4">
+      <p className="text-[11px] uppercase tracking-widest text-white/65 mb-4">
         Escolha como pagar este pedido
       </p>
 

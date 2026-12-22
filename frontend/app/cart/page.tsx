@@ -1,5 +1,6 @@
 "use client";
 
+import { brl } from "@/lib/format";
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/store/cart";
@@ -149,7 +150,7 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <section className="pt-32 pb-24 text-center px-6">
+      <section className="pt-10 md:pt-16 pb-24 text-center px-6">
         <CartIntegrityNotice />
         <h1 className="text-3xl md:text-5xl tracking-widest uppercase bs-title">
           Carrinho vazio
@@ -170,9 +171,9 @@ export default function CartPage() {
   }
 
   return (
-    <section className="max-w-7xl mx-auto px-4 md:px-8 pt-28 pb-40">
+    <section className="max-w-7xl mx-auto px-4 md:px-8 pt-4 md:pt-8 pb-32 lg:pb-24">
       {/* HEADER */}
-      <p className="text-white/50 uppercase text-xs tracking-[0.4em] mb-4">
+      <p className="text-white/65 uppercase text-xs tracking-[0.4em] mb-4">
         Checkout seguro
       </p>
 
@@ -214,13 +215,13 @@ export default function CartPage() {
                   </h3>
 
                   {item.size && (
-                    <p className="mt-2 text-[10px] uppercase tracking-widest text-white/40">
+                    <p className="mt-2 text-[11px] uppercase tracking-widest text-white/60">
                       Tamanho: {item.size}
                     </p>
                   )}
 
                   <p className="mt-2 text-[var(--gold)] text-lg md:text-xl font-medium">
-                    R$ {item.price.toFixed(2)}
+                    {brl(item.price)}
                   </p>
 
                   {item.available !== undefined && item.quantity > item.available && (
@@ -268,7 +269,7 @@ export default function CartPage() {
                   <button
                     onClick={() => changeItem(item.cartItemId, removeItem)}
                     disabled={busyItem === item.cartItemId}
-                    className="min-h-11 px-1 text-red-400 text-[10px] uppercase tracking-widest hover:text-red-300 transition"
+                    className="min-h-11 px-1 text-red-400 text-[11px] uppercase tracking-widest hover:text-red-300 transition"
                   >
                     Remover
                   </button>
@@ -279,7 +280,7 @@ export default function CartPage() {
 
           {/* 🔥 UPSELL */}
           <div className="mt-6 p-6 rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-xl">
-            <p className="text-xs uppercase tracking-widest text-white/50 mb-3">
+            <p className="text-xs uppercase tracking-widest text-white/65 mb-3">
               Dica Blackstore
             </p>
 
@@ -307,7 +308,7 @@ export default function CartPage() {
           </h2>
 
           <div className="mb-6">
-            <p className="text-[10px] uppercase tracking-widest text-white/50 mb-2">
+            <p className="text-[11px] uppercase tracking-widest text-white/65 mb-2">
               Cupom de desconto
             </p>
 
@@ -360,7 +361,7 @@ export default function CartPage() {
                 </p>
 
                 <p className="text-xs text-green-300 mt-1">
-                  Você economizou R$ {discount().toFixed(2)}
+                  Você economizou {brl(discount())}
                 </p>
               </div>
             )}
@@ -408,7 +409,7 @@ export default function CartPage() {
                       : "border-white/10 hover:border-white/30"
                   }`}
                 >
-                  {option.name} — R$ {option.price.toFixed(2)}
+                  {option.name} — {brl(option.price)}
                 </button>
               ))}
             </div>
@@ -418,32 +419,32 @@ export default function CartPage() {
           <div className="space-y-3 text-sm">
             <div className="flex justify-between text-white/70">
               <span>Subtotal</span>
-              <span>R$ {subtotal().toFixed(2)}</span>
+              <span>{brl(subtotal())}</span>
             </div>
 
             {/* 🔥 DESCONTO */}
             {discount() > 0 && (
               <div className="flex justify-between text-green-400">
                 <span>Desconto</span>
-                <span>- R$ {discount().toFixed(2)}</span>
+                <span>- {brl(discount())}</span>
               </div>
             )}
 
             <div className="flex justify-between text-white/70">
               <span>Frete</span>
-              <span>R$ {shipping().toFixed(2)}</span>
+              <span>{brl(shipping())}</span>
             </div>
 
             <div className="flex justify-between text-lg border-t border-white/10 pt-4">
               <span>Total</span>
               <span className="text-[var(--gold)] font-semibold">
-                R$ {total().toFixed(2)}
+                {brl(total())}
               </span>
             </div>
           </div>
 
           {/* PROVA */}
-          <div className="mt-6 text-[10px] md:text-xs text-white/60 uppercase tracking-widest space-y-1">
+          <div className="mt-6 text-[11px] md:text-xs text-white/60 uppercase tracking-widest space-y-1">
             <p>✦ Compra segura</p>
             <p>✦ Frete calculado pelo CEP</p>
             <p>✦ PIX ou cartão via PagBank</p>
@@ -468,11 +469,11 @@ export default function CartPage() {
       {/* 🔥 MOBILE FIXO */}
       <div className="fixed bottom-0 left-0 w-full bg-black/95 border-t border-white/10 p-4 flex items-center justify-between lg:hidden z-50">
         <div>
-          <p className="text-[10px] uppercase text-white/50 tracking-widest">
+          <p className="text-[11px] uppercase text-white/65 tracking-widest">
             Total
           </p>
           <p className="text-[var(--gold)] font-semibold">
-            R$ {total().toFixed(2)}
+            {brl(total())}
           </p>
         </div>
 
@@ -482,7 +483,7 @@ export default function CartPage() {
       px-6 py-3 
       bg-[var(--gold)] 
       text-black 
-      text-[10px] 
+      text-[11px]
       uppercase 
       tracking-[0.35em] 
       rounded-full

@@ -289,7 +289,7 @@ export default function HomePage() {
               <div>
                 <div className="flex items-center gap-3 mb-3">
                   <span className="h-px w-8 bg-[var(--gold)]/60" />
-                  <p className="text-[10px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
+                  <p className="text-[11px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
                     <Sparkles size={12} /> Edição Exclusiva
                   </p>
                 </div>
@@ -386,7 +386,7 @@ export default function HomePage() {
             <div className="mb-5 md:mb-7">
               <div className="flex items-center gap-3 mb-3">
                 <span className="h-px w-8 bg-[var(--gold)]/60" />
-                <p className="text-[10px] tracking-[0.45em] uppercase text-white/40">Blackstore</p>
+                <p className="text-[11px] tracking-[0.45em] uppercase text-white/60">Blackstore</p>
               </div>
               <h2 className="text-3xl sm:text-4xl md:text-5xl font-light leading-tight">
                 <span className="bs-title">Mais vendidos da semana</span>
@@ -417,7 +417,7 @@ export default function HomePage() {
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-6 md:gap-24 md:px-8 lg:grid-cols-2">
           <Reveal>
             <div>
-              <p className="text-xs uppercase tracking-[0.4em] text-white/50">
+              <p className="text-xs uppercase tracking-[0.4em] text-white/65">
                 Conecte-se
               </p>
               <h2 className="mt-6 text-4xl font-light leading-tight md:text-5xl lg:text-6xl">
@@ -466,9 +466,9 @@ export default function HomePage() {
               <div className="absolute left-0 top-0 h-[2px] w-full bg-gradient-to-r from-transparent via-[var(--gold)] to-transparent opacity-60" />
 
               <div className="relative px-6 text-center">
-                <p className="text-xs uppercase tracking-[0.5em] text-white/40">Comunidade</p>
+                <p className="text-xs uppercase tracking-[0.5em] text-white/60">Comunidade</p>
                 <h3 className="mt-6 text-2xl font-light text-white md:text-3xl">Blackstore Experience</h3>
-                <p className="mt-4 text-sm text-white/50">Faça parte. Vista atitude.</p>
+                <p className="mt-4 text-sm text-white/65">Faça parte. Vista atitude.</p>
               </div>
             </div>
           </Reveal>
@@ -483,7 +483,7 @@ export default function HomePage() {
       <section id="promocao" className="relative overflow-hidden py-24 md:py-32">
         <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-14 px-6 md:gap-20 md:px-8 lg:grid-cols-2">
           <div>
-            <p className="text-xs uppercase tracking-[0.4em] text-white/50">Oferta especial</p>
+            <p className="text-xs uppercase tracking-[0.4em] text-white/65">Oferta especial</p>
             <h2 className="mt-6 text-4xl font-light leading-tight md:text-5xl lg:text-6xl">
               <span className="block">Promoção</span>
               <span className="bs-title block">da semana</span>

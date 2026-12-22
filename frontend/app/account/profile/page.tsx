@@ -115,7 +115,7 @@ export default function ProfilePage() {
       {form && (
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
           <div>
-            <p className="text-xs uppercase tracking-widest text-white/50">E-mail</p>
+            <p className="text-xs uppercase tracking-widest text-white/65">E-mail</p>
             <p className="mt-1 break-all text-sm text-white/80">{email}</p>
           </div>
 

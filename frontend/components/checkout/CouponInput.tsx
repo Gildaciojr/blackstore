@@ -87,7 +87,7 @@ export default function CouponInput({ subtotal, onApply }: Props) {
             if (errorMessage) setErrorMessage(null);
           }}
           placeholder="Digite seu cupom"
-          className="flex-1 bg-black/60 border border-white/15 px-4 py-3 rounded-xl text-sm text-white uppercase placeholder:text-white/30 placeholder:normal-case focus:outline-none focus:border-[var(--gold)] transition-colors"
+          className="flex-1 bg-black/60 border border-white/15 px-4 py-3 rounded-xl text-sm text-white uppercase placeholder:text-white/45 placeholder:normal-case focus:outline-none focus:border-[var(--gold)] transition-colors"
           disabled={isApplied}
         />
 

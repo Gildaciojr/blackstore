@@ -350,12 +350,12 @@ export default function LoginPage() {
         <div className="mx-auto w-full min-w-0 max-w-md lg:mx-0">
           <p
             className="
-              text-[9px]
+              text-[11px]
               font-medium
               uppercase
               tracking-[0.28em]
-              text-white/40
-              sm:text-[10px]
+              text-white/60
+              sm:text-[11px]
               sm:tracking-[0.35em]
               md:text-xs
             "
@@ -431,15 +431,16 @@ export default function LoginPage() {
                   flex-1
                   rounded-full
                   px-2
+                  min-h-11
                   py-2.5
-                  text-[9px]
+                  text-[11px]
                   font-medium
                   uppercase
                   tracking-[0.12em]
                   transition-all
                   duration-300
                   sm:px-4
-                  sm:text-[10px]
+                  sm:text-[11px]
                   sm:tracking-[0.2em]
                   md:text-xs
                   md:tracking-[0.25em]
@@ -467,15 +468,16 @@ export default function LoginPage() {
                   flex-1
                   rounded-full
                   px-2
+                  min-h-11
                   py-2.5
-                  text-[9px]
+                  text-[11px]
                   font-medium
                   uppercase
                   tracking-[0.12em]
                   transition-all
                   duration-300
                   sm:px-4
-                  sm:text-[10px]
+                  sm:text-[11px]
                   sm:tracking-[0.2em]
                   md:text-xs
                   md:tracking-[0.25em]
@@ -527,12 +529,12 @@ export default function LoginPage() {
                   className="
                     mb-2
                     block
-                    text-[9px]
+                    text-[11px]
                     font-medium
                     uppercase
                     tracking-[0.22em]
-                    text-white/50
-                    sm:text-[10px]
+                    text-white/65
+                    sm:text-[11px]
                     sm:tracking-[0.3em]
                   "
                 >
@@ -562,7 +564,7 @@ export default function LoginPage() {
                     text-white
                     outline-none
                     transition-colors
-                    placeholder:text-white/30
+                    placeholder:text-white/45
                     focus:border-[var(--gold)]
                     disabled:cursor-not-allowed
                     disabled:opacity-60
@@ -583,12 +585,12 @@ export default function LoginPage() {
                   className="
                     mb-2
                     block
-                    text-[9px]
+                    text-[11px]
                     font-medium
                     uppercase
                     tracking-[0.22em]
-                    text-white/50
-                    sm:text-[10px]
+                    text-white/65
+                    sm:text-[11px]
                     sm:tracking-[0.3em]
                   "
                 >
@@ -616,7 +618,7 @@ export default function LoginPage() {
                     text-white
                     outline-none
                     transition-colors
-                    placeholder:text-white/30
+                    placeholder:text-white/45
                     focus:border-[var(--gold)]
                     disabled:cursor-not-allowed
                     disabled:opacity-60
@@ -657,7 +659,7 @@ export default function LoginPage() {
                   bg-[var(--gold)]
                   px-3
                   py-4
-                  text-[10px]
+                  text-[11px]
                   font-bold
                   uppercase
                   tracking-[0.2em]
@@ -722,12 +724,12 @@ export default function LoginPage() {
                     className="
                       mb-1.5
                       block
-                      text-[9px]
+                      text-[11px]
                       font-medium
                       uppercase
                       tracking-[0.2em]
-                      text-white/50
-                      sm:text-[10px]
+                      text-white/65
+                      sm:text-[11px]
                       sm:tracking-[0.25em]
                     "
                   >
@@ -755,7 +757,7 @@ export default function LoginPage() {
                       text-white
                       outline-none
                       transition-colors
-                      placeholder:text-white/30
+                      placeholder:text-white/45
                       focus:border-[var(--gold)]
                       disabled:cursor-not-allowed
                       disabled:opacity-60
@@ -775,12 +777,12 @@ export default function LoginPage() {
                     className="
                       mb-1.5
                       block
-                      text-[9px]
+                      text-[11px]
                       font-medium
                       uppercase
                       tracking-[0.2em]
-                      text-white/50
-                      sm:text-[10px]
+                      text-white/65
+                      sm:text-[11px]
                       sm:tracking-[0.25em]
                     "
                   >
@@ -808,7 +810,7 @@ export default function LoginPage() {
                       text-white
                       outline-none
                       transition-colors
-                      placeholder:text-white/30
+                      placeholder:text-white/45
                       focus:border-[var(--gold)]
                       disabled:cursor-not-allowed
                       disabled:opacity-60
@@ -829,12 +831,12 @@ export default function LoginPage() {
                   className="
                     mb-1.5
                     block
-                    text-[9px]
+                    text-[11px]
                     font-medium
                     uppercase
                     tracking-[0.2em]
-                    text-white/50
-                    sm:text-[10px]
+                    text-white/65
+                    sm:text-[11px]
                     sm:tracking-[0.25em]
                   "
                 >
@@ -864,7 +866,7 @@ export default function LoginPage() {
                     text-white
                     outline-none
                     transition-colors
-                    placeholder:text-white/30
+                    placeholder:text-white/45
                     focus:border-[var(--gold)]
                     disabled:cursor-not-allowed
                     disabled:opacity-60
@@ -884,12 +886,12 @@ export default function LoginPage() {
                   className="
                     mb-1.5
                     block
-                    text-[9px]
+                    text-[11px]
                     font-medium
                     uppercase
                     tracking-[0.2em]
-                    text-white/50
-                    sm:text-[10px]
+                    text-white/65
+                    sm:text-[11px]
                     sm:tracking-[0.25em]
                   "
                 >
@@ -917,7 +919,7 @@ export default function LoginPage() {
                     text-white
                     outline-none
                     transition-colors
-                    placeholder:text-white/30
+                    placeholder:text-white/45
                     focus:border-[var(--gold)]
                     disabled:cursor-not-allowed
                     disabled:opacity-60
@@ -937,12 +939,12 @@ export default function LoginPage() {
                   className="
                     mb-1.5
                     block
-                    text-[9px]
+                    text-[11px]
                     font-medium
                     uppercase
                     tracking-[0.2em]
-                    text-white/50
-                    sm:text-[10px]
+                    text-white/65
+                    sm:text-[11px]
                     sm:tracking-[0.25em]
                   "
                 >
@@ -971,7 +973,7 @@ export default function LoginPage() {
                     text-white
                     outline-none
                     transition-colors
-                    placeholder:text-white/30
+                    placeholder:text-white/45
                     focus:border-[var(--gold)]
                     disabled:cursor-not-allowed
                     disabled:opacity-60
@@ -994,7 +996,7 @@ export default function LoginPage() {
                   Mostrar senha
                 </label>
 
-                <p className="mt-2 text-[10px] leading-relaxed text-white/35">
+                <p className="mt-2 text-[11px] leading-relaxed text-white/60">
                   Use pelo menos 6 caracteres.
                 </p>
               </div>
@@ -1015,7 +1017,7 @@ export default function LoginPage() {
                   bg-[var(--gold)]
                   px-3
                   py-4
-                  text-[10px]
+                  text-[11px]
                   font-bold
                   uppercase
                   tracking-[0.16em]

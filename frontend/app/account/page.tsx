@@ -40,7 +40,7 @@ export default function AccountPage() {
   const userEmail = profile?.email || "Acompanhe seus pedidos e gerencie sua conta.";
 
   return (
-    <section className="relative min-h-[80vh] flex flex-col justify-center max-w-6xl mx-auto px-4 md:px-8 py-20 md:py-28 overflow-hidden">
+    <section className="relative min-h-[80vh] flex flex-col justify-center max-w-6xl mx-auto px-4 md:px-8 pt-4 pb-16 md:py-16 overflow-hidden">
       {/* GLOW DE FUNDO SUAVE */}
       <div className="pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-[var(--gold)] opacity-[0.04] blur-[150px]" />
 
@@ -51,7 +51,7 @@ export default function AccountPage() {
             <div className="w-8 h-8 rounded-full bg-[var(--gold)]/10 border border-[var(--gold)]/30 flex items-center justify-center text-[var(--gold)]">
               <UserIcon size={16} />
             </div>
-            <p className="text-[10px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
+            <p className="text-[11px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
               <ShieldCheck size={12} /> Espaço do Cliente
             </p>
           </div>
@@ -60,7 +60,7 @@ export default function AccountPage() {
             Olá, <span className="bs-title font-normal">{userName}</span>
           </h1>
 
-          <p className="mt-2 text-white/50 text-xs md:text-sm tracking-wide">
+          <p className="mt-2 text-white/65 text-xs md:text-sm tracking-wide">
             {userEmail}
           </p>
         </div>
@@ -109,12 +109,12 @@ export default function AccountPage() {
               Meus Pedidos
             </h2>
 
-            <p className="text-white/50 text-xs leading-relaxed">
+            <p className="text-white/65 text-xs leading-relaxed">
               Consulte o status e o histórico das suas compras.
             </p>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[10px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
+          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
             <span>Acessar histórico</span>
             <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform text-[var(--gold)]" />
           </div>
@@ -136,12 +136,12 @@ export default function AccountPage() {
               Explorar Coleção
             </h2>
 
-            <p className="text-white/50 text-xs leading-relaxed">
+            <p className="text-white/65 text-xs leading-relaxed">
               Descubra os últimos lançamentos em moda fitness e vestidos com estética premium.
             </p>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[10px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
+          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
             <span>Ir para o catálogo</span>
             <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform text-[var(--gold)]" />
           </div>
@@ -165,12 +165,12 @@ export default function AccountPage() {
               Atendimento VIP
             </h2>
 
-            <p className="text-white/50 text-xs leading-relaxed">
+            <p className="text-white/65 text-xs leading-relaxed">
               Dúvidas sobre trocas, tamanhos ou envios? Fale diretamente com nossa equipe via WhatsApp.
             </p>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[10px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
+          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
             <span>Chamar no WhatsApp</span>
             <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform text-[var(--gold)]" />
           </div>

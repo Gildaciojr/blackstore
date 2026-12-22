@@ -12,6 +12,7 @@ import AuthLoader from "@/components/auth/AuthLoader";
 import Toaster from "@/components/feedback/Toaster";
 
 import Script from "next/script";
+import { MotionConfig } from "framer-motion";
 
 export default function RootLayout({
   children,
@@ -36,10 +37,13 @@ export default function RootLayout({
           strategy="afterInteractive"
         />
 
+        <MotionConfig reducedMotion="user">
         <AuthLoader />
         <CartLoader />
 
-        <GlowCursor />
+        <div className="motion-reduce:hidden">
+          <GlowCursor />
+        </div>
         <Header />
 
         {/* 🔥 CORREÇÃO: Aplica o padding flexivelmente */}
@@ -49,6 +53,7 @@ export default function RootLayout({
 
         <Footer />
         <Toaster />
+        </MotionConfig>
       </body>
     </html>
   );

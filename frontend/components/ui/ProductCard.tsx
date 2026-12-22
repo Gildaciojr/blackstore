@@ -160,11 +160,7 @@ export default function ProductCard({
       }}
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      whileHover={{
-        y: -4,
-        scale:
-          typeof window !== "undefined" && window.innerWidth >= 768 ? 1.02 : 1,
-      }}
+      whileHover={{ y: -4 }}
       transition={{ duration: 0.4 }}
       viewport={{ once: true }}
       className="group relative flex flex-col h-full bg-transparent"
@@ -247,13 +243,13 @@ export default function ProductCard({
 
         {/* STOCK STATUS BADGE */}
         {units !== undefined && units <= 2 && (
-          <div className="absolute bottom-[4.5rem] left-3 z-30 pointer-events-none">
+          <div className="absolute bottom-3 left-3 z-30 pointer-events-none">
             {units <= 0 ? (
-              <span className="inline-flex items-center px-3 py-1.5 text-[9px] uppercase tracking-[0.2em] rounded-full border border-white/15 bg-black/70 text-white/70 backdrop-blur-md whitespace-nowrap shadow-lg font-medium">
+              <span className="inline-flex items-center px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] rounded-full border border-white/15 bg-black/70 text-white/70 backdrop-blur-md whitespace-nowrap shadow-lg font-medium">
                 Produto esgotado
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[9px] uppercase tracking-[0.2em] rounded-full border border-orange-400/30 bg-orange-500/20 text-orange-300 backdrop-blur-md whitespace-nowrap shadow-lg font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] rounded-full border border-orange-400/30 bg-orange-500/20 text-orange-300 backdrop-blur-md whitespace-nowrap shadow-lg font-bold">
                 🔥 Últimas unidades
               </span>
             )}
@@ -266,7 +262,7 @@ export default function ProductCard({
             <button
               onClick={prevImage}
               aria-label="Imagem anterior"
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black hover:border-[var(--gold)] hover:text-[var(--gold)]"
+              className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100 hover:bg-black hover:border-[var(--gold)] hover:text-[var(--gold)]"
             >
               <ChevronLeft size={16} />
             </button>
@@ -274,7 +270,7 @@ export default function ProductCard({
             <button
               onClick={nextImage}
               aria-label="Próxima imagem"
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black hover:border-[var(--gold)] hover:text-[var(--gold)]"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100 hover:bg-black hover:border-[var(--gold)] hover:text-[var(--gold)]"
             >
               <ChevronRight size={16} />
             </button>
@@ -285,12 +281,12 @@ export default function ProductCard({
         {(badge || discount) && (
           <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1 z-20 pointer-events-none">
             {discount && (
-              <span className="px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] bg-[var(--gold)] text-black rounded-full font-bold shadow-md whitespace-nowrap">
+              <span className="px-2 py-0.5 text-[11px] uppercase tracking-[0.2em] bg-[var(--gold)] text-black rounded-full font-bold shadow-md whitespace-nowrap">
                 {discount}% OFF
               </span>
             )}
             {badge && (
-              <span className="px-2 py-0.5 text-[8px] uppercase tracking-[0.2em] bg-black/60 text-white/90 border border-white/20 rounded-full font-medium backdrop-blur-md whitespace-nowrap">
+              <span className="px-2 py-0.5 text-[11px] uppercase tracking-[0.2em] bg-black/60 text-white/90 border border-white/20 rounded-full font-medium backdrop-blur-md whitespace-nowrap">
                 {badge}
               </span>
             )}
@@ -299,7 +295,7 @@ export default function ProductCard({
 
         {/* QUICK VIEW BUTTON */}
         {onQuickView && (
-          <div className="absolute top-3 right-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <div className="absolute top-3 right-3 z-20 transition-opacity duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
             <button
               onClick={(e) => {
                 e.preventDefault();
@@ -307,30 +303,18 @@ export default function ProductCard({
                 onQuickView();
               }}
               aria-label="Visualização rápida"
-              className="w-9 h-9 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-[var(--gold)] hover:text-black transition-colors shadow-lg"
+              className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-[var(--gold)] hover:text-black transition-colors shadow-lg"
             >
               <Eye size={16} />
             </button>
           </div>
         )}
 
-        {/* BOTTOM CTA HOVER */}
-        {/* Sem mouse não existe "passar por cima": no toque o botão fica sempre visível. */}
-        <div className="absolute inset-x-0 bottom-0 p-3 z-20 transition-all duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-2 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-focus-within:pointer-events-auto">
-          <button
-            onClick={handleAddToCart}
-            disabled={soldOut || adding}
-            className="disabled:bg-neutral-700 disabled:text-white/70 disabled:cursor-not-allowed w-full min-h-11 py-3 rounded-full bg-[var(--gold)] text-black text-[10px] uppercase tracking-[0.15em] sm:tracking-[0.3em] font-semibold flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] shadow-xl transition-all duration-300"
-          >
-            <ShoppingBag size={14} />
-            {soldOut ? "Esgotado" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
-          </button>
-        </div>
       </div>
 
       {/* PRODUCT INFO / DETAILS */}
       <div className="mt-3.5 px-1 flex flex-col flex-grow bg-transparent">
-        <p className="text-[9px] uppercase tracking-[0.35em] text-white/40 font-medium">
+        <p className="text-[11px] uppercase tracking-[0.35em] text-white/60 font-medium">
           Blackstore
         </p>
 
@@ -342,7 +326,7 @@ export default function ProductCard({
 
         <div className="mt-2.5 flex items-center gap-2.5">
           {oldPrice && oldPrice > price && (
-            <p className="text-[11px] text-white/40 line-through">
+            <p className="text-[11px] text-white/60 line-through">
               {brl(oldPrice)}
             </p>
           )}
@@ -351,6 +335,17 @@ export default function ProductCard({
             {brl(price)}
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          disabled={soldOut || adding}
+          aria-label={`${soldOut ? "Esgotado" : hasVariants ? "Ver opções de" : "Comprar"} ${name}`}
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--gold)]/60 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--gold)] transition-colors hover:bg-[var(--gold)] hover:text-black active:scale-[0.98] disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/60 disabled:hover:bg-transparent"
+        >
+          <ShoppingBag size={14} />
+          {soldOut ? "Esgotado" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
+        </button>
       </div>
     </motion.div>
   );

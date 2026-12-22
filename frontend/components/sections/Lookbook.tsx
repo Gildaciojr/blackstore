@@ -1,5 +1,6 @@
 "use client";
 
+import { brl } from "@/lib/format";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { Eye, ShoppingBag, Sparkles, Check, X } from "lucide-react";
@@ -355,14 +356,14 @@ export default function Lookbook({ items }: LookbookProps) {
       <section className="relative py-24 md:py-32 bg-black">
         <div className="max-w-7xl mx-auto px-6 md:px-8">
           <div className="max-w-3xl">
-            <p className="uppercase text-[10px] tracking-[0.4em] text-[var(--gold)] font-semibold">
+            <p className="uppercase text-[11px] tracking-[0.4em] text-[var(--gold)] font-semibold">
               Experiência
             </p>
             <h2 className="mt-4 text-3xl md:text-5xl font-light leading-tight">
               <span className="block text-white">Explore e monte seu</span>
               <span className="block bs-title">Look Blackstore</span>
             </h2>
-            <p className="mt-6 text-white/50 text-sm tracking-wider animate-pulse">
+            <p className="mt-6 text-white/65 text-sm tracking-wider animate-pulse">
               Carregando combinações do look...
             </p>
           </div>
@@ -382,7 +383,7 @@ export default function Lookbook({ items }: LookbookProps) {
           <div className="mb-14 md:mb-16 max-w-3xl">
             <div className="flex items-center gap-3 mb-3">
               <span className="h-px w-8 bg-[var(--gold)]/60" />
-              <p className="text-[10px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
+              <p className="text-[11px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
                 <Sparkles size={12} /> Styling Interativo
               </p>
             </div>
@@ -416,10 +417,10 @@ export default function Lookbook({ items }: LookbookProps) {
 
                 {/* Badge informativa na imagem */}
                 <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-md border border-white/10 p-3 rounded-2xl flex items-center justify-between text-xs text-white/80">
-                  <span className="text-[10px] uppercase tracking-widest text-[var(--gold)]">
+                  <span className="text-[11px] uppercase tracking-widest text-[var(--gold)]">
                     Toque para trocar peça
                   </span>
-                  <span className="font-mono text-[10px]">✨ Interativo</span>
+                  <span className="font-mono text-[11px]">✨ Interativo</span>
                 </div>
               </div>
 
@@ -450,7 +451,7 @@ export default function Lookbook({ items }: LookbookProps) {
                   aria-label={`Trocar ${type === "top" ? "Parte Superior" : "Parte Inferior"}`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[var(--gold)] animate-pulse" />
-                  <span className="text-[9px] uppercase tracking-widest text-white font-medium whitespace-nowrap">
+                  <span className="text-[11px] uppercase tracking-widest text-white font-medium whitespace-nowrap">
                     {item.label 
                       ? item.label 
                       : type === "top" 
@@ -466,7 +467,7 @@ export default function Lookbook({ items }: LookbookProps) {
               {/* CARD DE 4 SUGESTÕES DE LOOKS */}
               <div className="rounded-[24px] border border-white/10 bg-white/[0.02] backdrop-blur-xl p-5 md:p-6 shadow-xl">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.35em] text-white/40 font-medium">
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-white/60 font-medium">
                     Sugestões de Looks Exclusivos (4 Opções)
                   </p>
 
@@ -483,7 +484,7 @@ export default function Lookbook({ items }: LookbookProps) {
                             handleApplySuggestion(look.topId, look.bottomId)
                           }
                           className={`
-                            py-2.5 px-3 rounded-xl text-[10px] uppercase tracking-[0.2em] transition-all duration-300 text-center
+                            py-2.5 px-3 rounded-xl text-[11px] uppercase tracking-[0.2em] transition-all duration-300 text-center
                             ${
                               isActive
                                 ? "bg-[var(--gold)] text-black font-bold shadow-lg scale-105"
@@ -519,19 +520,19 @@ export default function Lookbook({ items }: LookbookProps) {
                             e.currentTarget.src = "/images/placeholder";
                           }}
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[8px] uppercase tracking-wider text-[var(--gold)] font-bold">
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] uppercase tracking-wider text-[var(--gold)] font-bold">
                           Trocar
                         </div>
                       </div>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="text-[9px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
+                          <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
                             Parte Superior
                           </p>
                           <button
                             onClick={() => setSelectingType("top")}
-                            className="text-[9px] uppercase tracking-wider text-[var(--gold)] underline underline-offset-2"
+                            className="text-[11px] uppercase tracking-wider text-[var(--gold)] underline underline-offset-2"
                           >
                             Mudar
                           </button>
@@ -542,7 +543,7 @@ export default function Lookbook({ items }: LookbookProps) {
                         </h3>
 
                         <p className="mt-1.5 text-[var(--gold)] text-sm font-bold">
-                          R$ {selectedTop.price.toFixed(2)}
+                          {brl(selectedTop.price)}
                         </p>
                       </div>
                     </div>
@@ -564,7 +565,7 @@ export default function Lookbook({ items }: LookbookProps) {
                       onClick={() =>
                         setQuickProduct(toQuickProduct(selectedTop))
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-white/15 text-[9px] uppercase tracking-[0.25em] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-white/15 text-[11px] uppercase tracking-[0.25em] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors"
                     >
                       <Eye size={13} /> Ver
                     </button>
@@ -572,7 +573,7 @@ export default function Lookbook({ items }: LookbookProps) {
                     <button
                       onClick={() => handleAddSingle(selectedTop)}
                       disabled={adding}
-                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[9px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
+                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[11px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
                     >
                       <ShoppingBag size={13} /> Adicionar
                     </button>
@@ -597,19 +598,19 @@ export default function Lookbook({ items }: LookbookProps) {
                             e.currentTarget.src = "/images/placeholder";
                           }}
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[8px] uppercase tracking-wider text-[var(--gold)] font-bold">
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] uppercase tracking-wider text-[var(--gold)] font-bold">
                           Trocar
                         </div>
                       </div>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="text-[9px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
+                          <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
                             Parte Inferior
                           </p>
                           <button
                             onClick={() => setSelectingType("bottom")}
-                            className="text-[9px] uppercase tracking-wider text-[var(--gold)] underline underline-offset-2"
+                            className="text-[11px] uppercase tracking-wider text-[var(--gold)] underline underline-offset-2"
                           >
                             Mudar
                           </button>
@@ -620,7 +621,7 @@ export default function Lookbook({ items }: LookbookProps) {
                         </h3>
 
                         <p className="mt-1.5 text-[var(--gold)] text-sm font-bold">
-                          R$ {selectedBottom.price.toFixed(2)}
+                          {brl(selectedBottom.price)}
                         </p>
                       </div>
                     </div>
@@ -642,7 +643,7 @@ export default function Lookbook({ items }: LookbookProps) {
                       onClick={() =>
                         setQuickProduct(toQuickProduct(selectedBottom))
                       }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-white/15 text-[9px] uppercase tracking-[0.25em] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-white/15 text-[11px] uppercase tracking-[0.25em] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors"
                     >
                       <Eye size={13} /> Ver
                     </button>
@@ -650,7 +651,7 @@ export default function Lookbook({ items }: LookbookProps) {
                     <button
                       onClick={() => handleAddSingle(selectedBottom)}
                       disabled={adding}
-                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[9px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
+                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[11px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
                     >
                       <ShoppingBag size={13} /> Adicionar
                     </button>
@@ -662,7 +663,7 @@ export default function Lookbook({ items }: LookbookProps) {
               <div className="rounded-[24px] border border-[var(--gold)]/30 bg-gradient-to-br from-white/[0.03] via-[#1a1408]/30 to-black p-5 md:p-7 shadow-xl">
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
+                    <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
                       Look Completo Selecionado
                     </p>
 
@@ -675,11 +676,11 @@ export default function Lookbook({ items }: LookbookProps) {
                   </div>
 
                   <div className="md:text-right">
-                    <p className="text-[10px] uppercase tracking-[0.35em] text-white/40">
+                    <p className="text-[11px] uppercase tracking-[0.35em] text-white/60">
                       Valor do Conjunto
                     </p>
                     <p className="mt-1 text-2xl md:text-3xl text-[var(--gold)] font-bold">
-                      R$ {total.toFixed(2)}
+                      {brl(total)}
                     </p>
                   </div>
                 </div>
@@ -690,7 +691,7 @@ export default function Lookbook({ items }: LookbookProps) {
                     disabled={adding}
                     className={`
                       flex-1 inline-flex items-center justify-center gap-2.5
-                      py-3.5 rounded-full text-[10px] md:text-xs uppercase tracking-[0.3em] font-bold transition-all duration-300 shadow-xl
+                      py-3.5 rounded-full text-[11px] md:text-xs uppercase tracking-[0.3em] font-bold transition-all duration-300 shadow-xl
                       ${
                         addedFeedback
                           ? "bg-emerald-500 text-black"
@@ -714,7 +715,7 @@ export default function Lookbook({ items }: LookbookProps) {
                     className="
                       inline-flex items-center justify-center gap-2
                       px-6 py-3.5 rounded-full border border-white/20
-                      text-[10px] md:text-xs uppercase tracking-[0.3em] text-white/80
+                      text-[11px] md:text-xs uppercase tracking-[0.3em] text-white/80
                       hover:bg-white/10 hover:border-white/50 transition-all
                     "
                   >
@@ -733,7 +734,7 @@ export default function Lookbook({ items }: LookbookProps) {
           <div className="relative w-full max-w-2xl bg-neutral-950 border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.35em] text-[var(--gold)]">
+                <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)]">
                   Seleção interativa
                 </p>
                 <h3 className="text-lg md:text-xl font-light text-white mt-1">
@@ -784,12 +785,12 @@ export default function Lookbook({ items }: LookbookProps) {
 
                     <div className="flex-1 min-w-0">
                       <h4 className="text-sm font-medium text-white truncate">{piece.name}</h4>
-                      <p className="text-[var(--gold)] font-bold text-sm mt-1">R$ {piece.price.toFixed(2)}</p>
-                      <p className="text-xs text-white/50 truncate mt-1">{piece.fabric}</p>
+                      <p className="text-[var(--gold)] font-bold text-sm mt-1">{brl(piece.price)}</p>
+                      <p className="text-xs text-white/65 truncate mt-1">{piece.fabric}</p>
                     </div>
 
                     {isSelected && (
-                      <span className="px-3 py-1 rounded-full bg-[var(--gold)] text-black text-[9px] uppercase tracking-widest font-bold">
+                      <span className="px-3 py-1 rounded-full bg-[var(--gold)] text-black text-[11px] uppercase tracking-widest font-bold">
                         Selecionado
                       </span>
                     )}

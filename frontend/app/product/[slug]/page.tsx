@@ -258,7 +258,7 @@ export default function ProductPage({ params }: Props) {
       <div className="absolute inset-0 bg-gradient-to-b from-black via-[#0b0906] to-black pointer-events-none" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(212,175,55,0.08),transparent_60%)] pointer-events-none" />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-8 py-24 md:py-32 grid grid-cols-1 lg:grid-cols-2 gap-10 md:gap-16 items-start">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-2 pb-24 md:pt-8 grid grid-cols-1 lg:grid-cols-2 gap-10 md:gap-16 items-start">
         {/* GALERIA */}
         <motion.div
           initial={{ opacity: 0, y: 40 }}
@@ -277,7 +277,7 @@ export default function ProductPage({ params }: Props) {
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
           </div>
 
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-5 sm:grid-cols-4 gap-3">
             {(galleryImages.length ? galleryImages : [imageUrl]).map(
               (img, i) => (
                 <button
@@ -311,7 +311,7 @@ export default function ProductPage({ params }: Props) {
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col"
         >
-          <p className="uppercase text-[10px] tracking-[0.45em] text-white/40">
+          <p className="uppercase text-[11px] tracking-[0.45em] text-white/60">
             Blackstore Collection
           </p>
 
@@ -321,7 +321,7 @@ export default function ProductPage({ params }: Props) {
 
           <div className="mt-8 flex items-center gap-4 border-b border-white/10 pb-8">
             {product.oldPrice && product.oldPrice > product.price && (
-              <span className="text-white/40 line-through text-lg md:text-xl">
+              <span className="text-white/60 line-through text-lg md:text-xl">
                 R${" "}
                 {product.oldPrice.toLocaleString("pt-BR", {
                   minimumFractionDigits: 2,
@@ -338,7 +338,7 @@ export default function ProductPage({ params }: Props) {
 
           {product.description && (
             <div className="mt-8">
-              <p className="text-xs uppercase tracking-widest text-white/40 mb-3">
+              <p className="text-xs uppercase tracking-widest text-white/60 mb-3">
                 Detalhes
               </p>
               <p className="text-white/70 max-w-md leading-relaxed text-sm md:text-base whitespace-pre-wrap">
@@ -351,11 +351,11 @@ export default function ProductPage({ params }: Props) {
           {hasVariants && (
             <div className="mt-10" id="variants-section">
               <div className="flex items-center gap-3 mb-4">
-                <p className="text-[10px] uppercase tracking-[0.4em] text-white/50">
+                <p className="text-[11px] uppercase tracking-[0.4em] text-white/65">
                   Escolha o tamanho
                 </p>
                 {sizeError && (
-                  <span className="text-red-400 text-[10px] flex items-center gap-1 uppercase tracking-widest animate-pulse">
+                  <span className="text-red-400 text-[11px] flex items-center gap-1 uppercase tracking-widest animate-pulse">
                     <AlertCircle size={12} /> Obrigatório
                   </span>
                 )}
@@ -400,7 +400,7 @@ export default function ProductPage({ params }: Props) {
           {/* QUANTIDADE */}
           {!isDisabled && (
             <div className="mt-8">
-              <p className="text-[10px] uppercase tracking-[0.4em] text-white/60 mb-3">
+              <p className="text-[11px] uppercase tracking-[0.4em] text-white/60 mb-3">
                 Quantidade
               </p>
               <div className="flex items-center gap-4">
@@ -456,7 +456,7 @@ export default function ProductPage({ params }: Props) {
           )}
 
           {/* CTA DESKTOP */}
-          <div className="hidden lg:flex mt-12 flex-col sm:flex-row gap-4">
+          <div className="hidden lg:flex mt-10 flex-col gap-3">
             <button
               onClick={handleAddToCart}
               disabled={isDisabled || adding}
@@ -468,7 +468,7 @@ export default function ProductPage({ params }: Props) {
                 transition-all duration-300
                 ${
                   isCompletelyOutOfStock || isSelectedOutOfStock
-                    ? "bg-white/10 text-white/40 border border-white/10 cursor-not-allowed"
+                    ? "bg-white/10 text-white/60 border border-white/10 cursor-not-allowed"
                     : "bg-[var(--gold)] text-black shadow-[0_10px_30px_rgba(212,175,55,0.25)] hover:scale-[1.02] active:scale-[0.98]"
                 }
               `}
@@ -495,7 +495,7 @@ export default function ProductPage({ params }: Props) {
             </a>
           </div>
 
-          <div className="mt-14 border-t border-white/10 pt-6 space-y-3 text-xs md:text-sm text-white/50 tracking-wide">
+          <div className="mt-14 border-t border-white/10 pt-6 space-y-3 text-xs md:text-sm text-white/65 tracking-wide">
             <p>✦ Frete calculado pelo CEP</p>
             <p>✦ PIX ou cartão via PagBank</p>
             <p>✦ Atendimento pelo WhatsApp</p>
@@ -507,7 +507,7 @@ export default function ProductPage({ params }: Props) {
       <div className="fixed bottom-0 left-0 w-full bg-black/95 backdrop-blur-xl border-t border-white/10 p-4 pb-safe flex items-center justify-between lg:hidden z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.8)]">
         <div className="flex flex-col">
           {product.oldPrice && product.oldPrice > product.price && (
-            <span className="text-white/40 line-through text-[10px]">
+            <span className="text-white/60 line-through text-[11px]">
               R${" "}
               {product.oldPrice.toLocaleString("pt-BR", {
                 minimumFractionDigits: 2,
@@ -527,11 +527,11 @@ export default function ProductPage({ params }: Props) {
               disabled={isDisabled || adding}
           className={`
             px-6 py-3.5 rounded-full
-            uppercase tracking-[0.2em] text-[10px] font-medium
+            uppercase tracking-[0.2em] text-[11px] font-medium
             transition-all duration-300 flex items-center gap-2
             ${
               isCompletelyOutOfStock || isSelectedOutOfStock
-                ? "bg-white/10 text-white/50"
+                ? "bg-white/10 text-white/65"
                 : "bg-[var(--gold)] text-black shadow-[0_0_20px_rgba(212,175,55,0.3)] active:scale-95"
             }
           `}

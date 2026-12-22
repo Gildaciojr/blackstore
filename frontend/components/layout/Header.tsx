@@ -6,12 +6,19 @@ import { ShoppingBag, User } from "lucide-react";
 import { useCart } from "@/store/cart";
 import { useAuth } from "@/store/auth";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Header() {
   const count = useCart((s) => s.count());
   const user = useAuth((s) => s.user);
   const [scrolled, setScrolled] = useState(false);
+  const pathname = usePathname();
+
+  const navClass = (href: string) =>
+    `relative group inline-flex min-h-11 items-center transition-colors hover:text-white ${
+      pathname === href ? "text-[var(--gold)]" : "text-white/80"
+    }`;
 
   // Otimização de Performance: Scroll listener limpo e performático
   useEffect(() => {
@@ -41,7 +48,7 @@ export default function Header() {
     >
       <div
         className={`
-          max-w-7xl mx-auto px-4 md:px-6
+          max-w-7xl mx-auto px-3 md:px-6
           flex items-center justify-between
           transition-all duration-500
           ${scrolled ? "h-16 md:h-20" : "h-20 md:h-24"}
@@ -76,10 +83,11 @@ export default function Header() {
         </Link>
 
         {/* NAV DESKTOP & MOBILE INTEGRADA (Clean UX) */}
-        <nav className="flex items-center gap-8 md:gap-12 text-[11px] md:text-xs tracking-[0.3em] md:tracking-[0.35em] uppercase font-medium">
+        <nav className="flex items-center gap-4 min-[375px]:gap-8 md:gap-12 text-[11px] md:text-xs uppercase font-medium">
           <Link
             href="/"
-            className="relative group text-white/80 hover:text-white transition-colors py-1"
+            aria-current={pathname === "/" ? "page" : undefined}
+            className={navClass("/")}
           >
             Home
             <span className="absolute left-0 bottom-0 w-0 h-[1px] bg-[var(--gold)] transition-all duration-300 group-hover:w-full" />
@@ -87,7 +95,8 @@ export default function Header() {
 
           <Link
             href="/catalog"
-            className="relative group text-white/80 hover:text-white transition-colors py-1"
+            aria-current={pathname === "/catalog" ? "page" : undefined}
+            className={navClass("/catalog")}
           >
             Catálogo
             <span className="absolute left-0 bottom-0 w-0 h-[1px] bg-[var(--gold)] transition-all duration-300 group-hover:w-full" />
@@ -95,14 +104,14 @@ export default function Header() {
         </nav>
 
         {/* RIGHT ACTIONS */}
-        <div className="flex items-center gap-3 md:gap-6">
+        <div className="flex items-center gap-2 md:gap-6">
           {/* CONTA */}
           <Link
             href={user ? "/account" : "/login"}
             aria-label="Minha Conta"
             className="
               flex items-center justify-center
-              w-10 h-10 md:w-auto md:h-auto
+              w-11 h-11 md:w-auto md:h-auto
               md:px-4 md:py-2
               rounded-full md:rounded-none
               bg-white/5 md:bg-transparent
@@ -122,7 +131,7 @@ export default function Header() {
             href="/cart"
             aria-label="Carrinho de Compras"
             className="
-              relative w-10 h-10 md:w-11 md:h-11
+              relative w-11 h-11
               flex items-center justify-center
               rounded-full
               bg-white/5
@@ -143,7 +152,7 @@ export default function Header() {
                   exit={{ scale: 0, opacity: 0 }}
                   className="
                     absolute -top-1.5 -right-1.5
-                    text-[10px] font-bold
+                    text-[11px] font-bold
                     bg-[var(--gold)]
                     text-black
                     w-5 h-5

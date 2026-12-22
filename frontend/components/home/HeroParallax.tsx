@@ -189,7 +189,7 @@ export default function HeroParallax({
                 show: { opacity: 1, y: 0 },
               }}
               transition={{ duration: 0.6 }}
-              className="uppercase text-[10px] tracking-[0.4em] text-white/70 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
+              className="uppercase text-[11px] tracking-[0.4em] text-white/70 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
             >
               {slide.type === "promo"
                 ? "Últimas unidades"
@@ -238,13 +238,13 @@ export default function HeroParallax({
             >
               <Link
                 href={slide.cta1}
-                className="px-6 py-3.5 rounded-full bg-[var(--gold)] text-black text-[10px] tracking-[0.3em] uppercase font-semibold text-center hover:scale-[1.02] active:scale-95 transition shadow-xl"
+                className="px-6 py-3.5 rounded-full bg-[var(--gold)] text-black text-[11px] tracking-[0.3em] uppercase font-semibold text-center hover:scale-[1.02] active:scale-95 transition shadow-xl"
               >
                 {slide.type === "promo" ? "Aproveitar agora" : "Quero essa coleção"}
               </Link>
               <Link
                 href={slide.cta2}
-                className="px-6 py-3.5 rounded-full border border-white/20 text-[10px] tracking-[0.3em] uppercase text-center hover:bg-white/10 hover:border-white/50 transition"
+                className="px-6 py-3.5 rounded-full border border-white/20 text-[11px] tracking-[0.3em] uppercase text-center hover:bg-white/10 hover:border-white/50 transition"
               >
                 Explorar catálogo
               </Link>
@@ -259,15 +259,15 @@ export default function HeroParallax({
           <div className="bg-black/50 backdrop-blur-md border border-white/10 rounded-2xl grid grid-cols-3 gap-2 px-3 py-3 md:px-5 md:py-4 text-center md:text-left shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
             <div className="flex flex-col items-center md:items-start leading-tight">
               <p className="text-[11px] md:text-sm font-medium text-white">Compra segura</p>
-              <p className="text-[9px] md:text-xs text-white/50">dados protegidos</p>
+              <p className="text-[11px] md:text-xs text-white/65">dados protegidos</p>
             </div>
             <div className="flex flex-col items-center md:items-start leading-tight">
               <p className="text-[11px] md:text-sm font-medium text-white">Parcele em até 3x</p>
-              <p className="text-[9px] md:text-xs text-white/50">sem juros</p>
+              <p className="text-[11px] md:text-xs text-white/65">sem juros</p>
             </div>
             <div className="flex flex-col items-center md:items-start leading-tight">
               <p className="text-[11px] md:text-sm font-medium text-white">Qualidade premium</p>
-              <p className="text-[9px] md:text-xs text-white/50">alta durabilidade</p>
+              <p className="text-[11px] md:text-xs text-white/65">alta durabilidade</p>
             </div>
           </div>
         </div>
@@ -284,9 +284,9 @@ export default function HeroParallax({
       </div>
 
       {/* INDICADORES (DOTS) */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-3">
+      <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex gap-3">
         {slidesState.map((_, i) => (
-          <button key={i} onClick={() => setIndex(i)} aria-label={`Slide ${i + 1}`}>
+          <button key={i} onClick={() => setIndex(i)} aria-label={`Slide ${i + 1}`} className="flex h-11 min-w-8 items-center justify-center">
             <span
               className={`block h-[2px] transition-all duration-300 ${
                 i === index ? "bg-[var(--gold)] w-10" : "bg-white/30 w-6"

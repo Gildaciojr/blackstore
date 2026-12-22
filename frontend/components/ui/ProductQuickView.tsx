@@ -241,7 +241,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
 
           {/* CONTEÚDO E DETALHES */}
           <div className="p-6 md:p-10 flex flex-col overflow-y-auto overscroll-y-contain">
-            <p className="uppercase text-[10px] tracking-[0.45em] text-white/40 font-medium mt-4 md:mt-0">
+            <p className="uppercase text-[11px] tracking-[0.45em] text-white/60 font-medium mt-4 md:mt-0">
               Blackstore
             </p>
 
@@ -254,14 +254,14 @@ export default function ProductQuickView({ product, onClose }: Props) {
                 {product.description}
               </p>
             ) : (
-              <p className="mt-4 text-white/40 text-xs italic">
+              <p className="mt-4 text-white/60 text-xs italic">
                 Este produto não possui descrição cadastrada.
               </p>
             )}
 
             <div className="mt-6 flex items-center gap-4">
               {product.oldPrice && product.oldPrice > product.price && (
-                <span className="text-white/40 text-sm line-through">
+                <span className="text-white/60 text-sm line-through">
                   R$ {product.oldPrice.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                 </span>
               )}
@@ -274,7 +274,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
             {hasVariants && (
               <div className="mt-8">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-[10px] uppercase tracking-[0.4em] text-white/60 font-medium">
+                  <p className="text-[11px] uppercase tracking-[0.4em] text-white/60 font-medium">
                     Selecione o Tamanho
                   </p>
                   {hasVariants && !selectedVariant && (

@@ -206,12 +206,12 @@ export default function OrderPage() {
 
   if (loading) {
     return (
-      <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-28 sm:pt-32 md:pt-40 pb-24">
+      <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24">
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col items-center justify-center min-h-[45vh]">
             <div className="w-8 h-8 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin mb-4" />
 
-            <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.3em]">
+            <p className="text-white/65 text-[11px] sm:text-xs uppercase tracking-[0.3em]">
               Carregando pedido...
             </p>
           </div>
@@ -222,7 +222,7 @@ export default function OrderPage() {
 
   if (error || !order) {
     return (
-      <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-28 sm:pt-32 md:pt-40 pb-24">
+      <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24">
         <div className="max-w-3xl mx-auto text-center">
           <Package className="w-12 h-12 text-white/20 mx-auto mb-5" />
 
@@ -230,7 +230,7 @@ export default function OrderPage() {
             Pedido não encontrado
           </h1>
 
-          <p className="mt-4 text-sm text-white/50 leading-relaxed">
+          <p className="mt-4 text-sm text-white/65 leading-relaxed">
             {error || "Não foi possível localizar este pedido."}
           </p>
 
@@ -240,7 +240,7 @@ export default function OrderPage() {
               inline-flex items-center justify-center gap-2
               mt-7 px-7 py-3.5 rounded-full
               border border-white/15
-              text-[10px] sm:text-xs uppercase tracking-[0.3em]
+              text-[11px] sm:text-xs uppercase tracking-[0.3em]
               text-white/80
               transition hover:border-[var(--gold)]
             "
@@ -254,14 +254,14 @@ export default function OrderPage() {
   }
 
   return (
-    <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-28 sm:pt-32 md:pt-40 pb-24 md:pb-32">
+    <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24 md:pb-32">
       <div className="max-w-6xl mx-auto">
         <Link
           href="/account/orders"
           className="
             inline-flex items-center gap-2
-            text-[10px] sm:text-xs uppercase tracking-[0.25em]
-            text-white/45 hover:text-[var(--gold)]
+            text-[11px] sm:text-xs uppercase tracking-[0.25em]
+            text-white/65 hover:text-[var(--gold)]
             transition mb-7
           "
         >
@@ -271,7 +271,7 @@ export default function OrderPage() {
 
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-8 md:mb-10">
           <div>
-            <p className="text-[var(--gold)] text-[10px] sm:text-xs uppercase tracking-[0.35em] mb-3">
+            <p className="text-[var(--gold)] text-[11px] sm:text-xs uppercase tracking-[0.35em] mb-3">
               Detalhes do pedido
             </p>
 
@@ -279,7 +279,7 @@ export default function OrderPage() {
               Pedido #{order.id.slice(0, 8)}
             </h1>
 
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs sm:text-sm text-white/45">
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs sm:text-sm text-white/65">
               <span className="inline-flex items-center gap-2">
                 <CalendarDays size={14} />
                 {formatDate(order.createdAt)}
@@ -298,7 +298,7 @@ export default function OrderPage() {
               inline-flex self-start lg:self-auto
               rounded-full border
               px-4 py-2
-              text-[10px] sm:text-xs
+              text-[11px] sm:text-xs
               uppercase tracking-[0.2em]
               ${getStatusClasses(order.status)}
             `}
@@ -316,7 +316,7 @@ export default function OrderPage() {
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.25em] text-white/40">
+                  <p className="text-[11px] uppercase tracking-[0.25em] text-white/60">
                     Produtos
                   </p>
 
@@ -348,9 +348,9 @@ export default function OrderPage() {
                           {item.product?.name || "Produto"}
                         </h3>
 
-                        <div className="mt-3 grid grid-cols-2 sm:flex sm:flex-wrap gap-x-6 gap-y-3 text-xs text-white/50">
+                        <div className="mt-3 grid grid-cols-2 sm:flex sm:flex-wrap gap-x-6 gap-y-3 text-xs text-white/65">
                           <div>
-                            <p className="text-[9px] uppercase tracking-[0.18em] text-white/30 mb-1">
+                            <p className="text-[11px] uppercase tracking-[0.18em] text-white/60 mb-1">
                               Tamanho
                             </p>
 
@@ -360,7 +360,7 @@ export default function OrderPage() {
                           </div>
 
                           <div>
-                            <p className="text-[9px] uppercase tracking-[0.18em] text-white/30 mb-1">
+                            <p className="text-[11px] uppercase tracking-[0.18em] text-white/60 mb-1">
                               Quantidade
                             </p>
 
@@ -368,7 +368,7 @@ export default function OrderPage() {
                           </div>
 
                           <div>
-                            <p className="text-[9px] uppercase tracking-[0.18em] text-white/30 mb-1">
+                            <p className="text-[11px] uppercase tracking-[0.18em] text-white/60 mb-1">
                               Valor unitário
                             </p>
 
@@ -379,7 +379,7 @@ export default function OrderPage() {
                         </div>
 
                         <div className="mt-4 pt-4 border-t border-white/5 flex items-center justify-between gap-4">
-                          <span className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                          <span className="text-[11px] uppercase tracking-[0.2em] text-white/60">
                             Subtotal
                           </span>
 
@@ -402,7 +402,7 @@ export default function OrderPage() {
                   </div>
 
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.25em] text-white/40">
+                    <p className="text-[11px] uppercase tracking-[0.25em] text-white/60">
                       Entrega
                     </p>
 
@@ -435,7 +435,7 @@ export default function OrderPage() {
 
                 <div className="mt-5 pt-5 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-[9px] uppercase tracking-[0.18em] text-white/30">
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">
                       Forma de envio
                     </p>
 
@@ -445,7 +445,7 @@ export default function OrderPage() {
                   </div>
 
                   <div>
-                    <p className="text-[9px] uppercase tracking-[0.18em] text-white/30">
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">
                       Prazo
                     </p>
 
@@ -466,7 +466,7 @@ export default function OrderPage() {
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.25em] text-white/40">
+                  <p className="text-[11px] uppercase tracking-[0.25em] text-white/60">
                     Resumo
                   </p>
 
@@ -477,7 +477,7 @@ export default function OrderPage() {
               </div>
 
               <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between gap-4 text-white/50">
+                <div className="flex items-center justify-between gap-4 text-white/65">
                   <span>Subtotal</span>
                   <span className="text-white/75">
                     {formatCurrency(order.subtotal)}
@@ -485,7 +485,7 @@ export default function OrderPage() {
                 </div>
 
                 {order.discount > 0 && (
-                  <div className="flex items-center justify-between gap-4 text-white/50">
+                  <div className="flex items-center justify-between gap-4 text-white/65">
                     <span>
                       Desconto
                       {order.couponCode ? ` (${order.couponCode})` : ""}
@@ -497,7 +497,7 @@ export default function OrderPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-4 text-white/50">
+                <div className="flex items-center justify-between gap-4 text-white/65">
                   <span>Frete</span>
 
                   <span className="text-white/75">
@@ -509,7 +509,7 @@ export default function OrderPage() {
 
                 <div className="pt-4 mt-4 border-t border-white/10 flex items-end justify-between gap-4">
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
                       Total pago
                     </p>
                   </div>
@@ -524,14 +524,14 @@ export default function OrderPage() {
                 <div className="flex items-center gap-3 mb-4">
                   <CreditCard size={16} className="text-[var(--gold)]" />
 
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-white/40">
+                  <p className="text-[11px] uppercase tracking-[0.22em] text-white/60">
                     Pagamento
                   </p>
                 </div>
 
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between gap-4">
-                    <span className="text-white/45">Método</span>
+                    <span className="text-white/65">Método</span>
 
                     <span className="text-white/80">
                       {getPaymentMethodLabel(order.payment)}
@@ -539,7 +539,7 @@ export default function OrderPage() {
                   </div>
 
                   <div className="flex justify-between gap-4">
-                    <span className="text-white/45">Status</span>
+                    <span className="text-white/65">Status</span>
 
                     <span className="text-white/80">
                       {getPaymentStatusLabel(order.payment)}
@@ -548,7 +548,7 @@ export default function OrderPage() {
 
                   {order.payment?.provider && (
                     <div className="flex justify-between gap-4">
-                      <span className="text-white/45">Gateway</span>
+                      <span className="text-white/65">Gateway</span>
 
                       <span className="text-white/80 capitalize">
                         {order.payment.provider}
@@ -559,7 +559,7 @@ export default function OrderPage() {
                   {order.payment?.method?.toLowerCase() === "card" &&
                     order.payment.cardLast4 && (
                       <div className="flex justify-between gap-4">
-                        <span className="text-white/45">Cartão</span>
+                        <span className="text-white/65">Cartão</span>
 
                         <span className="text-white/80">
                           •••• {order.payment.cardLast4}
@@ -570,7 +570,7 @@ export default function OrderPage() {
               </div>
 
               <div className="mt-6 pt-6 border-t border-white/10">
-                <div className="flex items-center gap-3 text-xs text-white/45">
+                <div className="flex items-center gap-3 text-xs text-white/65">
                   <CheckCircle2
                     size={16}
                     className="text-emerald-300 shrink-0"
@@ -586,7 +586,7 @@ export default function OrderPage() {
                 order.payment?.status !== "paid" && (
                   <Link
                     href={`/payment/${order.id}`}
-                    className="mt-6 w-full inline-flex items-center justify-center rounded-full bg-[var(--gold)] px-5 py-3.5 text-[10px] uppercase tracking-[0.25em] text-black"
+                    className="mt-6 w-full inline-flex items-center justify-center rounded-full bg-[var(--gold)] px-5 py-3.5 text-[11px] uppercase tracking-[0.25em] text-black"
                   >
                     Pagar ou acompanhar pagamento
                   </Link>
@@ -601,7 +601,7 @@ export default function OrderPage() {
                   rounded-full
                   border border-white/15
                   px-5 py-3.5
-                  text-[10px] uppercase tracking-[0.25em]
+                  text-[11px] uppercase tracking-[0.25em]
                   text-white/75
                   transition
                   hover:border-[var(--gold)]
@@ -622,7 +622,7 @@ export default function OrderPage() {
                   />
 
                   <div>
-                    <p className="text-[10px] uppercase tracking-[0.22em] text-white/35">
+                    <p className="text-[11px] uppercase tracking-[0.22em] text-white/60">
                       Transporte
                     </p>
 
@@ -631,7 +631,7 @@ export default function OrderPage() {
                     </p>
 
                     {order.shippingDeadline && (
-                      <p className="mt-2 text-xs text-white/45 leading-relaxed">
+                      <p className="mt-2 text-xs text-white/65 leading-relaxed">
                         Prazo informado: {order.shippingDeadline}
                       </p>
                     )}

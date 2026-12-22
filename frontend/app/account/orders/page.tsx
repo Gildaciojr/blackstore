@@ -199,12 +199,12 @@ export default function OrdersPage() {
 
   if (loading) {
     return (
-      <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-28 sm:pt-32 md:pt-40 pb-24">
+      <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24">
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col items-center justify-center min-h-[45vh]">
             <div className="w-8 h-8 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin mb-4" />
 
-            <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.3em]">
+            <p className="text-white/65 text-[11px] sm:text-xs uppercase tracking-[0.3em]">
               Carregando seus pedidos...
             </p>
           </div>
@@ -214,11 +214,11 @@ export default function OrdersPage() {
   }
 
   return (
-    <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-28 sm:pt-32 md:pt-40 pb-24 md:pb-32">
+    <section className="min-h-screen px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24 md:pb-32">
       <div className="max-w-6xl mx-auto">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-10 md:mb-14">
           <div>
-            <p className="text-[var(--gold)] text-[10px] sm:text-xs uppercase tracking-[0.35em] mb-3">
+            <p className="text-[var(--gold)] text-[11px] sm:text-xs uppercase tracking-[0.35em] mb-3">
               Minha conta
             </p>
 
@@ -226,7 +226,7 @@ export default function OrdersPage() {
               Meus Pedidos
             </h1>
 
-            <p className="mt-4 text-sm md:text-base text-white/50 max-w-2xl leading-relaxed">
+            <p className="mt-4 text-sm md:text-base text-white/65 max-w-2xl leading-relaxed">
               Acompanhe seus pedidos, pagamentos e informações de entrega em um
               só lugar.
             </p>
@@ -235,7 +235,7 @@ export default function OrdersPage() {
           {totalOrders > 0 && (
             <div className="grid grid-cols-2 gap-3 w-full lg:w-auto">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4 min-w-0 lg:min-w-[150px]">
-                <p className="text-[10px] uppercase tracking-[0.25em] text-white/40">
+                <p className="text-[11px] uppercase tracking-[0.25em] text-white/60">
                   Pedidos
                 </p>
 
@@ -245,7 +245,7 @@ export default function OrdersPage() {
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-4 min-w-0 lg:min-w-[170px]">
-                <p className="text-[10px] uppercase tracking-[0.25em] text-white/40">
+                <p className="text-[11px] uppercase tracking-[0.25em] text-white/60">
                   Total aprovado
                 </p>
 
@@ -271,7 +271,7 @@ export default function OrdersPage() {
               Nenhum pedido encontrado
             </h2>
 
-            <p className="mt-3 text-sm text-white/50 max-w-md mx-auto leading-relaxed">
+            <p className="mt-3 text-sm text-white/65 max-w-md mx-auto leading-relaxed">
               Quando você realizar uma compra, os detalhes e atualizações do
               pedido aparecerão aqui.
             </p>
@@ -282,7 +282,7 @@ export default function OrdersPage() {
                 inline-flex items-center justify-center gap-2
                 mt-7 px-7 py-3.5 rounded-full
                 bg-[var(--gold)] text-black
-                text-[10px] sm:text-xs uppercase tracking-[0.3em] font-medium
+                text-[11px] sm:text-xs uppercase tracking-[0.3em] font-medium
                 transition hover:scale-[1.02] active:scale-[0.98]
               "
             >
@@ -322,7 +322,7 @@ export default function OrdersPage() {
                               inline-flex items-center
                               rounded-full border
                               px-3 py-1.5
-                              text-[9px] sm:text-[10px]
+                              text-[11px] sm:text-[11px]
                               uppercase tracking-[0.18em]
                               ${getStatusClasses(order.status)}
                             `}
@@ -330,12 +330,12 @@ export default function OrdersPage() {
                             {getStatusLabel(order.status)}
                           </span>
 
-                          <span className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                          <span className="text-[11px] uppercase tracking-[0.2em] text-white/60">
                             #{order.id.slice(0, 8)}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2 text-white/45">
+                        <div className="flex items-center gap-2 text-white/65">
                           <CalendarDays size={14} />
 
                           <span className="text-xs sm:text-sm">
@@ -345,7 +345,7 @@ export default function OrdersPage() {
                       </div>
 
                       <div className="sm:text-right">
-                        <p className="text-[10px] uppercase tracking-[0.22em] text-white/40">
+                        <p className="text-[11px] uppercase tracking-[0.22em] text-white/60">
                           Total
                         </p>
 
@@ -370,7 +370,7 @@ export default function OrdersPage() {
                         </div>
 
                         <div className="min-w-0 flex-1 py-1">
-                          <p className="text-[10px] uppercase tracking-[0.25em] text-white/35 mb-2">
+                          <p className="text-[11px] uppercase tracking-[0.25em] text-white/60 mb-2">
                             Resumo do pedido
                           </p>
 
@@ -378,7 +378,7 @@ export default function OrdersPage() {
                             {firstItem?.product?.name || "Produto"}
                           </h2>
 
-                          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/50">
+                          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/65">
                             <span>
                               {totalItems} {totalItems === 1 ? "item" : "itens"}
                             </span>
@@ -398,14 +398,14 @@ export default function OrdersPage() {
                           </div>
 
                           <div className="mt-4 flex flex-wrap gap-3">
-                            <div className="inline-flex items-center gap-2 text-xs text-white/45">
+                            <div className="inline-flex items-center gap-2 text-xs text-white/65">
                               <CreditCard size={14} />
 
                               <span>{getPaymentLabel(order.payment)}</span>
                             </div>
 
                             {order.shippingName && (
-                              <div className="inline-flex items-center gap-2 text-xs text-white/45">
+                              <div className="inline-flex items-center gap-2 text-xs text-white/65">
                                 <Truck size={14} />
 
                                 <span>{order.shippingName}</span>
@@ -425,7 +425,7 @@ export default function OrdersPage() {
                           </div>
 
                           <div className="min-w-0">
-                            <p className="text-[10px] uppercase tracking-[0.2em] text-white/35">
+                            <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
                               Entrega
                             </p>
 
@@ -436,13 +436,13 @@ export default function OrdersPage() {
                         </div>
 
                         {order.shippingDeadline && (
-                          <p className="mt-3 text-xs text-white/45 leading-relaxed">
+                          <p className="mt-3 text-xs text-white/65 leading-relaxed">
                             Prazo informado: {order.shippingDeadline}
                           </p>
                         )}
 
                         <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
-                          <span className="text-[10px] uppercase tracking-[0.2em] text-white/50">
+                          <span className="text-[11px] uppercase tracking-[0.2em] text-white/65">
                             Ver detalhes
                           </span>
 

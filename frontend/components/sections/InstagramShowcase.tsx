@@ -21,7 +21,7 @@ export default function InstagramShowcase() {
         <div className="mb-16 md:mb-20 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6">
             <Instagram size={14} className="text-[var(--gold)]" />
-            <span className="uppercase text-[10px] md:text-xs tracking-[0.4em] text-white/80 font-medium">
+            <span className="uppercase text-[11px] md:text-xs tracking-[0.4em] text-white/80 font-medium">
               Comunidade
             </span>
           </div>
@@ -87,7 +87,7 @@ export default function InstagramShowcase() {
                 "
               >
                 <Instagram size={20} className="text-[var(--gold)] mb-2 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300" />
-                <span className="text-[10px] tracking-[0.25em] uppercase text-white/70 font-medium">
+                <span className="text-[11px] tracking-[0.25em] uppercase text-white/70 font-medium">
                   {post.handle}
                 </span>
                 <span className="text-xs uppercase tracking-[0.3em] text-white font-semibold mt-1">
@@ -148,7 +148,7 @@ export default function InstagramShowcase() {
         </div>
 
         {/* MICRO COPY FINAL */}
-        <p className="mt-8 text-center text-white/40 text-xs tracking-wider">
+        <p className="mt-8 text-center text-white/60 text-xs tracking-wider">
           Inspire-se em quem já vive o estilo Blackstore.
         </p>
 

@@ -324,9 +324,9 @@ export default function PaymentPage() {
   }
 
   return (
-    <section className="min-h-screen pt-32 pb-32 bg-[#0b0b0d]">
+    <section className="min-h-screen pt-6 md:pt-10 pb-24 bg-[#0b0b0d]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8">
-        <p className="text-white/50 uppercase text-[10px] md:text-xs tracking-[0.4em] mb-4">
+        <p className="text-white/65 uppercase text-[11px] md:text-xs tracking-[0.4em] mb-4">
           Status do Pedido
         </p>
 
@@ -379,7 +379,7 @@ export default function PaymentPage() {
           <div className="border border-white/10 rounded-3xl p-6 md:p-8 bg-white/[0.02] backdrop-blur-xl">
             <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-6 mb-6">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-white/50 mb-2">
+                <p className="text-[11px] uppercase tracking-widest text-white/65 mb-2">
                   Status da Transação
                 </p>
                 <p
@@ -396,7 +396,7 @@ export default function PaymentPage() {
                   flex items-center gap-2
                   px-4 py-2.5 rounded-full
                   border border-white/15 bg-black/50
-                  text-[10px] uppercase tracking-[0.2em]
+                  text-[11px] uppercase tracking-[0.2em]
                   text-white/70
                   hover:border-[var(--gold)] hover:text-[var(--gold)]
                   transition-all duration-300
@@ -443,7 +443,7 @@ export default function PaymentPage() {
               {payment?.providerId && (
                 <div className="flex justify-between items-start text-white/70 gap-4 mt-2 pt-4 border-t border-white/5">
                   <span>Transação ID</span>
-                  <span className="text-right text-xs break-all text-white/50 font-mono">
+                  <span className="text-right text-xs break-all text-white/65 font-mono">
                     {payment.providerId}
                   </span>
                 </div>
@@ -453,7 +453,7 @@ export default function PaymentPage() {
             {/* QR CODE DISPLAY */}
             {payment?.method === "pix" && !isFailed && !isReleased && payment.qrCode && (
               <div className="mt-8 flex flex-col items-center">
-                <p className="text-[10px] uppercase tracking-widest text-white/50 mb-4 w-full text-left">
+                <p className="text-[11px] uppercase tracking-widest text-white/65 mb-4 w-full text-left">
                   Escaneie o QR Code
                 </p>
 
@@ -469,7 +469,7 @@ export default function PaymentPage() {
 
             {payment?.method === "pix" && !isFailed && !isReleased && !payment.qrCode && (
               <div className="mt-8 border border-white/10 rounded-2xl p-5 bg-white/[0.02] flex items-center gap-3">
-                <AlertCircle className="text-white/40 shrink-0" />
+                <AlertCircle className="text-white/60 shrink-0" />
                 <p className="text-white/60 text-xs md:text-sm leading-relaxed">
                   O QR Code ainda não foi disponibilizado pelo banco. Aguarde ou
                   atualize a página.
@@ -496,7 +496,7 @@ export default function PaymentPage() {
                 </p>
               ) : payment.method === "pix" ? (
                 <>
-                  <p className="text-[10px] uppercase tracking-widest text-white/50 mb-4">
+                  <p className="text-[11px] uppercase tracking-widest text-white/65 mb-4">
                     Pix Copia e Cola
                   </p>
 
@@ -523,7 +523,7 @@ export default function PaymentPage() {
                     {copied ? "Código copiado" : "Copiar código PIX"}
                   </button>
 
-                  <div className="mt-8 p-5 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2 text-xs md:text-sm text-white/50 leading-relaxed">
+                  <div className="mt-8 p-5 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2 text-xs md:text-sm text-white/65 leading-relaxed">
                     <p>
                       ✦ Após o pagamento, esta página será atualizada
                       automaticamente.
@@ -536,13 +536,13 @@ export default function PaymentPage() {
                 </>
               ) : (
                 <>
-                  <p className="text-[10px] uppercase tracking-widest text-white/50 mb-4">
+                  <p className="text-[11px] uppercase tracking-widest text-white/65 mb-4">
                     Pagamento via Cartão
                   </p>
 
                   <div className="border border-white/10 rounded-2xl p-6 bg-black/50 flex flex-col items-center justify-center text-center gap-4 h-48">
                     <CreditCard className="text-white/20 w-12 h-12" />
-                    <p className="text-white/50 text-sm leading-relaxed max-w-xs">
+                    <p className="text-white/65 text-sm leading-relaxed max-w-xs">
                       Sua transação está sendo processada de forma segura e
                       criptografada.
                     </p>

@@ -53,7 +53,7 @@ p{
 }
 
 .uppercase{
-  letter-spacing:.22em;
+  letter-spacing:.14em;
 }
 
 /* ===== título premium animado ===== */
@@ -64,13 +64,7 @@ p{
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: bsGradient 7s ease-in-out infinite;
-}
-
-@keyframes bsGradient{
-  0%{ background-position: 0% 50%; }
-  50%{ background-position: 100% 50%; }
-  100%{ background-position: 0% 50%; }
+  background-position: 35% 50%;
 }
 
 /* ===== movimento sutil ===== */
@@ -115,8 +109,65 @@ html{
 }
 /* ===== inputs ===== */
 
-input, button{
+:root{ color-scheme: dark; }
+
+/* O contorno só aparece para quem navega pelo teclado, e sempre visível. */
+input:focus, button:focus, select:focus{
   outline: none;
+}
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Abaixo de 16px o Safari do iPhone amplia a tela ao tocar no campo. */
+@media (pointer: coarse){
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea{
+    font-size: 16px !important;
+  }
+}
+
+/* Âncoras e campos focados não ficam atrás do cabeçalho fixo. */
+[id]{ scroll-margin-top: 7rem; }
+
+/* ===== sistema de botões e superfícies ===== */
+
+/* Na camada de componentes, as classes utilitárias (md:hidden, etc.) continuam valendo. */
+@layer components{
+.bs-step{
+  display: inline-flex;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  letter-spacing: 0;
+}
+
+.bs-btn{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 3rem;
+  padding: .75rem 1.5rem;
+  border-radius: 9999px;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-align: center;
+  transition: background-color .2s, border-color .2s, color .2s, transform .15s;
+}
+.bs-btn:active{ transform: scale(.98); }
+.bs-btn:disabled{ cursor: not-allowed; opacity: .55; }
+.bs-btn-primary{ background: var(--gold); color: #0b0b0d; }
+.bs-btn-primary:hover:not(:disabled){ background: #e2c15a; }
+.bs-btn-secondary{ border: 1px solid rgba(255,255,255,.22); color: #fff; }
+.bs-btn-secondary:hover:not(:disabled){ border-color: var(--gold); color: var(--gold); }
 }
 
 /* ===== mobile refinado ===== */
@@ -127,5 +178,15 @@ input, button{
   }
   h2{
     line-height: 1.2;
+  }
+}
+
+/* Quem pede menos movimento no sistema não recebe animações. */
+@media (prefers-reduced-motion: reduce){
+  html{ scroll-behavior: auto; }
+  *, *::before, *::after{
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
   }
 }

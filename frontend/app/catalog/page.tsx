@@ -7,7 +7,7 @@ import Reveal from "@/components/ui/Reveal";
 import ProductQuickView, {
   Product as QuickProduct,
 } from "@/components/ui/ProductQuickView";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import {
   applyFilters,
@@ -71,6 +71,7 @@ function CatalogPage() {
   const [bestSellerIds, setBestSellerIds] = useState<string[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
 
   const searchParams = useSearchParams();
   const filters = parseFilters(new URLSearchParams(searchParams.toString()), categories);
@@ -136,12 +137,12 @@ function CatalogPage() {
   const hasFilters = toSearch(filters) !== "";
 
   return (
-    <main className="pt-16 pb-28 bg-[#0b0b0d] min-h-screen">
+    <main className="pt-4 md:pt-8 pb-24 bg-[#0b0b0d] min-h-screen">
       <div className="max-w-[1500px] mx-auto px-4 md:px-8">
         {/* HEADER */}
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-8 md:mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-6 md:mb-10">
           <div>
-            <p className="uppercase text-[10px] md:text-xs tracking-[0.35em] text-white/40">
+            <p className="uppercase text-[11px] md:text-xs tracking-[0.35em] text-white/60">
               coleção
             </p>
 
@@ -160,7 +161,7 @@ function CatalogPage() {
           <div className="relative w-full lg:w-[320px]">
             <Search
               size={16}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-white/60"
             />
 
             <input
@@ -177,7 +178,7 @@ function CatalogPage() {
                 border border-white/10
                 text-sm
                 text-white/80
-                placeholder:text-white/30
+                placeholder:text-white/45
                 focus:outline-none
                 focus:border-[var(--gold)]
                 transition-colors
@@ -187,8 +188,8 @@ function CatalogPage() {
         </div>
 
         {/* TOOLBAR */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10 md:mb-12 overflow-hidden">
-          <div className="text-[10px] md:text-xs tracking-[0.35em] uppercase text-white/40 whitespace-nowrap shrink-0">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 md:mb-12 overflow-hidden">
+          <div className="text-[11px] md:text-xs tracking-[0.35em] uppercase text-white/60 whitespace-nowrap shrink-0">
             {status === "ready"
               ? `${filtered.length} ${filtered.length === 1 ? "produto" : "produtos"}`
               : "\u00a0"}
@@ -198,7 +199,7 @@ function CatalogPage() {
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide snap-x w-full md:w-auto">
             <button
               onClick={() => update({ category: "all", bestSellers: false })}
-              className={`px-5 py-2.5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
+              className={`min-h-11 px-5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
                 filters.category === "all" && !filters.bestSellers
                   ? "bg-[var(--gold)] border-[var(--gold)] text-black font-semibold"
                   : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10"
@@ -211,7 +212,7 @@ function CatalogPage() {
               <button
                 key={cat.id}
                 onClick={() => update({ category: cat.slug, bestSellers: false })}
-                className={`px-5 py-2.5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
+                className={`min-h-11 px-5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
                   filters.category === cat.slug
                     ? "bg-[var(--gold)] border-[var(--gold)] text-black font-semibold"
                     : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10"
@@ -224,9 +225,22 @@ function CatalogPage() {
         </div>
 
         {/* FILTROS E ORDENAÇÃO */}
-        <div className="-mt-6 mb-10 grid grid-cols-2 gap-3 md:flex md:flex-wrap md:items-center">
+        <button
+          type="button"
+          aria-expanded={showFilters}
+          aria-controls="catalog-filters"
+          onClick={() => setShowFilters((value) => !value)}
+          className="bs-btn bs-btn-secondary -mt-6 mb-4 w-full md:hidden"
+        >
+          <SlidersHorizontal size={16} />
+          Filtrar e ordenar
+        </button>
+        <div
+          id="catalog-filters"
+          className={`${showFilters ? "grid" : "hidden"} mb-8 grid-cols-1 min-[360px]:grid-cols-2 gap-3 md:-mt-6 md:mb-10 md:flex md:flex-wrap md:items-center`}
+        >
           {filters.bestSellers && (
-            <p className="col-span-2 text-sm text-[var(--gold)]">Mostrando os mais vendidos</p>
+            <p className="min-[360px]:col-span-2 text-sm text-[var(--gold)]">Mostrando os mais vendidos</p>
           )}
           <select
             aria-label="Ordenar por"
@@ -279,7 +293,7 @@ function CatalogPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="col-span-2 min-h-11 text-sm text-white/70 underline underline-offset-4 hover:text-[var(--gold)]"
+              className="min-[360px]:col-span-2 min-h-11 text-sm text-white/70 underline underline-offset-4 hover:text-[var(--gold)]"
             >
               Limpar filtros
             </button>
@@ -314,7 +328,7 @@ function CatalogPage() {
         {status === "ready" && filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <Search size={48} className="text-white/20 mb-4" />
-            <p className="text-white/50 text-sm md:text-base">
+            <p className="text-white/65 text-sm md:text-base">
               Nenhum produto encontrado para esta busca ou categoria.
             </p>
             <button

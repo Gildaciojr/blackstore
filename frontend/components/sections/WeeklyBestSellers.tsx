@@ -71,7 +71,7 @@ export default function WeeklyBestSellers({
         <div>
           <div className="inline-flex items-center gap-2 mb-2">
             <Trophy size={14} className="text-[var(--gold)]" />
-            <span className="text-[10px] md:text-xs uppercase tracking-[0.42em] text-[var(--gold)] font-medium">
+            <span className="text-[11px] md:text-xs uppercase tracking-[0.42em] text-[var(--gold)] font-medium">
               Destaques da Semana
             </span>
           </div>

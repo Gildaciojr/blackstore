@@ -22,7 +22,7 @@ export default function Footer() {
             <h3 className="text-xl font-light text-white mb-2">
               Blackstore Insider
             </h3>
-            <p className="text-sm text-white/50 leading-relaxed">
+            <p className="text-sm text-white/65 leading-relaxed">
               Novidades por e-mail em breve.
             </p>
           </div>
@@ -34,7 +34,7 @@ export default function Footer() {
               notify.info("A lista Blackstore Insider ainda não está disponível. Acompanhe as novidades pelo Instagram.");
             }}
             className="flex w-full md:w-auto items-center border border-white/20 rounded-full overflow-hidden focus-within:border-[var(--gold)] transition-colors bg-white/5">
-            <div className="pl-5 pr-2 text-white/40">
+            <div className="pl-5 pr-2 text-white/60">
               <Mail size={16} />
             </div>
             <input
@@ -42,11 +42,11 @@ export default function Footer() {
               placeholder="Digite seu e-mail"
               required
               aria-label="E-mail"
-              className="min-w-0 bg-transparent text-sm w-full md:w-64 px-2 py-3.5 outline-none text-white placeholder:text-white/30"
+              className="min-w-0 bg-transparent text-sm w-full md:w-64 px-2 py-3.5 outline-none text-white placeholder:text-white/45"
             />
             <button
               type="submit"
-              className="px-6 py-3.5 bg-white/5 hover:bg-[var(--gold)] hover:text-black transition-colors text-[10px] uppercase tracking-[0.25em] font-medium flex items-center gap-2"
+              className="px-6 py-3.5 bg-white/5 hover:bg-[var(--gold)] hover:text-black transition-colors text-[11px] uppercase tracking-[0.25em] font-medium flex items-center gap-2"
             >
               Assinar <ArrowRight size={14} />
             </button>
@@ -75,7 +75,7 @@ export default function Footer() {
               que valorizam presença, performance e autenticidade.
             </p>
 
-            <div className="flex items-center gap-4 text-white/40">
+            <div className="flex items-center gap-4 text-white/60">
               <span className="flex items-center gap-1.5 text-xs">
                 <ShieldCheck size={16} className="text-[var(--gold)]" /> Compra
                 Segura
@@ -85,10 +85,10 @@ export default function Footer() {
 
           {/* EXPLORAR / CATEGORIAS */}
           <div>
-            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[10px] font-semibold">
+            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[11px] font-semibold">
               Explore
             </p>
-            <ul className="space-y-4 text-white/50 text-xs md:text-sm">
+            <ul className="space-y-4 text-white/65 text-xs md:text-sm">
               <li>
                 <Link
                   href="/catalog"
@@ -126,10 +126,10 @@ export default function Footer() {
 
           {/* INSTITUCIONAL */}
           <div>
-            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[10px] font-semibold">
+            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[11px] font-semibold">
               Institucional
             </p>
-            <ul className="space-y-4 text-white/50 text-xs md:text-sm">
+            <ul className="space-y-4 text-white/65 text-xs md:text-sm">
               <li>
                 <Link
                   href="/sobre"
@@ -167,10 +167,10 @@ export default function Footer() {
 
           {/* ATENDIMENTO & SOCIAL */}
           <div>
-            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[10px] font-semibold">
+            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[11px] font-semibold">
               Atendimento
             </p>
-            <ul className="space-y-4 text-white/50 text-xs md:text-sm mb-8">
+            <ul className="space-y-4 text-white/65 text-xs md:text-sm mb-8">
               <li>
                 <a
                   href="mailto:contato@blackstore.com"
@@ -190,13 +190,13 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <span className="inline-block text-white/30">
+                <span className="inline-block text-white/60">
                   Seg a Sex - 08h às 18h
                 </span>
               </li>
             </ul>
 
-            <p className="text-white/90 mb-4 tracking-[0.35em] uppercase text-[10px] font-semibold">
+            <p className="text-white/90 mb-4 tracking-[0.35em] uppercase text-[11px] font-semibold">
               Redes Sociais
             </p>
             <div className="flex items-center gap-5">
@@ -204,14 +204,14 @@ export default function Footer() {
                 href="https://instagram.com/blackstoreloja1"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-white/50 hover:text-[var(--gold)] transition-colors text-xs uppercase tracking-widest"
+                className="text-white/65 hover:text-[var(--gold)] transition-colors text-xs uppercase tracking-widest"
               >
                 Instagram
               </a>
               <span className="w-1 h-1 bg-white/20 rounded-full"></span>
               <a
                 href="#"
-                className="text-white/50 hover:text-[var(--gold)] transition-colors text-xs uppercase tracking-widest"
+                className="text-white/65 hover:text-[var(--gold)] transition-colors text-xs uppercase tracking-widest"
               >
                 TikTok
               </a>
@@ -223,23 +223,23 @@ export default function Footer() {
       {/* BASE / COPYRIGHT */}
       <div className="border-t border-white/5 bg-white/5">
         <div className="max-w-7xl mx-auto px-6 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="text-[10px] text-white/40 tracking-wider text-center md:text-left">
+          <div className="text-[11px] text-white/60 tracking-wider text-center md:text-left">
             © {currentYear} Blackstore. Todos os direitos reservados.
             <br className="md:hidden" />
             <span className="hidden md:inline"> | </span>CNPJ:
             52.820702/0001-15
           </div>
 
-          <div className="flex items-center gap-3 text-white/30">
+          <div className="flex items-center gap-3 text-white/60">
             <CreditCard size={18} />
-            <span className="text-[10px] tracking-widest uppercase">
+            <span className="text-[11px] tracking-widest uppercase">
               Pagamento via PagBank
             </span>
           </div>
 
-          <div className="text-[10px] text-white/30 tracking-wider">
+          <div className="text-[11px] text-white/60 tracking-wider">
             Desenvolvido por{" "}
-            <span className="text-white/50 font-medium">Gildácio Júnior</span>
+            <span className="text-white/65 font-medium">Gildácio Júnior</span>
           </div>
         </div>
       </div>

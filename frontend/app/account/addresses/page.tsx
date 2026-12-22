@@ -398,7 +398,7 @@ export default function AddressesPage() {
       text-white
       outline-none
       transition-colors
-      placeholder:text-white/30
+      placeholder:text-white/45
       disabled:cursor-not-allowed
       disabled:opacity-60
       ${
@@ -417,23 +417,22 @@ export default function AddressesPage() {
         max-w-5xl
         px-4
         pb-24
-        pt-28
+        pt-4
         sm:px-6
         sm:pb-28
-        sm:pt-32
         md:px-8
         md:pb-32
-        md:pt-40
+        md:pt-8
       "
     >
       <div className="mb-10 sm:mb-12 md:mb-16">
         <p
           className="
             mb-3
-            text-[10px]
+            text-[11px]
             uppercase
             tracking-[0.35em]
-            text-white/40
+            text-white/60
           "
         >
           Minha conta
@@ -486,7 +485,7 @@ export default function AddressesPage() {
               {editingId ? "Editar endereço" : "Novo endereço"}
             </h2>
 
-            <p className="mt-2 text-xs leading-relaxed text-white/45">
+            <p className="mt-2 text-xs leading-relaxed text-white/65">
               Informe os dados do endereço que será utilizado para suas
               entregas.
             </p>
@@ -495,10 +494,10 @@ export default function AddressesPage() {
           <p
             className="
               shrink-0
-              text-[10px]
+              text-[11px]
               uppercase
               tracking-[0.18em]
-              text-white/40
+              text-white/60
             "
           >
             <span className="text-[var(--gold)]">*</span> Campos obrigatórios
@@ -547,7 +546,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -569,7 +568,7 @@ export default function AddressesPage() {
               />
 
               {formErrors.name && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.name}
                 </p>
               )}
@@ -582,7 +581,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -607,7 +606,7 @@ export default function AddressesPage() {
               />
 
               {formErrors.zipCode && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.zipCode}
                 </p>
               )}
@@ -625,7 +624,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -648,7 +647,7 @@ export default function AddressesPage() {
               />
 
               {formErrors.street && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.street}
                 </p>
               )}
@@ -661,7 +660,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -683,7 +682,7 @@ export default function AddressesPage() {
               />
 
               {formErrors.number && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.number}
                 </p>
               )}
@@ -696,14 +695,14 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
                 "
               >
                 Complemento{" "}
-                <span className="normal-case tracking-normal text-white/30">
+                <span className="normal-case tracking-normal text-white/60">
                   (opcional)
                 </span>
               </label>
@@ -730,7 +729,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -754,7 +753,7 @@ export default function AddressesPage() {
               />
 
               {formErrors.district && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.district}
                 </p>
               )}
@@ -767,7 +766,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -790,7 +789,7 @@ export default function AddressesPage() {
               />
 
               {formErrors.city && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.city}
                 </p>
               )}
@@ -803,7 +802,7 @@ export default function AddressesPage() {
                 className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-white/55
@@ -832,7 +831,7 @@ export default function AddressesPage() {
               </select>
 
               {formErrors.state && (
-                <p className="mt-1.5 text-[10px] text-red-300">
+                <p className="mt-1.5 text-[11px] text-red-300">
                   {formErrors.state}
                 </p>
               )}
@@ -858,7 +857,7 @@ export default function AddressesPage() {
                 bg-[var(--gold)]
                 px-6
                 py-4
-                text-[10px]
+                text-[11px]
                 font-semibold
                 uppercase
                 tracking-[0.22em]
@@ -894,7 +893,7 @@ export default function AddressesPage() {
                   border-white/15
                   px-6
                   py-4
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-[0.22em]
                   text-white/70
@@ -924,7 +923,7 @@ export default function AddressesPage() {
               border-white/10
               p-6
               text-sm
-              text-white/50
+              text-white/65
             "
           >
             Carregando endereços...
@@ -938,7 +937,7 @@ export default function AddressesPage() {
               p-6
               text-sm
               leading-relaxed
-              text-white/50
+              text-white/65
             "
           >
             Você ainda não possui endereços cadastrados.
@@ -966,7 +965,7 @@ export default function AddressesPage() {
                 <p
                   className="
                     mb-2
-                    text-[10px]
+                    text-[11px]
                     uppercase
                     tracking-[0.25em]
                     text-[var(--gold)]

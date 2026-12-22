@@ -50,7 +50,7 @@ export default function CartIntegrityNotice() {
           <p className="text-sm text-white">
             Não foi possível carregar a sua sacola. Seus itens não foram apagados.
           </p>
-          <button type="button" onClick={() => void loadCart()} className="mt-3 min-h-11 rounded-full px-6 py-3 text-xs uppercase tracking-widest disabled:opacity-50 bg-[var(--gold)] text-black">
+          <button type="button" onClick={() => void loadCart()} className="bs-btn bs-btn-primary mt-3">
             Carregar de novo
           </button>
         </div>
@@ -77,7 +77,7 @@ export default function CartIntegrityNotice() {
               type="button"
               disabled={syncing}
               onClick={() => void retry()}
-              className="min-h-11 rounded-full px-6 py-3 text-xs uppercase tracking-widest disabled:opacity-50 bg-[var(--gold)] text-black"
+              className="bs-btn bs-btn-primary"
             >
               {syncing ? "Sincronizando..." : "Tentar sincronizar"}
             </button>
@@ -85,7 +85,7 @@ export default function CartIntegrityNotice() {
               type="button"
               disabled={syncing}
               onClick={discardPending}
-              className="min-h-11 rounded-full px-6 py-3 text-xs uppercase tracking-widest disabled:opacity-50 border border-white/30 text-white"
+              className="bs-btn bs-btn-secondary"
             >
               Remover pendentes
             </button>

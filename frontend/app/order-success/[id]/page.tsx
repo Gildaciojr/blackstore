@@ -1,5 +1,6 @@
 "use client";
 
+import { brl } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
@@ -146,14 +147,14 @@ export default function OrderSuccessPage() {
     summary.state === "paid" ? CheckCircle : summary.state === "canceled" ? XCircle : Clock;
 
   return (
-    <section className="max-w-3xl mx-auto px-6 md:px-8 pt-32 pb-32 min-h-screen">
+    <section className="max-w-3xl mx-auto px-6 md:px-8 pt-6 md:pt-10 pb-24 min-h-screen">
       {/* HEADER DE SUCESSO */}
       <div className="flex flex-col items-start md:items-center text-left md:text-center mb-12">
         <StatusIcon
           aria-hidden
           className={`w-16 h-16 mb-6 ${summary.state === "canceled" ? "text-red-400" : "text-[var(--gold)]"}`}
         />
-        <p className="text-white/50 uppercase text-[10px] md:text-xs tracking-[0.4em] mb-4">
+        <p className="text-white/65 uppercase text-[11px] md:text-xs tracking-[0.4em] mb-4">
           Pedido nº {order.id.split("-")[0]}
         </p>
 
@@ -169,7 +170,7 @@ export default function OrderSuccessPage() {
       {/* STATUS PILL */}
       <div className="mb-12 p-6 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-[10px] uppercase tracking-widest text-white/50 mb-1">
+          <p className="text-[11px] uppercase tracking-widest text-white/65 mb-1">
             Status atual
           </p>
           <p className="text-[var(--gold)] font-medium tracking-wide">
@@ -177,7 +178,7 @@ export default function OrderSuccessPage() {
           </p>
         </div>
         <div className="text-left md:text-right">
-          <p className="text-[10px] uppercase tracking-widest text-white/50 mb-1">
+          <p className="text-[11px] uppercase tracking-widest text-white/65 mb-1">
             Data do Pedido
           </p>
           <p className="text-white/80 text-sm">
@@ -207,16 +208,16 @@ export default function OrderSuccessPage() {
             </div>
 
             <div className="flex-1 flex flex-col justify-center">
-              <h3 className="uppercase tracking-widest text-[10px] md:text-xs text-white/90">
+              <h3 className="uppercase tracking-widest text-[11px] md:text-xs text-white/90">
                 {item.product?.name || "Produto"}
               </h3>
 
-              <p className="text-white/50 mt-1 text-[10px] uppercase tracking-widest">
+              <p className="text-white/65 mt-1 text-[11px] uppercase tracking-widest">
                 Qtd: {item.quantity}
               </p>
 
               <p className="text-[var(--gold)] mt-3 text-sm md:text-base font-medium">
-                R$ {(item.price * item.quantity).toFixed(2)}
+                {brl(item.price * item.quantity)}
               </p>
             </div>
           </div>
@@ -228,7 +229,7 @@ export default function OrderSuccessPage() {
             {summary.totalLabel}
           </span>
           <span className="text-[var(--gold)] font-semibold text-xl">
-            R$ {order.total.toFixed(2)}
+            {brl(order.total)}
           </span>
         </div>
       </div>

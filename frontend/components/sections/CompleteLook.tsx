@@ -12,7 +12,7 @@ export default function CompleteLook() {
 
         {/* Título */}
         <div className="mb-16">
-          <p className="uppercase text-xs tracking-[0.4em] text-white/50">
+          <p className="uppercase text-xs tracking-[0.4em] text-white/65">
             Estilo completo
           </p>
 
@@ -50,7 +50,7 @@ export default function CompleteLook() {
 
             <div className="absolute bottom-8 left-8">
 
-              <p className="uppercase text-[10px] tracking-[0.4em] text-white/60">
+              <p className="uppercase text-[11px] tracking-[0.4em] text-white/60">
                 Look da semana
               </p>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { brl } from "@/lib/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPendingItem, useCart } from "@/store/cart";
 import { useAuth } from "@/store/auth";
@@ -642,31 +643,50 @@ export default function CheckoutPage() {
   const totalValue = total();
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-24 sm:pt-28 md:pt-32 pb-24 sm:pb-28 md:pb-32">
-      <p className="text-white/50 uppercase text-[10px] sm:text-xs tracking-[0.35em] sm:tracking-[0.4em] mb-4">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24 sm:pb-28 md:pb-32">
+      <p className="text-white/65 uppercase text-[11px] sm:text-xs tracking-[0.35em] sm:tracking-[0.4em] mb-4">
         Checkout seguro
       </p>
 
-      <h1 className="text-3xl sm:text-4xl md:text-5xl tracking-widest uppercase mb-10 sm:mb-12 bs-title">
+      <h1 className="text-2xl sm:text-4xl md:text-5xl uppercase mb-5 bs-title">
         Finalizar compra
       </h1>
 
       <CartIntegrityNotice />
 
+      <nav aria-label="Etapas da compra" className="mb-8 sm:mb-10">
+        <ol className="grid grid-cols-4 gap-2">
+          {["Dados", "Endereço", "Frete", "Pagamento"].map((label, index) => (
+            <li key={label}>
+              <a
+                href={`#passo-${index + 1}`}
+                className="flex min-h-11 flex-col justify-center border-t-2 border-[var(--gold)]/50 pt-2 text-[11px] sm:text-xs text-white/75 hover:border-[var(--gold)] hover:text-white"
+              >
+                <span className="text-[var(--gold)]">{index + 1}</span>
+                <span className="truncate">{label}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-10 lg:gap-12">
         <div className="lg:col-span-2 space-y-10 sm:space-y-12 md:space-y-14">
           {/* DADOS PESSOAIS */}
           <div>
-            <h2 className="uppercase tracking-widest text-xs mb-6">
-              Dados Pessoais
+            <h2 id="passo-1" className="flex items-center gap-3 uppercase tracking-widest text-xs mb-6">
+              <span aria-hidden className="bs-step">1</span>
+              Dados pessoais
             </h2>
             <div className="rounded-xl border border-white/10 p-4 sm:p-5 bg-black/40 backdrop-blur-xl">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] uppercase tracking-widest text-white/50 mb-2">
+                  <label htmlFor="checkout-cpf" className="block text-[11px] uppercase tracking-widest text-white/65 mb-2">
                     CPF
                   </label>
                   <input
+                    id="checkout-cpf"
+                    autoComplete="off"
                     value={cpf}
                     onChange={(e) => setCpf(formatCPF(e.target.value))}
                     placeholder="000.000.000-00"
@@ -675,10 +695,12 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] uppercase tracking-widest text-white/50 mb-2">
+                  <label htmlFor="checkout-phone" className="block text-[11px] uppercase tracking-widest text-white/65 mb-2">
                     Telefone
                   </label>
                   <input
+                    id="checkout-phone"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(formatPhone(e.target.value))}
                     placeholder="(00) 00000-0000"
@@ -687,7 +709,7 @@ export default function CheckoutPage() {
                   />
                 </div>
               </div>
-              <p className="text-[10px] text-white/40 mt-3">
+              <p className="text-[11px] text-white/60 mt-3">
                 * Dados obrigatórios para emissão de nota fiscal e segurança do
                 pagamento.
               </p>
@@ -707,9 +729,10 @@ export default function CheckoutPage() {
       sm:justify-between
     "
             >
-              <h2 className="text-xs uppercase tracking-widest">
-                Endereço de entrega
-              </h2>
+              <h2 id="passo-2" className="flex items-center gap-3 uppercase tracking-widest text-xs">
+              <span aria-hidden className="bs-step">2</span>
+              Endereço de entrega
+            </h2>
 
               {addresses.length > 0 && !isAddingAddress && (
                 <button
@@ -717,7 +740,7 @@ export default function CheckoutPage() {
                   onClick={() => setIsAddingAddress(true)}
                   className="
           self-start
-          text-[10px]
+          text-[11px]
           uppercase
           tracking-widest
           text-[var(--gold)]
@@ -756,7 +779,7 @@ export default function CheckoutPage() {
           sm:gap-4
         "
                 >
-                  <p className="text-xs leading-relaxed text-white/45">
+                  <p className="text-xs leading-relaxed text-white/65">
                     Informe o endereço que será utilizado para a entrega do
                     pedido.
                   </p>
@@ -764,11 +787,11 @@ export default function CheckoutPage() {
                   <p
                     className="
             shrink-0
-            text-[9px]
+            text-[11px]
             uppercase
             tracking-[0.16em]
-            text-white/40
-            sm:text-[10px]
+            text-white/60
+            sm:text-[11px]
           "
                   >
                     <span className="text-[var(--gold)]">*</span> Campos
@@ -795,7 +818,7 @@ export default function CheckoutPage() {
                           className="
                   mb-2
                   block
-                  text-[10px]
+                  text-[11px]
                   uppercase
                   tracking-widest
                   text-[var(--gold)]/80
@@ -827,7 +850,7 @@ export default function CheckoutPage() {
                   text-white
                   outline-none
                   transition-colors
-                  placeholder:text-white/30
+                  placeholder:text-white/45
                   focus:border-[var(--gold)]
                 "
                         />
@@ -850,7 +873,7 @@ export default function CheckoutPage() {
                       )}
                     </div>
 
-                    <p className="mt-1.5 text-[10px] leading-relaxed text-white/35">
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-white/60">
                       Digite os 8 números do CEP. Rua, bairro, cidade e UF serão
                       preenchidos automaticamente quando disponíveis.
                     </p>
@@ -863,10 +886,10 @@ export default function CheckoutPage() {
                       className="
               mb-2
               block
-              text-[10px]
+              text-[11px]
               uppercase
               tracking-widest
-              text-white/50
+              text-white/65
             "
                     >
                       Rua / Avenida{" "}
@@ -899,7 +922,7 @@ export default function CheckoutPage() {
               text-white
               outline-none
               transition-colors
-              placeholder:text-white/30
+              placeholder:text-white/45
               focus:border-[var(--gold)]
             "
                     />
@@ -912,10 +935,10 @@ export default function CheckoutPage() {
                       className="
               mb-2
               block
-              text-[10px]
+              text-[11px]
               uppercase
               tracking-widest
-              text-white/50
+              text-white/65
             "
                     >
                       Número <span className="text-[var(--gold)]">*</span>
@@ -946,7 +969,7 @@ export default function CheckoutPage() {
               text-white
               outline-none
               transition-colors
-              placeholder:text-white/30
+              placeholder:text-white/45
               focus:border-[var(--gold)]
             "
                     />
@@ -959,10 +982,10 @@ export default function CheckoutPage() {
                       className="
               mb-2
               block
-              text-[10px]
+              text-[11px]
               uppercase
               tracking-widest
-              text-white/50
+              text-white/65
             "
                     >
                       Complemento{" "}
@@ -970,7 +993,7 @@ export default function CheckoutPage() {
                         className="
                 normal-case
                 tracking-normal
-                text-white/30
+                text-white/60
               "
                       >
                         (opcional)
@@ -1001,7 +1024,7 @@ export default function CheckoutPage() {
               text-white
               outline-none
               transition-colors
-              placeholder:text-white/30
+              placeholder:text-white/45
               focus:border-[var(--gold)]
             "
                     />
@@ -1014,10 +1037,10 @@ export default function CheckoutPage() {
                       className="
               mb-2
               block
-              text-[10px]
+              text-[11px]
               uppercase
               tracking-widest
-              text-white/50
+              text-white/65
             "
                     >
                       Bairro <span className="text-[var(--gold)]">*</span>
@@ -1048,7 +1071,7 @@ export default function CheckoutPage() {
               text-white
               outline-none
               transition-colors
-              placeholder:text-white/30
+              placeholder:text-white/45
               focus:border-[var(--gold)]
             "
                     />
@@ -1072,10 +1095,10 @@ export default function CheckoutPage() {
                         className="
                 mb-2
                 block
-                text-[10px]
+                text-[11px]
                 uppercase
                 tracking-widest
-                text-white/50
+                text-white/65
               "
                       >
                         Cidade <span className="text-[var(--gold)]">*</span>
@@ -1107,7 +1130,7 @@ export default function CheckoutPage() {
                 text-white
                 outline-none
                 transition-colors
-                placeholder:text-white/30
+                placeholder:text-white/45
                 focus:border-[var(--gold)]
               "
                       />
@@ -1120,10 +1143,10 @@ export default function CheckoutPage() {
                         className="
                 mb-2
                 block
-                text-[10px]
+                text-[11px]
                 uppercase
                 tracking-widest
-                text-white/50
+                text-white/65
               "
                       >
                         UF <span className="text-[var(--gold)]">*</span>
@@ -1218,7 +1241,7 @@ export default function CheckoutPage() {
             bg-[var(--gold)]
             px-6
             py-3
-            text-[10px]
+            text-[11px]
             font-semibold
             uppercase
             tracking-[0.2em]
@@ -1253,7 +1276,7 @@ export default function CheckoutPage() {
               border-white/20
               px-6
               py-3
-              text-[10px]
+              text-[11px]
               uppercase
               tracking-[0.2em]
               text-white
@@ -1351,7 +1374,7 @@ export default function CheckoutPage() {
                         <p
                           className="
                   mt-3
-                  text-[9px]
+                  text-[11px]
                   uppercase
                   tracking-[0.2em]
                   text-[var(--gold)]
@@ -1369,7 +1392,10 @@ export default function CheckoutPage() {
 
           {/* FRETE */}
           <div>
-            <h2 className="uppercase tracking-widest text-xs mb-6">Frete</h2>
+            <h2 id="passo-3" className="flex items-center gap-3 uppercase tracking-widest text-xs mb-6">
+              <span aria-hidden className="bs-step">3</span>
+              Frete
+            </h2>
 
             <div className="rounded-xl border border-white/10 p-4 sm:p-5 bg-black/40 backdrop-blur-xl">
               <div className="flex flex-col sm:flex-row gap-3">
@@ -1392,7 +1418,7 @@ export default function CheckoutPage() {
               </div>
 
               {shippingLoading && (
-                <p className="text-xs text-white/50 mt-3">
+                <p className="text-xs text-white/65 mt-3">
                   Buscando opções de frete...
                 </p>
               )}
@@ -1421,7 +1447,7 @@ export default function CheckoutPage() {
                         </div>
 
                         <p className="text-sm sm:text-base text-[var(--gold)]">
-                          R$ {option.price.toFixed(2)}
+                          {brl(option.price)}
                         </p>
                       </div>
                     </button>
@@ -1433,7 +1459,8 @@ export default function CheckoutPage() {
 
           {/* PAGAMENTO */}
           <div>
-            <h2 className="uppercase tracking-widest text-xs mb-6">
+            <h2 id="passo-4" className="flex items-center gap-3 uppercase tracking-widest text-xs mb-6">
+              <span aria-hidden className="bs-step">4</span>
               Forma de pagamento
             </h2>
 
@@ -1509,7 +1536,7 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs uppercase tracking-widest text-white/50 mb-2">
+                  <label className="block text-xs uppercase tracking-widest text-white/65 mb-2">
                     Parcelamento
                   </label>
 
@@ -1536,7 +1563,7 @@ export default function CheckoutPage() {
             </h2>
 
             <div className="rounded-xl border border-white/10 p-4 sm:p-5 bg-black/40 backdrop-blur-xl">
-              <p className="text-[10px] uppercase tracking-widest text-white/50 mb-2">
+              <p className="text-[11px] uppercase tracking-widest text-white/65 mb-2">
                 Possui um cupom?
               </p>
 
@@ -1589,7 +1616,7 @@ export default function CheckoutPage() {
                   </p>
 
                   <p className="text-xs text-green-300 mt-1">
-                    Você economizou R$ {discountValue.toFixed(2)}
+                    Você economizou {brl(discountValue)}
                   </p>
                 </div>
               )}
@@ -1612,7 +1639,7 @@ export default function CheckoutPage() {
                     {item.size ? ` (tamanho ${item.size})` : ""}
                   </span>
                   <span className="shrink-0 text-white/65">
-                    R$ {(item.price * item.quantity).toFixed(2)}
+                    {brl(item.price * item.quantity)}
                   </span>
                 </li>
               ))}
@@ -1621,22 +1648,22 @@ export default function CheckoutPage() {
             <div className="space-y-3 text-sm">
               <div className="flex justify-between text-white/70">
                 <span>Subtotal</span>
-                <span>R$ {subtotalValue.toFixed(2)}</span>
+                <span>{brl(subtotalValue)}</span>
               </div>
 
               <div className="flex justify-between text-white/70">
                 <span>Frete</span>
-                <span>{activeShipping ? `R$ ${shippingValue.toFixed(2)}` : "A calcular"}</span>
+                <span>{activeShipping ? brl(shippingValue) : "A calcular"}</span>
               </div>
 
               {discountValue > 0 && (
                 <div className="flex flex-col gap-1 p-3 rounded-lg bg-green-500/10 border border-green-500/20">
                   <div className="flex justify-between text-green-400 text-sm">
                     <span>Desconto aplicado</span>
-                    <span>- R$ {discountValue.toFixed(2)}</span>
+                    <span>- {brl(discountValue)}</span>
                   </div>
 
-                  <div className="flex justify-between text-[10px] uppercase tracking-widest text-green-300/80">
+                  <div className="flex justify-between text-[11px] uppercase tracking-widest text-green-300/80">
                     <span>Cupom</span>
                     <span>{appliedCouponCode}</span>
                   </div>
@@ -1646,7 +1673,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-lg border-t border-white/10 pt-4">
                 <span>Total</span>
                 <span className="text-[var(--gold)] font-semibold">
-                  R$ {totalValue.toFixed(2)}
+                  {brl(totalValue)}
                 </span>
               </div>
             </div>
