@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ShoppingBag, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "@/store/cart";
 import { useRef, useState } from "react";
+import FavoriteButton from "@/components/favorites/FavoriteButton";
 import { errorMessage, notify } from "@/store/toast";
 import { API_URL } from "@/lib/api";
 
@@ -119,6 +119,32 @@ export default function ProductCard({
   const soldOut = units !== undefined && units <= 0;
   const [adding, setAdding] = useState(false);
 
+  /** Seleção rápida: adiciona o tamanho tocado, com o estoque dele. */
+  async function addSize(variant: Variant) {
+    if (adding) return;
+    setAdding(true);
+    try {
+      await addItem({
+        id,
+        name,
+        price,
+        oldPrice,
+        image,
+        variantId: variant.id,
+        size: variant.size,
+        available: variant.stock,
+      });
+      notify.success(`${name}, tamanho ${variant.size}, foi para a sacola.`, {
+        label: "Ver sacola",
+        href: "/cart",
+      });
+    } catch (error) {
+      notify.error(errorMessage(error, "Não foi possível adicionar à sacola."));
+    } finally {
+      setAdding(false);
+    }
+  }
+
   async function handleAddToCart(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
@@ -154,19 +180,10 @@ export default function ProductCard({
   }
 
   return (
-    <motion.div
+    <div
       ref={cardRef}
-      onMouseMove={(e) => {
-        if (typeof window !== "undefined" && window.innerWidth >= 768) {
-          handleMove(e);
-        }
-      }}
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -4 }}
-      transition={{ duration: 0.4 }}
-      viewport={{ once: true }}
-      className="group relative flex flex-col h-full bg-transparent"
+      onMouseMove={handleMove}
+      className="group relative flex h-full flex-col bg-transparent"
     >
       {/* CARD CONTAINER */}
       <div
@@ -196,14 +213,8 @@ export default function ProductCard({
             }}
             className="block w-full text-left"
           >
-            <div className="relative aspect-[4/5] overflow-hidden">
-              <motion.div
-                key={imgIndex}
-                initial={{ opacity: 0.7 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
-                className="absolute inset-0"
-              >
+            <div className="relative aspect-[3/4] overflow-hidden">
+              <div className="absolute inset-0">
                 <Image
                   src={imgs[imgIndex] || "/images/placeholder.jpg"}
                   alt={name}
@@ -215,20 +226,14 @@ export default function ProductCard({
                   draggable={false}
                   className="object-cover object-center transition-transform duration-[1000ms] ease-out group-hover:scale-105"
                 />
-              </motion.div>
+              </div>
               <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-90 transition duration-500" />
             </div>
           </button>
         ) : (
           <Link href={productUrl} className="block w-full">
-            <div className="relative aspect-[4/5] overflow-hidden">
-              <motion.div
-                key={imgIndex}
-                initial={{ opacity: 0.7 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
-                className="absolute inset-0"
-              >
+            <div className="relative aspect-[3/4] overflow-hidden">
+              <div className="absolute inset-0">
                 <Image
                   src={imgs[imgIndex] || "/images/placeholder.jpg"}
                   alt={name}
@@ -240,7 +245,7 @@ export default function ProductCard({
                   draggable={false}
                   className="object-cover object-center transition-transform duration-[1000ms] ease-out group-hover:scale-105"
                 />
-              </motion.div>
+              </div>
               <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-90 transition duration-500" />
             </div>
           </Link>
@@ -298,9 +303,16 @@ export default function ProductCard({
           </div>
         )}
 
+        {slug && (
+          <FavoriteButton
+            product={{ id, slug, name, price, image: resolveImage(image) }}
+            className="absolute right-2 top-2 z-20"
+          />
+        )}
+
         {/* QUICK VIEW BUTTON */}
         {onQuickView && (
-          <div className="absolute top-3 right-3 z-20 transition-opacity duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
+          <div className="absolute top-[3.75rem] right-2 z-20 hidden md:block transition-opacity duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
             <button
               onClick={(e) => {
                 e.preventDefault();
@@ -315,6 +327,27 @@ export default function ProductCard({
           </div>
         )}
 
+        {/* TAMANHOS: ao passar o mouse; no toque, "Ver opções" abre a escolha. */}
+        {hasVariants && !soldOut && (
+          <div
+            role="group"
+            aria-label={`Adicionar ${name} por tamanho`}
+            className="absolute inset-x-2 bottom-2 z-30 hidden flex-wrap justify-center gap-1.5 rounded-xl bg-black/75 p-2 opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:flex"
+          >
+            {variants!.map((variant) => (
+              <button
+                key={variant.id}
+                type="button"
+                disabled={variant.stock <= 0 || adding}
+                aria-label={`Tamanho ${variant.size}`}
+                onClick={() => void addSize(variant)}
+                className="h-9 min-w-9 rounded-full border border-white/25 px-2 text-xs text-white hover:border-[var(--gold)] hover:bg-[var(--gold)] hover:text-black disabled:cursor-not-allowed disabled:line-through disabled:opacity-40"
+              >
+                {variant.size}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* PRODUCT INFO / DETAILS */}
@@ -352,6 +385,6 @@ export default function ProductCard({
           {soldOut ? "Esgotado" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

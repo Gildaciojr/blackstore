@@ -3,8 +3,10 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api";
 import {
+  captureSession,
   COUPON_STORAGE_KEY,
   GUEST_CART_STORAGE_KEY,
+  parkAccountItems,
   pendingCartKey,
   SHIPPING_STORAGE_KEY,
 } from "@/lib/session";
@@ -287,7 +289,11 @@ export function isPendingItem(item: CartItem) {
 }
 
 /** Impede que dois envios simultâneos da sacola somem os mesmos itens. */
-let pendingSync: { owner: string; run: Promise<GuestCartSyncResult> } | null = null;
+let pendingSync: {
+  owner: string;
+  sameSession: () => boolean;
+  run: Promise<GuestCartSyncResult>;
+} | null = null;
 
 /** Só a resposta do pedido mais recente vale; sair da conta invalida todas. */
 let loadSequence = 0;
@@ -305,6 +311,8 @@ function withCartLock<T>(task: () => Promise<T>): Promise<T> {
 
 /** Devolve à sacola os itens guardados quando esta conta saiu. */
 function restoreParkedItems(customerId: string) {
+  // Itens que já iam para outra conta saem de vista antes de qualquer junção.
+  parkAccountItems(customerId);
   const key = pendingCartKey(customerId);
   const raw = localStorage.getItem(key);
   if (!raw) return;
@@ -312,11 +320,20 @@ function restoreParkedItems(customerId: string) {
   try {
     const parked: unknown = JSON.parse(raw);
     if (Array.isArray(parked)) {
-      const current = readGuestCart();
-      const restored = parked
-        .filter(isStoredCartItem)
-        .filter((item) => !current.some((entry) => entry.cartItemId === item.cartItemId));
-      writeGuestCart([...current, ...restored]);
+      // O mesmo produto e tamanho já na sacola é somado ao guardado. O ponto de
+      // partida do guardado vale para a soma, então nada se perde nem se repete.
+      let merged = readGuestCart();
+      for (const item of parked.filter(isStoredCartItem)) {
+        const twin = merged.find((entry) => entry.cartItemId === item.cartItemId);
+        merged = twin
+          ? merged.map((entry) =>
+              entry === twin
+                ? { ...item, quantity: item.quantity + twin.quantity }
+                : entry,
+            )
+          : [...merged, item];
+      }
+      writeGuestCart(merged);
     }
   } finally {
     localStorage.removeItem(key);
@@ -433,11 +450,14 @@ export const useCart = create<CartState>((set, get) => ({
       return Promise.reject(new Error("Não é possível sincronizar a sacola sem autenticação"));
     }
 
-    if (pendingSync?.owner === customerId) return pendingSync.run;
+    if (pendingSync?.owner === customerId && pendingSync.sameSession()) return pendingSync.run;
 
-    const sameSession = () => getAuthenticatedCustomerId() === customerId;
+    const sameSession = captureSession();
+    const abandoned: GuestCartSyncResult = { synced: 0, failed: 0, errors: [] };
 
     const run = withCartLock(async (): Promise<GuestCartSyncResult> => {
+      // A espera pela outra aba pode ter atravessado uma troca de conta.
+      if (!sameSession()) return abandoned;
       restoreParkedItems(customerId);
       const items = readGuestCart().filter(
         (item) => !item.syncFor || item.syncFor === customerId,
@@ -451,6 +471,7 @@ export const useCart = create<CartState>((set, get) => ({
         try {
           server = (await apiFetch<CartApiItem[]>(`/cart/${customerId}`)).map(mapApiCartItem);
         } catch (error) {
+          if (!sameSession()) return abandoned;
           await get().loadCart();
           return {
             synced: 0,
@@ -500,9 +521,13 @@ export const useCart = create<CartState>((set, get) => ({
                 size: item.size ?? null,
               }),
             });
+            // O item enviado ficou guardado com a conta dele; a sacola agora é
+            // de outra pessoa e não é tocada.
+            if (!sameSession()) break;
             synced += 1;
             forget();
           } catch (error) {
+            if (!sameSession()) break;
             errors.push(
               error instanceof Error
                 ? error.message
@@ -512,7 +537,9 @@ export const useCart = create<CartState>((set, get) => ({
         }
       }
 
+      if (!sameSession()) return abandoned;
       await get().loadCart();
+      if (!sameSession()) return abandoned;
 
       return {
         synced,
@@ -520,11 +547,13 @@ export const useCart = create<CartState>((set, get) => ({
         errors,
       };
     }).finally(() => {
-      if (pendingSync?.run === run) pendingSync = null;
+      // Só o envio mais recente apaga o próprio indicador.
+      if (pendingSync?.run !== run) return;
+      pendingSync = null;
       set({ syncing: false });
     });
 
-    pendingSync = { owner: customerId, run };
+    pendingSync = { owner: customerId, sameSession, run };
     return run;
   },
 
@@ -580,6 +609,7 @@ export const useCart = create<CartState>((set, get) => ({
     const running = addsInFlight.get(key);
     if (running) return running;
 
+    const sameSession = captureSession();
     const request = (async () => {
       try {
         await apiFetch("/cart/add", {
@@ -592,9 +622,9 @@ export const useCart = create<CartState>((set, get) => ({
             size: item.size ?? null,
           }),
         });
-        shiftBaseline(item, quantity);
+        if (sameSession()) shiftBaseline(item, quantity);
       } finally {
-        await get().loadCart();
+        if (sameSession()) await get().loadCart();
       }
     })().finally(() => addsInFlight.delete(key));
 
@@ -618,6 +648,7 @@ export const useCart = create<CartState>((set, get) => ({
     }
 
     const removed = get().items.find((item) => item.cartItemId === id);
+    const sameSession = captureSession();
 
     try {
       set({
@@ -627,12 +658,14 @@ export const useCart = create<CartState>((set, get) => ({
       await apiFetch(`/cart/${id}`, {
         method: "DELETE",
       });
+      if (!sameSession()) return;
       if (removed) shiftBaseline(removed, -removed.quantity);
 
       void get().loadCart();
     } catch (err) {
       console.error("Erro ao remover item:", err);
 
+      if (!sameSession()) return;
       void get().loadCart();
       throw err;
     }
@@ -672,6 +705,7 @@ export const useCart = create<CartState>((set, get) => ({
       return;
     }
 
+    const sameSession = captureSession();
     try {
       const updated = get().items.map((item) =>
         item.cartItemId === id
@@ -697,12 +731,14 @@ export const useCart = create<CartState>((set, get) => ({
           quantity: item.quantity,
         }),
       });
+      if (!sameSession()) return;
       shiftBaseline(item, 1);
 
       void get().loadCart();
     } catch (err) {
       console.error("Erro ao aumentar quantidade:", err);
 
+      if (!sameSession()) return;
       void get().loadCart();
       throw err;
     }
@@ -748,6 +784,7 @@ export const useCart = create<CartState>((set, get) => ({
       return;
     }
 
+    const sameSession = captureSession();
     try {
       const item = get().items.find((current) => current.cartItemId === id);
 
@@ -780,12 +817,14 @@ export const useCart = create<CartState>((set, get) => ({
           quantity,
         }),
       });
+      if (!sameSession()) return;
       shiftBaseline(item, -1);
 
       void get().loadCart();
     } catch (err) {
       console.error("Erro ao diminuir quantidade:", err);
 
+      if (!sameSession()) return;
       void get().loadCart();
       throw err;
     }
@@ -916,8 +955,13 @@ export const useCart = create<CartState>((set, get) => ({
 
   count: () => get().items.reduce((sum, item) => sum + item.quantity, 0),
 
+  // Arredondado como na API, para o total da tela bater ao centavo.
   subtotal: () =>
-    get().items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    Number(
+      get()
+        .items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+        .toFixed(2),
+    ),
 
   discount: () => {
     const subtotal = get().subtotal();

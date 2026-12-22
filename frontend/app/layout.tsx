@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 import AppShell from "@/components/layout/AppShell";
@@ -13,6 +13,14 @@ export const metadata: Metadata = {
     default: `${SITE_NAME} — Moda Fitness Premium`,
     template: `%s | ${SITE_NAME}`,
   },
+};
+
+// "cover" permite respeitar as áreas seguras do iPhone com env(safe-area-inset-*).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0b0b0d",
 };
 
 export default function RootLayout({

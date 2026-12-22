@@ -1,26 +1,12 @@
-"use client";
-
-import { motion } from "framer-motion";
-
+/**
+ * Entrada suave feita só em CSS. O conteúdo nasce visível no HTML do servidor,
+ * sem esperar o JavaScript, o que importa para o maior conteúdo da tela.
+ */
 export default function Reveal({
   children,
-  delay = 0,
 }: {
   children: React.ReactNode;
   delay?: number;
 }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.7,
-        delay,
-        ease: "easeOut",
-      }}
-      viewport={{ once: true, margin: "-100px" }}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className="bs-reveal">{children}</div>;
 }

@@ -6,7 +6,7 @@ import { isPendingItem, useCart } from "@/store/cart";
 import { useAuth } from "@/store/auth";
 import { notify } from "@/store/toast";
 import { isValidCpf } from "@/lib/validation";
-import { CHECKOUT_PENDING_KEY } from "@/lib/session";
+import { captureSession, CHECKOUT_PENDING_KEY } from "@/lib/session";
 import CartIntegrityNotice from "@/components/cart/CartIntegrityNotice";
 import { lookupCep } from "@/lib/cep";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
@@ -497,6 +497,13 @@ export default function CheckoutPage() {
 
     let createdOrderId: string | null = null;
     submitting.current = true;
+    // Se a conta mudar no meio, nada de uma é aplicado à outra.
+    const sameSession = captureSession();
+    const assertSameSession = () => {
+      if (!sameSession()) {
+        throw new Error("A conta mudou durante a compra. Confira a sacola e tente de novo.");
+      }
+    };
 
     try {
       setLoading(true);
@@ -527,6 +534,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({ cpf: cleanCpf, phone: cleanPhone }),
       });
 
+      assertSameSession();
+
       // 2. Criar Pedido
       // Se a resposta se perder, a sacola e o checkout avisam para conferir os pedidos.
       localStorage.setItem(CHECKOUT_PENDING_KEY, checkoutKey);
@@ -554,6 +563,7 @@ export default function CheckoutPage() {
       if (!order?.id) {
         throw new Error("Falha ao criar pedido");
       }
+      assertSameSession();
       createdOrderId = order.id;
       localStorage.removeItem(CHECKOUT_PENDING_KEY);
 
@@ -577,6 +587,7 @@ export default function CheckoutPage() {
       if (!paymentData?.orderId) {
         throw new Error("Falha ao criar pagamento");
       }
+      assertSameSession();
 
       clear();
       finishCheckoutAttempt();
@@ -591,6 +602,14 @@ export default function CheckoutPage() {
       console.error(err);
       const message =
         err instanceof Error ? err.message : "Erro ao finalizar checkout";
+
+      // Trocou de conta: só a tela é liberada; sacola e marcas da outra ficam intactas.
+      if (!sameSession()) {
+        finishCheckoutAttempt();
+        notify.error("A conta mudou durante a compra. Confira a sacola.");
+        setCheckoutLock(false);
+        return;
+      }
 
       // O pedido já existe: a recuperação acontece nele, sem refazer a compra.
       if (createdOrderId) {

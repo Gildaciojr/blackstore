@@ -39,6 +39,9 @@ const CART_CHANGED_MESSAGE =
   'Sua sacola mudou. Confira os itens, as quantidades e o total antes de finalizar.';
 
 /** O pedido usa a sacola do servidor, que precisa ser a mesma que o cliente conferiu. */
+/** Dinheiro é comparado em centavos inteiros, sem tolerância. */
+const toCents = (value: number) => Math.round(value * 100);
+
 function assertSameItems(
   expected: { productId: string; variantId?: string | null; quantity: number }[],
   actual: { productId: string; variantId: string | null; quantity: number }[],
@@ -328,7 +331,7 @@ export class OrdersService {
         const total = Number((discountedSubtotal + shippingPrice).toFixed(2));
 
         // Preço ou desconto diferentes do que estava na tela: nada é criado.
-        if (data.expectedTotal !== undefined && Math.abs(total - data.expectedTotal) > 0.01) {
+        if (data.expectedTotal !== undefined && toCents(total) !== toCents(data.expectedTotal)) {
           throw new ConflictException(CART_CHANGED_MESSAGE);
         }
 

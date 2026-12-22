@@ -112,9 +112,9 @@ export default function CouponFloatingBanner() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 40, scale: 0.95 }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed bottom-5 right-4 sm:right-6 z-50 max-w-[380px] w-[calc(100vw-2rem)]"
+          className="bs-coupon fixed bottom-3 sm:bottom-5 right-4 sm:right-6 z-50 max-w-[380px] w-[calc(100vw-2rem)]"
         >
-          <div className="relative overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-[#0b0b0d]/95 p-4 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(212,175,55,0.15)]">
+          <div className="relative overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-[#0b0b0d]/95 p-3 sm:p-5 shadow-[0_20px_50px_rgba(0,0,0,0.8),0_0_30px_rgba(212,175,55,0.15)]">
             {/* EFEITO GLOW DOURADO DE FUNDO */}
             <div className="pointer-events-none absolute -top-12 -right-12 h-32 w-32 rounded-full bg-[var(--gold)]/15 blur-2xl" />
 
@@ -128,7 +128,7 @@ export default function CouponFloatingBanner() {
             </button>
 
             {/* HEADER / BADGE DE ESCASSEZ */}
-            <div className="flex items-center gap-2 mb-3">
+            <div className="hidden sm:flex items-center gap-2 mb-3">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--gold)]/15 border border-[var(--gold)]/30 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--gold)]">
                 <Sparkles size={11} className="animate-pulse" /> Cupom
                 disponível
@@ -142,7 +142,7 @@ export default function CouponFloatingBanner() {
             </div>
 
             {/* CORPO DO CUPOM */}
-            <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="flex items-start justify-between gap-3 mb-2 sm:mb-4 min-h-9 items-center pr-11 sm:pr-0">
               <div>
                 <h4 className="text-xl font-light text-white tracking-wide flex items-center gap-2">
                   <span className="text-[var(--gold)] font-bold">

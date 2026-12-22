@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type SlideType = "collection" | "product" | "promo";
 
@@ -45,6 +45,14 @@ const fallbackSlides: Slide[] = [
   },
 ];
 
+const SLIDE_MS = 5200;
+
+const HIGHLIGHTS = [
+  ["Compra segura", "dados protegidos"],
+  ["Parcele em até 3x", "sem juros"],
+  ["Qualidade premium", "alta durabilidade"],
+] as const;
+
 type HeroParallaxProps = {
   slides?: Slide[];
 };
@@ -53,12 +61,9 @@ export default function HeroParallax({
   slides: externalSlides,
 }: HeroParallaxProps) {
   const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  const startRef = useRef<number | null>(null);
-  const progressRef = useRef(0);
+  // A primeira abertura chega pronta do servidor; só as trocas seguintes animam.
+  const [rotated, setRotated] = useState(false);
 
   const slidesState = useMemo(() => {
     if (externalSlides && externalSlides.length > 0) {
@@ -74,67 +79,35 @@ export default function HeroParallax({
 
   const slide = slidesState[safeIndex];
 
+  const count = slidesState.length;
+
+  function goTo(next: number) {
+    setRotated(true);
+    setIndex(next);
+  }
+
+  // Um temporizador por slide, sem atualizar a tela a cada quadro.
   useEffect(() => {
-    function syncBreakpoint() {
-      setIsDesktop(window.innerWidth >= 768);
-    }
-    syncBreakpoint();
-    window.addEventListener("resize", syncBreakpoint);
-    return () => {
-      window.removeEventListener("resize", syncBreakpoint);
-    };
-  }, []);
+    if (paused || count < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  useEffect(() => {
-    if (slidesState.length === 0) return;
-
-    const duration = 5200;
-    let raf = 0;
-
-    function loop(timestamp: number) {
-      if (!startRef.current) {
-        startRef.current = timestamp;
-      }
-
-      if (paused) {
-        startRef.current = timestamp - progressRef.current * duration;
-      }
-
-      const elapsed = timestamp - startRef.current;
-      const progressValue = Math.min(elapsed / duration, 1);
-
-      progressRef.current = progressValue;
-
-      if (progressValue >= 1) {
-        setIndex((prev) =>
-          slidesState.length > 0 ? (prev + 1) % slidesState.length : 0,
-        );
-        startRef.current = timestamp;
-        progressRef.current = 0;
-        setProgress(0);
-      } else {
-        setProgress(progressValue);
-      }
-
-      raf = requestAnimationFrame(loop);
-    }
-
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [paused, slidesState.length]);
-
-  const objectPosition = useMemo(() => {
-    if (!slide) return "center";
-    return isDesktop ? "center 10%" : slide.focus;
-  }, [isDesktop, slide]);
+    const timer = setTimeout(() => {
+      setRotated(true);
+      setIndex((value) => (value + 1) % count);
+    }, SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [index, paused, count]);
 
   if (!slide) return null;
 
   return (
+    <>
     <section
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative w-full h-[88vh] md:h-[92vh] overflow-hidden bg-black"
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="relative w-full h-[76svh] min-h-[30rem] md:h-[88vh] md:min-h-[34rem] overflow-hidden bg-black"
     >
       {/* BACKGROUND DA HERO */}
       {/* A primeira imagem aparece sem esmaecer: é o maior conteúdo da tela. */}
@@ -154,10 +127,8 @@ export default function HeroParallax({
             priority
             fetchPriority="high"
             sizes="100vw"
-            className="w-full h-full object-cover object-center"
-            style={{
-              objectPosition,
-            }}
+            className="w-full h-full object-cover [object-position:var(--focus)] md:[object-position:center_10%]"
+            style={{ "--focus": slide.focus } as React.CSSProperties}
           />
         </motion.div>
       </AnimatePresence>
@@ -170,7 +141,7 @@ export default function HeroParallax({
         <div className="w-full max-w-7xl mx-auto px-5 md:px-10">
           <motion.div
             key={index}
-            initial="hidden"
+            initial={rotated ? "hidden" : false}
             animate="show"
             variants={{
               hidden: {},
@@ -254,40 +225,40 @@ export default function HeroParallax({
         </div>
       </div>
 
-      {/* BENEFÍCIOS BAR */}
-      <div className="absolute bottom-16 w-full z-20 px-4 md:px-0">
-        <div className="max-w-7xl mx-auto px-0 md:px-10">
-          <div className="bg-black/50 backdrop-blur-md border border-white/10 rounded-2xl grid grid-cols-3 gap-2 px-3 py-3 md:px-5 md:py-4 text-center md:text-left shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
-            <div className="flex flex-col items-center md:items-start leading-tight">
-              <p className="text-[11px] md:text-sm font-medium text-white">Compra segura</p>
-              <p className="text-[11px] md:text-xs text-white/65">dados protegidos</p>
-            </div>
-            <div className="flex flex-col items-center md:items-start leading-tight">
-              <p className="text-[11px] md:text-sm font-medium text-white">Parcele em até 3x</p>
-              <p className="text-[11px] md:text-xs text-white/65">sem juros</p>
-            </div>
-            <div className="flex flex-col items-center md:items-start leading-tight">
-              <p className="text-[11px] md:text-sm font-medium text-white">Qualidade premium</p>
-              <p className="text-[11px] md:text-xs text-white/65">alta durabilidade</p>
-            </div>
+      {/* BENEFÍCIOS BAR: sobre a foto só em telas largas; no celular vem logo abaixo. */}
+      <div className="absolute bottom-16 hidden w-full z-20 md:block">
+        <div className="max-w-7xl mx-auto px-10">
+          <div className="bg-black/50 backdrop-blur-md border border-white/10 rounded-2xl grid grid-cols-3 gap-2 px-5 py-4">
+            {HIGHLIGHTS.map(([title, detail]) => (
+              <div key={title} className="flex flex-col leading-tight">
+                <p className="text-sm font-medium text-white">{title}</p>
+                <p className="text-xs text-white/65">{detail}</p>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
       {/* BARRA DE PROGRESSO DO SLIDE */}
-      <div className="absolute bottom-8 left-0 w-full px-6 md:px-10">
-        <div className="h-[2px] bg-white/10 w-full rounded-full overflow-hidden">
-          <motion.div
-            className="h-full bg-[var(--gold)]"
-            style={{ width: `${progress * 100}%` }}
-          />
+      {count > 1 && (
+        <div className="absolute bottom-10 left-0 w-full px-5 md:bottom-8 md:px-10">
+          <div className="h-[2px] bg-white/10 w-full rounded-full overflow-hidden">
+            <div
+              key={index}
+              className="bs-slide-progress h-full bg-[var(--gold)]"
+              style={{
+                animationDuration: `${SLIDE_MS}ms`,
+                animationPlayState: paused ? "paused" : "running",
+              }}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* INDICADORES (DOTS) */}
       <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex gap-3">
         {slidesState.map((_, i) => (
-          <button key={i} onClick={() => setIndex(i)} aria-label={`Slide ${i + 1}`} className="flex h-11 min-w-8 items-center justify-center">
+          <button key={i} onClick={() => goTo(i)} aria-label={`Slide ${i + 1}`} className="flex h-11 min-w-8 items-center justify-center">
             <span
               className={`block h-[2px] transition-all duration-300 ${
                 i === index ? "bg-[var(--gold)] w-10" : "bg-white/30 w-6"
@@ -297,5 +268,15 @@ export default function HeroParallax({
         ))}
       </div>
     </section>
+
+    <ul className="grid grid-cols-3 gap-2 border-b border-white/10 px-3 py-3 text-center md:hidden">
+      {HIGHLIGHTS.map(([title, detail]) => (
+        <li key={title} className="leading-tight">
+          <p className="text-[11px] font-medium text-white">{title}</p>
+          <p className="text-[11px] text-white/65">{detail}</p>
+        </li>
+      ))}
+    </ul>
+    </>
   );
 }

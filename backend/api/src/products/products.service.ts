@@ -77,9 +77,6 @@ export class ProductsService {
       },
     });
 
-    console.log('📦 [GET PRODUCTS]');
-    console.dir(products, { depth: 2 });
-
     return products.map((product) => this.withAvailableStock(product));
   }
 
@@ -92,10 +89,6 @@ export class ProductsService {
         variants: true,
       },
     });
-
-    console.log('🔎 [GET PRODUCT BY SLUG]');
-    console.log('SLUG:', slug);
-    console.dir(product, { depth: 2 });
 
     if (!product) {
       return null;
@@ -117,10 +110,6 @@ export class ProductsService {
         variants: true,
       },
     });
-
-    console.log('📂 [GET PRODUCTS BY CATEGORY]');
-    console.log('CATEGORY SLUG:', slug);
-    console.dir(products, { depth: 2 });
 
     return products.map((product) => this.withAvailableStock(product));
   }

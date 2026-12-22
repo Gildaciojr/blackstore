@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import ProductCard from "@/components/ui/ProductCard";
 import { Trophy } from "lucide-react";
 
@@ -86,11 +85,7 @@ export default function WeeklyBestSellers({
 
         {/* TOP 1 - DESTAQUE MÁXIMO */}
         {topOne && (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            viewport={{ once: true }}
+          <div
             className="group relative"
           >
             {/* Glow sofisticado */}
@@ -98,18 +93,15 @@ export default function WeeklyBestSellers({
 
             {/* Badge de Posição Top 1 */}
             <div className="absolute top-4 left-4 z-20 pointer-events-none">
-              <motion.div
-                whileHover={{ scale: 1.1 }}
+              <div
                 className="w-11 h-11 flex items-center justify-center rounded-full bg-[var(--gold)] text-black text-sm font-bold shadow-[0_0_15px_rgba(212,175,55,0.6)]"
               >
                 {rankLabel(1)}
-              </motion.div>
+              </div>
             </div>
 
             {/* Container do Card */}
-            <motion.div
-              whileHover={{ y: -4, scale: 1.01 }}
-              transition={{ duration: 0.3 }}
+            <div
               className="rounded-2xl overflow-hidden border border-white/10 group-hover:border-[var(--gold)]/50 bg-neutral-950/40 backdrop-blur-sm transition-all duration-300 shadow-xl"
             >
               <ProductCard
@@ -124,8 +116,8 @@ export default function WeeklyBestSellers({
                 variants={topOne.product.variants}
                 onQuickView={() => onQuickView(topOne.product)}
               />
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
 
         {/* OUTROS COLOCADOS (POSIÇÕES 2, 3 e 4) */}
@@ -135,12 +127,8 @@ export default function WeeklyBestSellers({
             const position = index + 2;
 
             return (
-              <motion.div
+              <div
                 key={item.id}
-                initial={{ opacity: 0, y: 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: index * 0.08 }}
-                viewport={{ once: true }}
                 className="group relative"
               >
                 {/* Glow sutil */}
@@ -148,18 +136,15 @@ export default function WeeklyBestSellers({
 
                 {/* Badge de Posição (2, 3, 4) */}
                 <div className="absolute top-3 left-3 z-20 pointer-events-none">
-                  <motion.div
-                    whileHover={{ scale: 1.1 }}
+                  <div
                     className="w-9 h-9 flex items-center justify-center rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-white text-xs font-semibold shadow-md"
                   >
                     {rankLabel(position)}
-                  </motion.div>
+                  </div>
                 </div>
 
                 {/* Container do Card */}
-                <motion.div
-                  whileHover={{ y: -3 }}
-                  transition={{ duration: 0.3 }}
+                <div
                   className="rounded-2xl overflow-hidden border border-white/10 group-hover:border-white/30 bg-neutral-950/40 backdrop-blur-sm transition-all duration-300 shadow-lg"
                 >
                   <ProductCard
@@ -174,8 +159,8 @@ export default function WeeklyBestSellers({
                     variants={product.variants}
                     onQuickView={() => onQuickView(product)}
                   />
-                </motion.div>
-              </motion.div>
+                </div>
+              </div>
             );
           })}
         </div>

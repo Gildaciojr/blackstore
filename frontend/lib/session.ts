@@ -71,6 +71,19 @@ export function parkAccountItems(keepFor: string | null = null) {
   );
 }
 
+/**
+ * Fotografa a sessão atual. A função devolvida diz se ela ainda é a mesma: toda
+ * continuação assíncrona confere isso antes de mexer em estado ou armazenamento.
+ */
+export function captureSession(): () => boolean {
+  const read = () =>
+    typeof window === "undefined"
+      ? ""
+      : `${localStorage.getItem("bs_token")}|${localStorage.getItem("bs_customer")}`;
+  const captured = read();
+  return () => read() === captured;
+}
+
 export function clearStoredSession() {
   // Só há o que esquecer quando existia uma conta: o visitante mantém as escolhas.
   if (localStorage.getItem("bs_customer")) {

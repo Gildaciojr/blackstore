@@ -58,7 +58,7 @@ export class CreateOrderDto {
   expectedItems?: ExpectedItemDto[];
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   expectedTotal?: number;
 }

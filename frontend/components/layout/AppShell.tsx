@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import Panels from "@/components/layout/Panels";
 
 import GlowCursor from "@/components/ui/GlowCursor";
 import CartLoader from "@/components/cart/CartLoader";
@@ -56,12 +57,13 @@ export default function AppShell({
       <main
         id="conteudo"
         tabIndex={-1}
-        className={`flex-1 flex flex-col min-h-svh ${isHome ? "pt-0" : "pt-24 md:pt-28"}`}
+        className={`flex-1 flex flex-col min-h-svh ${isHome ? "pt-0" : "pt-20 md:pt-24"}`}
       >
         {children}
       </main>
 
       <Footer />
+      <Panels />
       <Toaster />
       </MotionConfig>
     </>

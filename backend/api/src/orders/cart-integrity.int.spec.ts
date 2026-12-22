@@ -193,6 +193,8 @@ suite('Integridade da sacola, do pedido e dos endereços com PostgreSQL real', (
     it.each([
       ['quantidade', { expectedItems: [{ productId: randomUUID(), quantity: 2 }] }],
       ['total', { expectedTotal: 100 }],
+      ['um centavo a menos', { expectedTotal: 214.59 }],
+      ['um centavo a mais', { expectedTotal: 214.61 }],
     ])('recusa divergência de %s sem criar pedido nem reservar estoque', async (_, extra) => {
       await add(2).expect(201);
       const response = await checkout(extra);
@@ -204,6 +206,44 @@ suite('Integridade da sacola, do pedido e dos endereços com PostgreSQL real', (
         (await prisma.product.findUniqueOrThrow({ where: { id: bottleId } })).reservedStock,
       ).toBe(0);
       expect(await quantities()).toEqual([2]);
+    });
+
+    it('recusa total com fração de centavo', async () => {
+      await add(2).expect(201);
+      expect((await checkout({ expectedTotal: 214.604 })).status).toBe(400);
+      expect(await prisma.order.count()).toBe(0);
+    });
+
+    it('cupom: o total calculado como na tela confere ao centavo', async () => {
+      await prisma.product.update({ where: { id: bottleId }, data: { price: 33.35 } });
+      await prisma.coupon.create({
+        data: {
+          code: 'CENTAVO',
+          discount: 15,
+          maxUses: 5,
+          expiresAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+      await add(3).expect(201);
+
+      // Mesmas operações da sacola da loja.
+      const subtotal = Number((33.35 * 3).toFixed(2));
+      const discount = Number((subtotal * (15 / 100)).toFixed(2));
+      const expectedTotal = Number((subtotal - discount + 15).toFixed(2));
+
+      expect((await checkout({ couponCode: 'CENTAVO', expectedTotal })).status).toBe(201);
+    });
+
+    // Corpos exatamente como a loja publicada antes envia: sem os campos novos.
+    it('a loja anterior continua comprando com a API nova', async () => {
+      await request(server())
+        .post('/cart/add')
+        .set('Authorization', auth())
+        .send({ productId: bottleId, quantity: 1, customerId, variantId: null, size: null })
+        .expect(201);
+      const response = await checkout();
+      expect(response.status).toBe(201);
+      expect(await prisma.order.count()).toBe(1);
     });
 
     it('item acrescentado em outra aba impede o pedido antigo', async () => {
