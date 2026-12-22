@@ -39,7 +39,7 @@ export default function Section({
           {/* label linha */}
           <div className="flex items-center gap-3 mb-4">
             <span className="h-px w-10 bg-[var(--gold)]/60" />
-            <p className="text-[11px] tracking-[0.45em] uppercase text-white/60">
+            <p className="text-[11px] tracking-[0.18em] uppercase text-white/60">
               Blackstore
             </p>
           </div>

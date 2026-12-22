@@ -56,7 +56,7 @@ export default function Modal({ title, onClose, variant, children }: Props) {
     >
       <div className="flex h-full max-h-[inherit] flex-col">
         <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-2">
-          <p className="text-xs uppercase tracking-[0.3em] text-white/70">{title}</p>
+          <p className="text-xs uppercase tracking-[0.18em] text-white/70">{title}</p>
           <button
             type="button"
             onClick={onClose}

@@ -53,11 +53,11 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
         </ul>
         {categories.length > 0 && (
           <>
-            <p className="mt-6 text-[11px] uppercase tracking-[0.3em] text-[var(--gold)]">Categorias</p>
+            <p className="mt-6 text-[11px] uppercase tracking-[0.18em] text-[var(--gold)]">Categorias</p>
             <ul>{categories.map((item) => link(`/catalog?categoria=${item.slug}`, item.name))}</ul>
           </>
         )}
-        <p className="mt-6 text-[11px] uppercase tracking-[0.3em] text-[var(--gold)]">Sua conta</p>
+        <p className="mt-6 text-[11px] uppercase tracking-[0.18em] text-[var(--gold)]">Sua conta</p>
         <ul>
           {link(user ? "/account" : "/login", user ? "Minha conta" : "Entrar ou criar conta")}
           {user && link("/account/orders", "Meus pedidos")}

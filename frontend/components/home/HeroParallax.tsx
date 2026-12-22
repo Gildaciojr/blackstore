@@ -64,6 +64,9 @@ export default function HeroParallax({
   const [paused, setPaused] = useState(false);
   // A primeira abertura chega pronta do servidor; só as trocas seguintes animam.
   const [rotated, setRotated] = useState(false);
+  // Fotos em pé ocupam a metade direita em telas largas, para aparecer a peça inteira;
+  // banners deitados continuam ocupando a largura toda.
+  const [wideImages, setWideImages] = useState<Record<string, boolean>>({});
 
   const slidesState = useMemo(() => {
     if (externalSlides && externalSlides.length > 0) {
@@ -100,6 +103,8 @@ export default function HeroParallax({
 
   if (!slide) return null;
 
+  const wide = wideImages[slide.image] === true;
+
   return (
     <>
     <section
@@ -107,7 +112,7 @@ export default function HeroParallax({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="relative w-full h-[76svh] min-h-[30rem] md:h-[88vh] md:min-h-[34rem] overflow-hidden bg-black"
+      className="relative w-full h-[74svh] min-h-[30rem] md:h-[84vh] md:min-h-[34rem] overflow-hidden bg-black [@media(max-height:500px)]:!h-[100svh] [@media(max-height:500px)]:!min-h-[22rem]"
     >
       {/* BACKGROUND DA HERO */}
       {/* A primeira imagem aparece sem esmaecer: é o maior conteúdo da tela. */}
@@ -118,7 +123,7 @@ export default function HeroParallax({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 1 }}
-          className="absolute inset-0 w-full h-full overflow-hidden bg-black"
+          className={`absolute inset-y-0 right-0 left-0 overflow-hidden bg-black ${wide ? "" : "md:left-[44%]"}`}
         >
           <Image
             src={slide.image}
@@ -126,18 +131,30 @@ export default function HeroParallax({
             fill
             priority
             fetchPriority="high"
-            sizes="100vw"
-            className="w-full h-full object-cover [object-position:var(--focus)] md:[object-position:center_10%]"
+            sizes={wide ? "100vw" : "(max-width: 767px) 100vw, 56vw"}
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (naturalWidth > naturalHeight) {
+                setWideImages((known) => ({ ...known, [slide.image]: true }));
+              }
+            }}
+            className="w-full h-full object-cover [object-position:var(--focus)] md:[object-position:center_15%]"
             style={{ "--focus": slide.focus } as React.CSSProperties}
           />
         </motion.div>
       </AnimatePresence>
 
       {/* OVERLAY DE LEITURA (GRADIENTE LUXO) */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/30 md:bg-gradient-to-r md:from-black/85 md:via-black/50 md:to-transparent pointer-events-none" />
+      <div
+        className={`absolute inset-0 pointer-events-none bg-gradient-to-t from-black/95 via-black/55 via-40% to-transparent to-70% ${
+          wide
+            ? "md:bg-gradient-to-r md:from-black/85 md:via-black/45 md:via-50% md:to-transparent md:to-100%"
+            : "md:bg-gradient-to-r md:from-[#0b0b0d] md:from-44% md:via-[#0b0b0d]/40 md:via-52% md:to-transparent md:to-65%"
+        }`}
+      />
 
       {/* CONTEÚDO DA HERO */}
-      <div className="relative z-10 flex items-center h-full pt-10">
+      <div className="relative z-10 flex h-full items-end pb-16 md:items-center md:pb-24 md:pt-10 [@media(max-height:500px)]:!items-end [@media(max-height:500px)]:!pb-14">
         <div className="w-full max-w-7xl mx-auto px-5 md:px-10">
           <motion.div
             key={index}
@@ -152,7 +169,7 @@ export default function HeroParallax({
                 },
               },
             }}
-            className="w-full max-w-full sm:max-w-sm md:max-w-lg lg:max-w-xl"
+            className="w-full max-w-full sm:max-w-md md:max-w-[40%] lg:max-w-lg"
           >
             {/* LABEL */}
             <motion.p
@@ -161,7 +178,7 @@ export default function HeroParallax({
                 show: { opacity: 1, y: 0 },
               }}
               transition={{ duration: 0.6 }}
-              className="uppercase text-[11px] tracking-[0.4em] text-white/70 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
+              className="uppercase text-[11px] tracking-[0.18em] text-[var(--gold)] drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
             >
               {slide.type === "promo"
                 ? "Últimas unidades"
@@ -177,12 +194,12 @@ export default function HeroParallax({
                 show: { opacity: 1, y: 0 },
               }}
               transition={{ duration: 0.8 }}
-              className="mt-3 text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-light leading-tight"
+              className="mt-2 text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-tight text-balance [@media(max-height:500px)]:!text-3xl"
             >
-              <span className="block text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.9)]">
+              <span className="block text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.6)]">
                 {slide.title1}
               </span>
-              <span className="block bg-gradient-to-r from-[var(--gold)] via-[#f5d07a] to-white bg-clip-text text-transparent drop-shadow-[0_6px_25px_rgba(212,175,55,0.35)]">
+              <span className="block text-[var(--gold)] [text-shadow:0_2px_16px_rgba(0,0,0,0.6)]">
                 {slide.title2}
               </span>
             </motion.h1>
@@ -194,7 +211,7 @@ export default function HeroParallax({
                 show: { opacity: 1, y: 0 },
               }}
               transition={{ duration: 0.7 }}
-              className="mt-4 max-w-lg overflow-hidden line-clamp-5 md:line-clamp-4 text-xs sm:text-sm md:text-base leading-relaxed text-white/75 md:text-white/60 drop-shadow-[0_2px_10px_rgba(0,0,0,0.58)] md:drop-shadow-[0_2px_8px_rgba(0,0,0,0.42)]"
+              className="[@media(max-height:600px)]:hidden mt-3 max-w-md overflow-hidden line-clamp-2 md:line-clamp-4 text-[13px] md:text-base leading-relaxed text-white/80 md:text-white/70"
             >
               {slide.subtitle}
             </motion.p>
@@ -206,17 +223,17 @@ export default function HeroParallax({
                 show: { opacity: 1, y: 0 },
               }}
               transition={{ duration: 0.7 }}
-              className="mt-6 flex flex-col sm:flex-row gap-3.5"
+              className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 md:mt-7"
             >
               <Link
                 href={slide.cta1}
-                className="px-6 py-3.5 rounded-full bg-[var(--gold)] text-black text-[11px] tracking-[0.3em] uppercase font-semibold text-center hover:scale-[1.02] active:scale-95 transition shadow-xl"
+                className="bs-btn bs-btn-primary"
               >
                 {slide.type === "promo" ? "Aproveitar agora" : "Quero essa coleção"}
               </Link>
               <Link
                 href={slide.cta2}
-                className="px-6 py-3.5 rounded-full border border-white/20 text-[11px] tracking-[0.3em] uppercase text-center hover:bg-white/10 hover:border-white/50 transition"
+                className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.18em] text-white underline decoration-[var(--gold)] underline-offset-8 hover:text-[var(--gold)]"
               >
                 Explorar catálogo
               </Link>
@@ -226,12 +243,12 @@ export default function HeroParallax({
       </div>
 
       {/* BENEFÍCIOS BAR: sobre a foto só em telas largas; no celular vem logo abaixo. */}
-      <div className="absolute bottom-16 hidden w-full z-20 md:block">
+      <div className="absolute bottom-14 hidden w-full z-20 md:block [@media(max-height:500px)]:!hidden">
         <div className="max-w-7xl mx-auto px-10">
-          <div className="bg-black/50 backdrop-blur-md border border-white/10 rounded-2xl grid grid-cols-3 gap-2 px-5 py-4">
+          <div className="grid max-w-[40%] grid-cols-3 gap-4 border-t border-white/15 pt-4 lg:max-w-lg">
             {HIGHLIGHTS.map(([title, detail]) => (
               <div key={title} className="flex flex-col leading-tight">
-                <p className="text-sm font-medium text-white">{title}</p>
+                <p className="text-[13px] font-medium text-white">{title}</p>
                 <p className="text-xs text-white/65">{detail}</p>
               </div>
             ))}

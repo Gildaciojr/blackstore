@@ -241,11 +241,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
 
           {/* CONTEÚDO E DETALHES */}
           <div className="p-6 md:p-10 flex flex-col overflow-y-auto overscroll-y-contain">
-            <p className="uppercase text-[11px] tracking-[0.45em] text-white/60 font-medium mt-4 md:mt-0">
-              Blackstore
-            </p>
-
-            <h2 className="mt-2 text-xl md:text-3xl font-light text-white tracking-wide">
+            <h2 className="bs-display text-2xl md:text-3xl text-white">
               {product.name}
             </h2>
 
@@ -274,7 +270,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
             {hasVariants && (
               <div className="mt-8">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-[11px] uppercase tracking-[0.4em] text-white/60 font-medium">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-white/60 font-medium">
                     Selecione o Tamanho
                   </p>
                   {hasVariants && !selectedVariant && (
@@ -331,7 +327,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
                 className={`
                   flex-1 inline-flex items-center justify-center gap-3
                   px-8 py-4 rounded-full
-                  text-xs uppercase tracking-[0.3em] font-bold
+                  text-xs uppercase tracking-[0.18em] font-bold
                   transition-all duration-300 shadow-xl
                   ${
                     isSuccess
@@ -359,7 +355,7 @@ export default function ProductQuickView({ product, onClose }: Props) {
                 className="
                   px-6 py-4 rounded-full
                   border border-white/20
-                  text-xs uppercase tracking-[0.3em] font-medium text-white/80
+                  text-xs uppercase tracking-[0.18em] font-medium text-white/80
                   hover:border-white hover:text-white transition-all
                 "
               >

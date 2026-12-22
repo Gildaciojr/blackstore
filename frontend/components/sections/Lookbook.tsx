@@ -353,13 +353,13 @@ export default function Lookbook({ items }: LookbookProps) {
 
   if (!selectedTop || !selectedBottom) {
     return (
-      <section className="relative py-24 md:py-32 bg-black">
+      <section className="relative py-10 md:py-16 bg-black">
         <div className="max-w-7xl mx-auto px-6 md:px-8">
           <div className="max-w-3xl">
-            <p className="uppercase text-[11px] tracking-[0.4em] text-[var(--gold)] font-semibold">
+            <p className="uppercase text-[11px] tracking-[0.18em] text-[var(--gold)] font-semibold">
               Experiência
             </p>
-            <h2 className="mt-4 text-3xl md:text-5xl font-light leading-tight">
+            <h2 className="bs-display mt-4 text-3xl md:text-5xl leading-tight">
               <span className="block text-white">Explore e monte seu</span>
               <span className="block bs-title">Look Blackstore</span>
             </h2>
@@ -374,7 +374,7 @@ export default function Lookbook({ items }: LookbookProps) {
 
   return (
     <>
-      <section className="relative z-10 py-24 md:py-32 bg-black overflow-hidden">
+      <section className="relative z-10 py-10 md:py-16 bg-black overflow-hidden">
         {/* Glow de fundo sutil */}
         <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-[var(--gold)] opacity-[0.03] blur-[160px] pointer-events-none" />
 
@@ -383,12 +383,12 @@ export default function Lookbook({ items }: LookbookProps) {
           <div className="mb-14 md:mb-16 max-w-3xl">
             <div className="flex items-center gap-3 mb-3">
               <span className="h-px w-8 bg-[var(--gold)]/60" />
-              <p className="text-[11px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
+              <p className="text-[11px] tracking-[0.18em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
                 <Sparkles size={12} /> Styling Interativo
               </p>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-light leading-tight">
+            <h2 className="bs-display text-3xl md:text-5xl leading-tight">
               <span className="block text-white">Explore e monte seu</span>
               <span className="block bs-title">Look Blackstore</span>
             </h2>
@@ -467,7 +467,7 @@ export default function Lookbook({ items }: LookbookProps) {
               {/* CARD DE 4 SUGESTÕES DE LOOKS */}
               <div className="rounded-[24px] border border-white/10 bg-white/[0.02] backdrop-blur-xl p-5 md:p-6 shadow-xl">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.35em] text-white/60 font-medium">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-white/60 font-medium">
                     Sugestões de Looks Exclusivos (4 Opções)
                   </p>
 
@@ -527,7 +527,7 @@ export default function Lookbook({ items }: LookbookProps) {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)] font-medium">
                             Parte Superior
                           </p>
                           <button
@@ -605,7 +605,7 @@ export default function Lookbook({ items }: LookbookProps) {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)] font-medium">
                             Parte Inferior
                           </p>
                           <button
@@ -663,7 +663,7 @@ export default function Lookbook({ items }: LookbookProps) {
               <div className="rounded-[24px] border border-[var(--gold)]/30 bg-gradient-to-br from-white/[0.03] via-[#1a1408]/30 to-black p-5 md:p-7 shadow-xl">
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)] font-medium">
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)] font-medium">
                       Look Completo Selecionado
                     </p>
 
@@ -676,7 +676,7 @@ export default function Lookbook({ items }: LookbookProps) {
                   </div>
 
                   <div className="md:text-right">
-                    <p className="text-[11px] uppercase tracking-[0.35em] text-white/60">
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">
                       Valor do Conjunto
                     </p>
                     <p className="mt-1 text-2xl md:text-3xl text-[var(--gold)] font-bold">
@@ -691,7 +691,7 @@ export default function Lookbook({ items }: LookbookProps) {
                     disabled={adding}
                     className={`
                       flex-1 inline-flex items-center justify-center gap-2.5
-                      py-3.5 rounded-full text-[11px] md:text-xs uppercase tracking-[0.3em] font-bold transition-all duration-300 shadow-xl
+                      py-3.5 rounded-full text-[11px] md:text-xs uppercase tracking-[0.18em] font-bold transition-all duration-300 shadow-xl
                       ${
                         addedFeedback
                           ? "bg-emerald-500 text-black"
@@ -715,7 +715,7 @@ export default function Lookbook({ items }: LookbookProps) {
                     className="
                       inline-flex items-center justify-center gap-2
                       px-6 py-3.5 rounded-full border border-white/20
-                      text-[11px] md:text-xs uppercase tracking-[0.3em] text-white/80
+                      text-[11px] md:text-xs uppercase tracking-[0.18em] text-white/80
                       hover:bg-white/10 hover:border-white/50 transition-all
                     "
                   >
@@ -734,7 +734,7 @@ export default function Lookbook({ items }: LookbookProps) {
           <div className="relative w-full max-w-2xl bg-neutral-950 border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-4 border-b border-white/10">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.35em] text-[var(--gold)]">
+                <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)]">
                   Seleção interativa
                 </p>
                 <h3 className="text-lg md:text-xl font-light text-white mt-1">

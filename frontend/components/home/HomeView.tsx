@@ -212,7 +212,7 @@ export default function HomeView({
     return (
       <section className="min-h-screen bg-[#0b0b0d] flex flex-col items-center justify-center">
         <div className="w-8 h-8 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-white/60 text-xs tracking-[0.35em] uppercase">Carregando Blackstore...</p>
+        <p className="text-white/60 text-xs tracking-[0.18em] uppercase">Carregando Blackstore...</p>
       </section>
     );
   }
@@ -233,31 +233,23 @@ export default function HomeView({
       />
 
       {/* LANÇAMENTOS */}
-      <section id="lancamentos" className="relative overflow-hidden py-12 sm:py-16 md:py-24">
+      <section id="lancamentos" className="relative overflow-hidden py-10 md:py-16">
         <div className="max-w-[1500px] mx-auto px-4 sm:px-6 md:px-8 lg:px-10">
           <Reveal>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 md:mb-14">
+            <div className="mb-6 flex items-end justify-between gap-4 md:mb-10">
               <div>
-                <div className="flex items-center gap-3 mb-3">
-                  <span className="h-px w-8 bg-[var(--gold)]/60" />
-                  <p className="text-[11px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
-                    <Sparkles size={12} /> Novidades
-                  </p>
-                </div>
-                <h2 className="text-3xl sm:text-4xl md:text-5xl font-light leading-tight">
-                  <span className="bs-title">Lançamentos</span>
-                </h2>
-                <p className="mt-3 text-white/60 text-xs sm:text-sm md:text-base max-w-xl leading-relaxed">
-                  As peças que acabaram de chegar.
+                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--gold)]">
+                  <Sparkles size={12} /> Novidades
                 </p>
+                <h2 className="bs-heading">Lançamentos</h2>
               </div>
 
-              <div className="flex items-center justify-between md:justify-end gap-4 border-t border-white/10 pt-4 md:border-none md:pt-0">
+              <div className="flex items-center justify-end gap-4">
                 <Link
                   href="/catalog"
-                  className="group inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-white/70 hover:text-[var(--gold)] transition-colors"
+                  className="group inline-flex min-h-11 items-center gap-2 text-xs uppercase tracking-[0.18em] text-white/75 hover:text-[var(--gold)] transition-colors"
                 >
-                  Ver Tudo no Catálogo
+                  Ver tudo<span className="sr-only"> no catálogo</span>
                   <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform" />
                 </Link>
 
@@ -285,7 +277,7 @@ export default function HomeView({
                 ref={scrollRef}
                 className="
                   scrollbar-hide
-                  flex gap-4 sm:gap-6 md:gap-8
+                  flex gap-3 sm:gap-5 md:gap-6
                   overflow-x-auto
                   overflow-y-hidden
                   scroll-smooth
@@ -298,7 +290,7 @@ export default function HomeView({
                   <div
                     key={product.id}
                     className="
-                      w-[78%] 
+                      w-[64%] 
                       sm:w-[calc(50%-12px)] 
                       md:w-[calc(33.333%-16px)] 
                       lg:w-[calc(25%-18px)] 
@@ -331,20 +323,12 @@ export default function HomeView({
       </section>
 
       {/* MAIS VENDIDOS */}
-      <section className="relative py-14 md:py-28">
+      <section className="relative py-10 md:py-16">
         <Reveal>
           <div className="max-w-[1500px] mx-auto px-4 sm:px-6 md:px-8 lg:px-10">
-            <div className="mb-5 md:mb-7">
-              <div className="flex items-center gap-3 mb-3">
-                <span className="h-px w-8 bg-[var(--gold)]/60" />
-                <p className="text-[11px] tracking-[0.45em] uppercase text-white/60">Blackstore</p>
-              </div>
-              <h2 className="text-3xl sm:text-4xl md:text-5xl font-light leading-tight">
-                <span className="bs-title">Mais vendidos da semana</span>
-              </h2>
-              <p className="mt-3 text-white/60 text-xs sm:text-sm md:text-base leading-relaxed">
-                As peças que mais conquistaram nossas clientes.
-              </p>
+            <div className="mb-6 md:mb-10">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--gold)]">Destaques</p>
+              <h2 className="bs-heading">Mais vendidos da semana</h2>
             </div>
 
             <WeeklyBestSellers
@@ -362,68 +346,37 @@ export default function HomeView({
       </Reveal>
 
       {/* SEÇÃO CONECTE-SE */}
-      <section className="relative overflow-hidden py-14 md:py-28">
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-[var(--gold)] opacity-[0.03] blur-[120px]" />
+      <section className="relative border-y border-white/10 py-12 md:py-16">
+        <Reveal>
+          <div className="mx-auto max-w-2xl px-6 text-center">
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)]">Conecte-se</p>
+            <h2 className="bs-heading mt-2 text-balance">
+              Muito além <span className="text-[var(--gold)]">de uma loja online</span>
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-white/70 md:text-base">
+              Mais do que vestir, é sobre presença, atitude e identidade.
+            </p>
 
-        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-6 md:gap-24 md:px-8 lg:grid-cols-2">
-          <Reveal>
-            <div>
-              <p className="text-xs uppercase tracking-[0.4em] text-white/65">
-                Conecte-se
-              </p>
-              <h2 className="mt-6 text-4xl font-light leading-tight md:text-5xl lg:text-6xl">
-                <span className="block text-white">Muito além</span>
-                <span className="bs-title block">de uma loja online</span>
-              </h2>
-              <p className="mt-8 max-w-xl leading-relaxed text-white/65">
-                Mais do que vestir, é sobre presença, atitude e identidade.
-              </p>
-
-              <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:gap-6">
-                <a
-                  href="https://instagram.com/blackstoreloja1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="
-                    group inline-flex items-center justify-center rounded-full border border-white/20
-                    px-6 py-4 sm:px-8
-                    text-xs uppercase tracking-[0.35em] text-white/80
-                    transition-colors duration-200 hover:border-[var(--gold)] hover:text-[var(--gold)]
-                  "
-                >
-                  Instagram Blackstore
-                </a>
-
-                <a
-                  href="https://wa.me/5562994694804"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="
-                    group inline-flex items-center justify-center rounded-full bg-[var(--gold)]
-                    px-6 py-4 sm:px-10
-                    text-xs font-medium uppercase tracking-[0.35em] text-black
-                    transition-transform duration-200 sm:hover:scale-[1.05] active:scale-[0.97]
-                  "
-                >
-                  Atendimento via WhatsApp
-                </a>
-              </div>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              <a
+                href="https://wa.me/5562994694804"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bs-btn bs-btn-primary"
+              >
+                Atendimento via WhatsApp
+              </a>
+              <a
+                href="https://instagram.com/blackstoreloja1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bs-btn bs-btn-secondary"
+              >
+                Instagram Blackstore
+              </a>
             </div>
-          </Reveal>
-
-          <Reveal delay={0.2}>
-            <div className="bs-glass relative flex h-[220px] items-center justify-center overflow-hidden rounded-3xl md:h-[360px]">
-              <div className="absolute inset-0 bg-gradient-to-br from-[#0b0b0d] via-[#1a1408] to-[#0b0b0d] opacity-50" />
-              <div className="absolute left-0 top-0 h-[2px] w-full bg-gradient-to-r from-transparent via-[var(--gold)] to-transparent opacity-60" />
-
-              <div className="relative px-6 text-center">
-                <p className="text-xs uppercase tracking-[0.5em] text-white/60">Comunidade</p>
-                <h3 className="mt-6 text-2xl font-light text-white md:text-3xl">Blackstore Experience</h3>
-                <p className="mt-4 text-sm text-white/65">Faça parte. Vista atitude.</p>
-              </div>
-            </div>
-          </Reveal>
-        </div>
+          </div>
+        </Reveal>
       </section>
 
       <Reveal>
@@ -431,17 +384,14 @@ export default function HomeView({
       </Reveal>
 
       {/* PROMOÇÃO DA SEMANA */}
-      <section id="promocao" className="relative overflow-hidden py-14 md:py-28">
-        <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-14 px-6 md:gap-20 md:px-8 lg:grid-cols-2">
+      <section id="promocao" className="relative overflow-hidden py-10 md:py-16">
+        <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-6 md:px-8 lg:grid-cols-2 lg:gap-16">
           <div>
-            <p className="text-xs uppercase tracking-[0.4em] text-white/65">Oferta especial</p>
-            <h2 className="mt-6 text-4xl font-light leading-tight md:text-5xl lg:text-6xl">
-              <span className="block">Promoção</span>
-              <span className="bs-title block">da semana</span>
-            </h2>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--gold)]">Oferta especial</p>
+            <h2 className="bs-heading mt-1">Promoção da semana</h2>
 
             {featuredPromotion && (
-              <div className="mt-10 max-w-sm md:mt-12">
+              <div className="mx-auto mt-6 max-w-xs sm:max-w-sm lg:mx-0">
                 <ProductCard
                   id={featuredPromotion.id}
                   slug={featuredPromotion.slug}
@@ -460,7 +410,8 @@ export default function HomeView({
             )}
           </div>
 
-          <div className="relative h-[360px] sm:h-[420px] md:h-[520px] lg:h-[600px] overflow-hidden rounded-3xl border border-white/5">
+          {/* No celular o cartão já mostra a foto; o quadro ampliado fica para telas largas. */}
+          <div className="relative hidden lg:block lg:h-[600px] overflow-hidden rounded-2xl border border-white/5">
             <Image
               src={featuredPromotionBanner || "/images/product-3.jpg"}
               alt="Promoção"

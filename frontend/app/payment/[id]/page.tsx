@@ -305,7 +305,7 @@ export default function PaymentPage() {
           className="
             px-8 py-4 rounded-full
             border border-white/20
-            text-xs tracking-[0.35em] uppercase text-white/90
+            text-xs tracking-[0.18em] uppercase text-white/90
             hover:border-[var(--gold)] transition
           "
         >
@@ -326,11 +326,11 @@ export default function PaymentPage() {
   return (
     <section className="min-h-screen pt-6 md:pt-10 pb-24 bg-[#0b0b0d]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8">
-        <p className="text-white/65 uppercase text-[11px] md:text-xs tracking-[0.4em] mb-4">
+        <p className="text-white/65 uppercase text-[11px] md:text-xs tracking-[0.18em] mb-4">
           Status do Pedido
         </p>
 
-        <h1 className="flex items-center gap-3 text-3xl md:text-5xl tracking-widest uppercase bs-title mb-10">
+        <h1 className="bs-heading flex items-center gap-3 mb-6">
           {payment?.method === "pix" ? (
             <QrCode className="text-[var(--gold)] w-8 h-8 md:w-10 md:h-10" />
           ) : (
@@ -511,7 +511,7 @@ export default function PaymentPage() {
                     disabled={!payment.qrCodeText}
                     className={`
                       mt-5 w-full py-4 rounded-full flex items-center justify-center gap-3
-                      text-xs tracking-[0.35em] uppercase font-medium transition-all duration-300
+                      text-xs tracking-[0.18em] uppercase font-medium transition-all duration-300
                       ${
                         copied
                           ? "bg-green-500 text-black border-transparent shadow-[0_0_20px_rgba(34,197,94,0.3)]"
@@ -560,7 +560,7 @@ export default function PaymentPage() {
                     w-full
                     px-8 py-4 rounded-full
                     bg-[var(--gold)] text-black
-                    text-xs tracking-[0.35em] uppercase font-medium
+                    text-xs tracking-[0.18em] uppercase font-medium
                     hover:scale-[1.02] active:scale-[0.98] transition text-center
                   "
                 >
@@ -573,7 +573,7 @@ export default function PaymentPage() {
                     w-full sm:w-1/2
                     px-8 py-4 rounded-full
                     border border-white/20 bg-black
-                    text-xs tracking-[0.35em] uppercase text-white/90
+                    text-xs tracking-[0.18em] uppercase text-white/90
                     hover:border-[var(--gold)] transition text-center
                   "
                 >
@@ -588,7 +588,7 @@ export default function PaymentPage() {
                     w-full sm:w-1/2
                     px-8 py-4 rounded-full
                     bg-white/5 border border-transparent text-white
-                    text-xs tracking-[0.35em] uppercase
+                    text-xs tracking-[0.18em] uppercase
                     hover:bg-white/10 transition text-center
                   "
                 >

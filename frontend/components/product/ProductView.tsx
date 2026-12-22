@@ -261,20 +261,16 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
   return (
     <section className="relative min-h-screen bg-black text-white pb-10 lg:pb-20">
       <div className="absolute inset-0 bg-gradient-to-b from-black via-[#0b0906] to-black pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(212,175,55,0.08),transparent_60%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(212,175,55,0.04),transparent_60%)] pointer-events-none" />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-2 pb-10 md:pt-8 grid grid-cols-1 lg:grid-cols-2 gap-10 md:gap-16 items-start">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-2 pb-10 md:pt-8 grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-10 lg:gap-14 items-start">
         {/* GALERIA */}
         <ProductGallery key={product.id} images={galleryImages} name={product.name} />
 
         {/* CONTEÚDO */}
         <div className="flex min-w-0 flex-col">
-          <p className="uppercase text-[11px] tracking-[0.45em] text-white/60">
-            Blackstore Collection
-          </p>
-
-          <div className="mt-3 flex items-start justify-between gap-3">
-            <h1 className="min-w-0 break-words text-2xl md:text-5xl font-light leading-tight">
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="min-w-0 break-words text-[1.75rem] md:text-4xl leading-tight">
               {product.name}
             </h1>
             <FavoriteButton
@@ -289,16 +285,16 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
             />
           </div>
 
-          <div className="mt-4 flex items-center gap-4 border-b border-white/10 pb-6 md:mt-8 md:pb-8">
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-3 border-b border-white/10 pb-4 md:mt-4 md:pb-5">
             {product.oldPrice && product.oldPrice > product.price && (
-              <span className="text-white/60 line-through text-lg md:text-xl">
+              <span className="order-last text-white/60 line-through text-base">
                 R${" "}
                 {product.oldPrice.toLocaleString("pt-BR", {
                   minimumFractionDigits: 2,
                 })}
               </span>
             )}
-            <span className="text-3xl md:text-4xl font-semibold text-[var(--gold)]">
+            <span className="text-2xl md:text-3xl font-semibold text-[var(--gold)]">
               R${" "}
               {product.price.toLocaleString("pt-BR", {
                 minimumFractionDigits: 2,
@@ -306,22 +302,11 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
             </span>
           </div>
 
-          {product.description && (
-            <div className="mt-8">
-              <p className="text-xs uppercase tracking-widest text-white/60 mb-3">
-                Detalhes
-              </p>
-              <p className="text-white/70 max-w-md leading-relaxed text-sm md:text-base whitespace-pre-wrap">
-                {product.description}
-              </p>
-            </div>
-          )}
-
           {/* VARIANTES */}
           {hasVariants && (
-            <div className="mt-10" id="variants-section">
+            <div className="mt-5" id="variants-section">
               <div className="flex items-center gap-3 mb-4">
-                <p className="text-[11px] uppercase tracking-[0.4em] text-white/65">
+                <p className="text-xs uppercase tracking-[0.18em] text-white/75">
                   Escolha o tamanho
                 </p>
                 {sizeError && (
@@ -332,7 +317,7 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
               </div>
 
               <div
-                className={`flex gap-3 flex-wrap p-1 rounded-2xl transition-all duration-300 ${sizeError ? "bg-red-500/10 ring-1 ring-red-500/50" : ""}`}
+                className={`flex gap-2 flex-wrap -mx-1 p-1 rounded-2xl transition-all duration-300 ${sizeError ? "bg-red-500/10 ring-1 ring-red-500/50" : ""}`}
               >
                 {product.variants!.map((v) => {
                   const disabled = v.stock <= 0;
@@ -348,15 +333,15 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                         setQuantity((value) => Math.min(value, Math.max(1, v.stock)));
                       }}
                       className={`
-                        min-w-[3rem] h-12 px-4 rounded-full border text-sm font-medium
+                        min-w-[3.25rem] h-12 px-4 rounded-lg border text-sm font-medium
                         flex items-center justify-center
                         transition-all duration-200
                         ${
                           selectedVariant?.id === v.id
-                            ? "bg-[var(--gold)] text-black border-[var(--gold)] shadow-[0_0_15px_rgba(212,175,55,0.4)]"
+                            ? "bg-[var(--gold)] text-black border-[var(--gold)]"
                             : "border-white/20 text-white hover:border-white/60 bg-black/50"
                         }
-                        ${disabled ? "opacity-30 cursor-not-allowed bg-transparent" : ""}
+                        ${disabled ? "opacity-35 line-through border-dashed cursor-not-allowed bg-transparent" : ""}
                       `}
                     >
                       {v.size}
@@ -369,8 +354,8 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
 
           {/* QUANTIDADE */}
           {!isDisabled && (
-            <div className="mt-8">
-              <p className="text-[11px] uppercase tracking-[0.4em] text-white/60 mb-3">
+            <div className="mt-5">
+              <p className="text-xs uppercase tracking-[0.18em] text-white/75 mb-3">
                 Quantidade
               </p>
               <div className="flex items-center gap-4">
@@ -426,22 +411,15 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
           )}
 
           {/* CTA DESKTOP */}
-          <div className="hidden lg:flex mt-10 flex-col gap-3">
+          <div className="hidden lg:flex mt-7 flex-col gap-3">
             <button
               onClick={handleAddToCart}
               disabled={isDisabled || adding}
-              className={`
-                flex-1
-                inline-flex items-center justify-center gap-3
-                px-10 py-4 rounded-full
-                uppercase tracking-[0.35em] text-xs font-medium
-                transition-all duration-300
-                ${
-                  isCompletelyOutOfStock || isSelectedOutOfStock
-                    ? "bg-white/10 text-white/60 border border-white/10 cursor-not-allowed"
-                    : "bg-[var(--gold)] text-black shadow-[0_10px_30px_rgba(212,175,55,0.25)] hover:scale-[1.02] active:scale-[0.98]"
-                }
-              `}
+              className={`bs-btn w-full ${
+                isCompletelyOutOfStock || isSelectedOutOfStock
+                  ? "border border-white/15 bg-white/5 text-white/70"
+                  : "bs-btn-primary"
+              }`}
             >
               <ShoppingBag size={18} />
               {getButtonText()}
@@ -451,24 +429,27 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
               href="https://wa.me/5562994694804"
               target="_blank"
               rel="noopener noreferrer"
-              className="
-                flex-1
-                inline-flex items-center justify-center
-                px-10 py-4 rounded-full
-                border border-white/20 bg-white/[0.02]
-                uppercase tracking-[0.35em] text-xs text-white/90
-                hover:border-[var(--gold)] hover:text-[var(--gold)]
-                transition-all duration-300
-              "
+              className="bs-btn bs-btn-secondary w-full"
             >
               Dúvidas? WhatsApp
             </a>
           </div>
 
-          <div className="mt-10 border-t border-white/10 pt-6 space-y-3 text-xs md:text-sm text-white/65 tracking-wide">
-            <p>✦ Frete calculado pelo CEP</p>
-            <p>✦ PIX ou cartão via PagBank</p>
-            <p>✦ Atendimento pelo WhatsApp</p>
+          {product.description && (
+            <div className="mt-8 border-t border-white/10 pt-6">
+              <p className="text-xs uppercase tracking-widest text-white/60 mb-3">
+                Detalhes
+              </p>
+              <p className="text-white/70 max-w-md leading-relaxed text-sm md:text-base whitespace-pre-wrap">
+                {product.description}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-6 border-t border-white/10 pt-5 space-y-2 text-[13px] text-white/65">
+            <p>Frete calculado pelo CEP</p>
+            <p>PIX ou cartão via PagBank</p>
+            <p>Atendimento pelo WhatsApp</p>
           </div>
         </div>
       </div>

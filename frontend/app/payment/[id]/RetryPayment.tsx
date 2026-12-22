@@ -92,7 +92,7 @@ export default function RetryPayment({
             type="button"
             aria-pressed={method === option}
             onClick={() => setMethod(option)}
-            className={`flex-1 py-3 rounded-full border text-xs uppercase tracking-[0.3em] ${
+            className={`flex-1 py-3 rounded-full border text-xs uppercase tracking-[0.18em] ${
               method === option
                 ? "border-[var(--gold)] text-[var(--gold)]"
                 : "border-white/20 text-white/70"
@@ -161,7 +161,7 @@ export default function RetryPayment({
         type="button"
         onClick={() => void handlePay()}
         disabled={sending}
-        className="w-full py-4 rounded-full bg-[var(--gold)] text-black text-xs tracking-[0.35em] uppercase font-medium disabled:opacity-50"
+        className="w-full py-4 rounded-full bg-[var(--gold)] text-black text-xs tracking-[0.18em] uppercase font-medium disabled:opacity-50"
       >
         {sending ? "Processando..." : "Pagar agora"}
       </button>

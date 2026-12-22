@@ -356,7 +356,7 @@ export default function LoginPage() {
               tracking-[0.28em]
               text-white/60
               sm:text-[11px]
-              sm:tracking-[0.35em]
+              sm:tracking-[0.18em]
               md:text-xs
             "
           >
@@ -535,7 +535,7 @@ export default function LoginPage() {
                     tracking-[0.22em]
                     text-white/65
                     sm:text-[11px]
-                    sm:tracking-[0.3em]
+                    sm:tracking-[0.18em]
                   "
                 >
                   E-mail
@@ -591,7 +591,7 @@ export default function LoginPage() {
                     tracking-[0.22em]
                     text-white/65
                     sm:text-[11px]
-                    sm:tracking-[0.3em]
+                    sm:tracking-[0.18em]
                   "
                 >
                   Senha
@@ -674,8 +674,8 @@ export default function LoginPage() {
                   disabled:hover:scale-100
                   sm:px-5
                   sm:text-xs
-                  sm:tracking-[0.3em]
-                  md:tracking-[0.35em]
+                  sm:tracking-[0.18em]
+                  md:tracking-[0.18em]
                 "
               >
                 {loading
@@ -1033,7 +1033,7 @@ export default function LoginPage() {
                   sm:px-5
                   sm:text-xs
                   sm:tracking-[0.26em]
-                  md:tracking-[0.35em]
+                  md:tracking-[0.18em]
                 "
               >
                 {loading ? "Criando Conta..." : "Criar Minha Conta"}
@@ -1078,7 +1078,7 @@ export default function LoginPage() {
 
             <span className="mb-4 block h-px w-10 bg-[var(--gold)]/60" />
 
-            <h2 className="text-xl font-light uppercase leading-snug tracking-[0.35em] text-white">
+            <h2 className="text-xl font-light uppercase leading-snug tracking-[0.18em] text-white">
               Experiência <br />
               <span className="bs-title font-normal">Blackstore</span>
             </h2>

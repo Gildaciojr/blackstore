@@ -56,7 +56,7 @@ export default function ProductSuggestions({ product }: { product: Product }) {
           })
           .catch(() => undefined);
       },
-      { rootMargin: "400px" },
+      { rootMargin: "80px" },
     );
     observer.observe(node);
 

@@ -40,7 +40,7 @@ export default function DashboardLayout({
                 className="
                   w-full mt-2 py-3 rounded-full
                   border border-white/15
-                  text-xs tracking-[0.35em] uppercase text-white/70
+                  text-xs tracking-[0.18em] uppercase text-white/70
                   hover:border-white/40 hover:text-white transition
                 "
               >

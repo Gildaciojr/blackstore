@@ -46,7 +46,7 @@ export default function AddToCartButton({
       className={`
         w-full mt-5
         py-3.5 px-6 rounded-full
-        text-xs tracking-[0.3em] uppercase font-semibold
+        text-xs tracking-[0.18em] uppercase font-semibold
         flex items-center justify-center gap-2
         transition-all duration-300 shadow-lg
         ${

@@ -120,7 +120,7 @@ export default function OrderSuccessPage() {
   if (!order) {
     return (
       <section className="min-h-screen flex flex-col items-center justify-center pt-20 px-6 text-center">
-        <h1 className="text-2xl tracking-widest uppercase bs-title mb-4">
+        <h1 className="bs-heading mb-4">
           Pedido não encontrado
         </h1>
         <p className="text-white/60 mb-8 max-w-md">
@@ -129,7 +129,7 @@ export default function OrderSuccessPage() {
         </p>
         <Link
           href="/catalog"
-          className="px-8 py-3 rounded-full bg-[var(--gold)] text-black text-xs tracking-[0.35em] uppercase transition hover:scale-105"
+          className="px-8 py-3 rounded-full bg-[var(--gold)] text-black text-xs tracking-[0.18em] uppercase transition hover:scale-105"
         >
           Voltar à Loja
         </Link>
@@ -154,11 +154,11 @@ export default function OrderSuccessPage() {
           aria-hidden
           className={`w-16 h-16 mb-6 ${summary.state === "canceled" ? "text-red-400" : "text-[var(--gold)]"}`}
         />
-        <p className="text-white/65 uppercase text-[11px] md:text-xs tracking-[0.4em] mb-4">
+        <p className="text-white/65 uppercase text-[11px] md:text-xs tracking-[0.18em] mb-4">
           Pedido nº {order.id.split("-")[0]}
         </p>
 
-        <h1 className="text-3xl md:text-5xl tracking-widest uppercase bs-title mb-6">
+        <h1 className="bs-heading mb-4">
           {summary.title}
         </h1>
 
@@ -253,7 +253,7 @@ export default function OrderSuccessPage() {
             w-full md:w-auto
             px-8 py-4 rounded-full 
             border border-white/20 bg-black
-            text-center text-xs tracking-[0.35em] uppercase text-white/90
+            text-center text-xs tracking-[0.18em] uppercase text-white/90
             hover:border-[var(--gold)] transition
           "
         >
@@ -266,7 +266,7 @@ export default function OrderSuccessPage() {
             w-full md:w-auto
             px-8 py-4 rounded-full
             bg-[var(--gold)] text-black
-            text-center text-xs tracking-[0.35em] uppercase font-medium
+            text-center text-xs tracking-[0.18em] uppercase font-medium
             hover:scale-105 active:scale-[0.98] transition
           "
         >

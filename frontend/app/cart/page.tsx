@@ -153,7 +153,7 @@ export default function CartPage() {
     return (
       <section className="pt-10 md:pt-16 pb-24 text-center px-6">
         <CartIntegrityNotice />
-        <h1 className="text-3xl md:text-5xl tracking-widest uppercase bs-title">
+        <h1 className="bs-heading">
           Carrinho vazio
         </h1>
 
@@ -163,7 +163,7 @@ export default function CartPage() {
 
         <Link
           href="/catalog"
-          className="mt-10 inline-block px-10 py-4 rounded-full bg-[var(--gold)] text-black text-xs tracking-[0.35em] uppercase hover:scale-105 transition"
+          className="mt-10 inline-block px-10 py-4 rounded-full bg-[var(--gold)] text-black text-xs tracking-[0.18em] uppercase hover:scale-105 transition"
         >
           Explorar catálogo
         </Link>
@@ -174,11 +174,11 @@ export default function CartPage() {
   return (
     <section className="max-w-7xl mx-auto px-4 md:px-8 pt-4 md:pt-8 pb-32 lg:pb-24">
       {/* HEADER */}
-      <p className="text-white/65 uppercase text-xs tracking-[0.4em] mb-4">
+      <p className="text-white/65 uppercase text-xs tracking-[0.18em] mb-4">
         Checkout seguro
       </p>
 
-      <h1 className="text-3xl md:text-5xl tracking-widest uppercase mb-10 bs-title">
+      <h1 className="bs-heading mb-6">
         Seu carrinho
       </h1>
 
@@ -211,7 +211,7 @@ export default function CartPage() {
 
               <div className="min-w-0 flex-1 flex flex-col justify-between">
                 <div>
-                  <h2 className="uppercase tracking-widest text-xs md:text-sm text-white/90">
+                  <h2 className="font-sans text-sm md:text-base leading-snug text-white/90">
                     {item.name}
                   </h2>
 
@@ -279,17 +279,12 @@ export default function CartPage() {
             </div>
           ))}
 
-          {/* 🔥 UPSELL */}
-          <div className="mt-6 p-6 rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-xl">
-            <p className="text-xs uppercase tracking-widest text-white/65 mb-3">
-              Dica Blackstore
-            </p>
-
-            <p className="text-sm text-white/70">
-              Combine peças e monte um look completo para potencializar seu
-              estilo.
-            </p>
-          </div>
+          <Link
+            href="/catalog"
+            className="inline-flex min-h-11 items-center text-xs uppercase tracking-[0.14em] text-white/70 underline underline-offset-4 hover:text-[var(--gold)]"
+          >
+            Continuar comprando
+          </Link>
         </div>
 
         {/* RESUMO */}
@@ -436,31 +431,25 @@ export default function CartPage() {
               <span>{brl(shipping())}</span>
             </div>
 
-            <div className="flex justify-between text-lg border-t border-white/10 pt-4">
+            <div className="flex items-baseline justify-between text-lg border-t border-white/15 pt-4">
               <span>Total</span>
-              <span className="text-[var(--gold)] font-semibold">
+              <span className="text-2xl text-[var(--gold)] font-semibold">
                 {brl(total())}
               </span>
             </div>
           </div>
 
           {/* PROVA */}
-          <div className="mt-6 text-[11px] md:text-xs text-white/60 uppercase tracking-widest space-y-1">
-            <p>✦ Compra segura</p>
-            <p>✦ Frete calculado pelo CEP</p>
-            <p>✦ PIX ou cartão via PagBank</p>
+          <div className="mt-5 text-xs text-white/60 space-y-1">
+            <p>Compra segura</p>
+            <p>Frete calculado pelo CEP</p>
+            <p>PIX ou cartão via PagBank</p>
           </div>
 
           {/* CTA */}
           <button
             onClick={goToCheckout}
-            className="
-    block mt-8 py-4 text-center rounded-full 
-    bg-[var(--gold)] text-black 
-    text-xs tracking-[0.35em] uppercase 
-    hover:scale-105 active:scale-[0.98]
-    transition
-  "
+            className="bs-btn bs-btn-primary mt-6 w-full"
           >
             Finalizar compra segura
           </button>
@@ -480,15 +469,7 @@ export default function CartPage() {
 
         <button
           onClick={goToCheckout}
-          className="
-      px-6 py-3 
-      bg-[var(--gold)] 
-      text-black 
-      text-[11px]
-      uppercase 
-      tracking-[0.35em] 
-      rounded-full
-    "
+          className="bs-btn bs-btn-primary"
         >
           Finalizar
         </button>

@@ -1,8 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import localFont from "next/font/local";
 
 import AppShell from "@/components/layout/AppShell";
 import { pageMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
+
+// Arquivo no próprio repositório: o build não depende de baixar a fonte.
+const display = localFont({
+  src: "./fonts/cormorant-garamond-latin-500-normal.woff2",
+  weight: "500",
+  display: "swap",
+  variable: "--font-display",
+});
 
 const home = pageMetadata("Moda Fitness Premium", SITE_DESCRIPTION);
 
@@ -29,7 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className="scroll-smooth">
+    <html lang="pt-BR" className={`scroll-smooth ${display.variable}`}>
       <body className="text-white antialiased selection:bg-[var(--gold)] selection:text-black min-h-screen flex flex-col">
         <AppShell>{children}</AppShell>
       </body>

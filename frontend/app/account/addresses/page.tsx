@@ -431,7 +431,7 @@ export default function AddressesPage() {
             mb-3
             text-[11px]
             uppercase
-            tracking-[0.35em]
+            tracking-[0.18em]
             text-white/60
           "
         >
@@ -871,7 +871,7 @@ export default function AddressesPage() {
                 sm:w-auto
                 sm:px-10
                 sm:text-xs
-                sm:tracking-[0.35em]
+                sm:tracking-[0.18em]
               "
             >
               {loading

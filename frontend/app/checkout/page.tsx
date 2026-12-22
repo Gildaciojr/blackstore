@@ -663,11 +663,11 @@ export default function CheckoutPage() {
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-4 md:pt-8 pb-24 sm:pb-28 md:pb-32">
-      <p className="text-white/65 uppercase text-[11px] sm:text-xs tracking-[0.35em] sm:tracking-[0.4em] mb-4">
+      <p className="text-white/65 uppercase text-[11px] sm:text-xs tracking-[0.18em] sm:tracking-[0.18em] mb-4">
         Checkout seguro
       </p>
 
-      <h1 className="text-2xl sm:text-4xl md:text-5xl uppercase mb-5 bs-title">
+      <h1 className="bs-heading mb-5">
         Finalizar compra
       </h1>
 
@@ -1689,9 +1689,9 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              <div className="flex justify-between text-lg border-t border-white/10 pt-4">
+              <div className="flex items-baseline justify-between text-lg border-t border-white/15 pt-4">
                 <span>Total</span>
-                <span className="text-[var(--gold)] font-semibold">
+                <span className="text-2xl text-[var(--gold)] font-semibold">
                   {brl(totalValue)}
                 </span>
               </div>
@@ -1708,7 +1708,7 @@ export default function CheckoutPage() {
                 items.length === 0
               }
               className={`
-                relative w-full mt-8 py-4 rounded-full text-xs tracking-[0.35em] uppercase
+                relative w-full mt-8 py-4 rounded-full text-xs tracking-[0.18em] uppercase
                 transition-all duration-300 overflow-hidden
                 ${
                   loading ||
@@ -1748,7 +1748,7 @@ export default function CheckoutPage() {
           <div className="flex flex-col items-center gap-6">
             <div className="w-14 h-14 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
 
-            <p className="text-xs uppercase tracking-[0.4em] text-white/60">
+            <p className="text-xs uppercase tracking-[0.18em] text-white/60">
               Processando pedido
             </p>
           </div>

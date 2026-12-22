@@ -54,14 +54,14 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
               tabIndex={-1}
               aria-label={`Ampliar foto ${index + 1} de ${images.length}`}
               onClick={() => setZoom(true)}
-              className="relative aspect-[4/5] max-h-[70svh] w-full shrink-0 cursor-zoom-in snap-center lg:max-h-none"
+              className="relative aspect-[4/5] max-h-[60svh] w-full shrink-0 cursor-zoom-in snap-center lg:max-h-none"
             >
               <Image
                 src={image}
                 alt={index === 0 ? name : `${name} ${index + 1}`}
                 fill
                 sizes="(max-width: 1023px) 100vw, 50vw"
-                className="object-cover"
+                className="object-cover [@media(orientation:landscape)_and_(max-height:500px)]:object-contain"
                 priority={index === 0}
                 fetchPriority={index === 0 ? "high" : "auto"}
               />

@@ -211,7 +211,7 @@ export default function OrderPage() {
           <div className="flex flex-col items-center justify-center min-h-[45vh]">
             <div className="w-8 h-8 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin mb-4" />
 
-            <p className="text-white/65 text-[11px] sm:text-xs uppercase tracking-[0.3em]">
+            <p className="text-white/65 text-[11px] sm:text-xs uppercase tracking-[0.18em]">
               Carregando pedido...
             </p>
           </div>
@@ -240,7 +240,7 @@ export default function OrderPage() {
               inline-flex items-center justify-center gap-2
               mt-7 px-7 py-3.5 rounded-full
               border border-white/15
-              text-[11px] sm:text-xs uppercase tracking-[0.3em]
+              text-[11px] sm:text-xs uppercase tracking-[0.18em]
               text-white/80
               transition hover:border-[var(--gold)]
             "
@@ -271,7 +271,7 @@ export default function OrderPage() {
 
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-8 md:mb-10">
           <div>
-            <p className="text-[var(--gold)] text-[11px] sm:text-xs uppercase tracking-[0.35em] mb-3">
+            <p className="text-[var(--gold)] text-[11px] sm:text-xs uppercase tracking-[0.18em] mb-3">
               Detalhes do pedido
             </p>
 

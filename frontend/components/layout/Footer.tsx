@@ -19,7 +19,7 @@ export default function Footer() {
         {/* NEWSLETTER SECTION (E-commerce Premium) */}
         <div className="border-b border-white/10 pb-12 mb-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="max-w-md">
-            <h2 className="text-xl font-light text-white mb-2">
+            <h2 className="bs-display text-2xl text-white mb-1">
               Blackstore Insider
             </h2>
             <p className="text-sm text-white/65 leading-relaxed">
@@ -53,7 +53,7 @@ export default function Footer() {
           </form>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 lg:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* MARCA E DESCRIÇÃO */}
           <div className="lg:pr-8">
             <Link
@@ -85,7 +85,7 @@ export default function Footer() {
 
           {/* EXPLORAR / CATEGORIAS */}
           <div>
-            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[11px] font-semibold">
+            <p className="text-white/90 mb-6 tracking-[0.18em] uppercase text-[11px] font-semibold">
               Explore
             </p>
             <ul className="space-y-4 text-white/65 text-xs md:text-sm">
@@ -126,7 +126,7 @@ export default function Footer() {
 
           {/* INSTITUCIONAL */}
           <div>
-            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[11px] font-semibold">
+            <p className="text-white/90 mb-6 tracking-[0.18em] uppercase text-[11px] font-semibold">
               Institucional
             </p>
             <ul className="space-y-4 text-white/65 text-xs md:text-sm">
@@ -171,7 +171,7 @@ export default function Footer() {
 
           {/* ATENDIMENTO & SOCIAL */}
           <div>
-            <p className="text-white/90 mb-6 tracking-[0.35em] uppercase text-[11px] font-semibold">
+            <p className="text-white/90 mb-6 tracking-[0.18em] uppercase text-[11px] font-semibold">
               Atendimento
             </p>
             <ul className="space-y-4 text-white/65 text-xs md:text-sm mb-8">
@@ -200,7 +200,7 @@ export default function Footer() {
               </li>
             </ul>
 
-            <p className="text-white/90 mb-4 tracking-[0.35em] uppercase text-[11px] font-semibold">
+            <p className="text-white/90 mb-4 tracking-[0.18em] uppercase text-[11px] font-semibold">
               Redes Sociais
             </p>
             <div className="flex items-center gap-5">

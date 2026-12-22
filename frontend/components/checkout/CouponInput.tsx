@@ -74,7 +74,7 @@ export default function CouponInput({ subtotal, onApply }: Props) {
         <div className="w-7 h-7 rounded-lg bg-[var(--gold)]/10 border border-[var(--gold)]/30 flex items-center justify-center text-[var(--gold)]">
           <Tag size={14} />
         </div>
-        <h3 className="text-xs uppercase tracking-[0.3em] text-white/80 font-medium">
+        <h3 className="text-xs uppercase tracking-[0.18em] text-white/80 font-medium">
           Cupom de desconto
         </h3>
       </div>

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShoppingBag, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "@/store/cart";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import FavoriteButton from "@/components/favorites/FavoriteButton";
 import { errorMessage, notify } from "@/store/toast";
 import { API_URL } from "@/lib/api";
@@ -30,6 +30,8 @@ type Props = {
   onQuickView?: () => void;
   /** Carrega a imagem de imediato (itens da primeira tela). */
   priority?: boolean;
+  /** Largura ocupada pela foto, para o navegador baixar o tamanho certo. */
+  sizes?: string;
 };
 
 function brl(v: number) {
@@ -60,9 +62,9 @@ export default function ProductCard({
   variants,
   onQuickView,
   priority = false,
+  sizes = "(max-width:767px) 64vw, (max-width:1200px) 30vw, 20vw",
 }: Props) {
   const addItem = useCart((s) => s.addItem);
-  const cardRef = useRef<HTMLDivElement>(null);
   const [imgIndex, setImgIndex] = useState(0);
 
   const imgs = [
@@ -78,27 +80,6 @@ export default function ProductCard({
       : null;
 
   const productUrl = slug ? `/product/${slug}` : "#";
-  const frameRef = useRef<number | null>(null);
-
-  function handleMove(e: React.MouseEvent) {
-    if (typeof window !== "undefined" && window.innerWidth < 768) return;
-    if (frameRef.current) return;
-
-    frameRef.current = requestAnimationFrame(() => {
-      const card = cardRef.current;
-      if (!card) return;
-
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      card.style.setProperty("--x", `${x}px`);
-      card.style.setProperty("--y", `${y}px`);
-
-      frameRef.current = null;
-    });
-  }
-
   function nextImage(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
@@ -181,27 +162,12 @@ export default function ProductCard({
 
   return (
     <div
-      ref={cardRef}
-      onMouseMove={handleMove}
       className="group relative flex h-full flex-col bg-transparent"
     >
       {/* CARD CONTAINER */}
       <div
-        className="relative overflow-hidden rounded-2xl
-                    bg-white/[0.02] border border-white/10
-                    transition-all duration-500
-                    group-hover:border-[var(--gold)]/30
-                    group-hover:shadow-[0_10px_40px_rgba(212,175,55,0.15)]"
+        className="relative overflow-hidden rounded-xl bg-white/[0.02] border border-white/10 transition-colors duration-300 group-hover:border-white/25"
       >
-        {/* GLOW EFFECT */}
-        <div
-          className="pointer-events-none absolute inset-0 z-10 opacity-0 group-hover:opacity-100 transition duration-700"
-          style={{
-            background:
-              "radial-gradient(circle at var(--x) var(--y), rgba(212,175,55,0.15), transparent 60%)",
-          }}
-        />
-
         {/* IMAGE AREA */}
         {onQuickView ? (
           <button
@@ -219,15 +185,15 @@ export default function ProductCard({
                   src={imgs[imgIndex] || "/images/placeholder.jpg"}
                   alt={name}
                   fill
-                  sizes="(max-width:768px) 80vw, (max-width:1200px) 30vw, 20vw"
+                  sizes={sizes}
                   loading={priority ? "eager" : "lazy"}
                   fetchPriority={priority && imgIndex === 0 ? "high" : "auto"}
                   decoding="async"
                   draggable={false}
-                  className="object-cover object-center transition-transform duration-[1000ms] ease-out group-hover:scale-105"
+                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 />
               </div>
-              <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-90 transition duration-500" />
+              <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/35 via-transparent via-30% to-transparent" />
             </div>
           </button>
         ) : (
@@ -238,29 +204,29 @@ export default function ProductCard({
                   src={imgs[imgIndex] || "/images/placeholder.jpg"}
                   alt={name}
                   fill
-                  sizes="(max-width:768px) 80vw, (max-width:1200px) 30vw, 20vw"
+                  sizes={sizes}
                   loading={priority ? "eager" : "lazy"}
                   fetchPriority={priority && imgIndex === 0 ? "high" : "auto"}
                   decoding="async"
                   draggable={false}
-                  className="object-cover object-center transition-transform duration-[1000ms] ease-out group-hover:scale-105"
+                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 />
               </div>
-              <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-90 transition duration-500" />
+              <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/35 via-transparent via-30% to-transparent" />
             </div>
           </Link>
         )}
 
         {/* STOCK STATUS BADGE */}
         {units !== undefined && units <= 2 && (
-          <div className="absolute bottom-3 left-3 z-30 pointer-events-none">
+          <div className="absolute bottom-2 left-2 right-2 z-30 pointer-events-none flex">
             {units <= 0 ? (
-              <span className="inline-flex items-center px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] rounded-full border border-white/15 bg-black/70 text-white/70 backdrop-blur-md whitespace-nowrap shadow-lg font-medium">
+              <span className="inline-flex items-center rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white/80">
                 Produto esgotado
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] rounded-full border border-orange-400/30 bg-orange-500/20 text-orange-300 backdrop-blur-md whitespace-nowrap shadow-lg font-bold">
-                🔥 Últimas unidades
+              <span className="inline-flex items-center rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-amber-300">
+                Últimas unidades
               </span>
             )}
           </div>
@@ -272,7 +238,7 @@ export default function ProductCard({
             <button
               onClick={prevImage}
               aria-label="Imagem anterior"
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100 hover:bg-black hover:border-[var(--gold)] hover:text-[var(--gold)]"
+              className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex h-11 w-11 items-center justify-center text-white transition-opacity [&>svg]:box-content [&>svg]:rounded-full [&>svg]:bg-black/45 [&>svg]:p-1.5 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100 hover:text-[var(--gold)]"
             >
               <ChevronLeft size={16} />
             </button>
@@ -280,7 +246,7 @@ export default function ProductCard({
             <button
               onClick={nextImage}
               aria-label="Próxima imagem"
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100 hover:bg-black hover:border-[var(--gold)] hover:text-[var(--gold)]"
+              className="absolute right-0 top-1/2 -translate-y-1/2 z-20 flex h-11 w-11 items-center justify-center text-white transition-opacity [&>svg]:box-content [&>svg]:rounded-full [&>svg]:bg-black/45 [&>svg]:p-1.5 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:!opacity-100 hover:text-[var(--gold)]"
             >
               <ChevronRight size={16} />
             </button>
@@ -351,27 +317,23 @@ export default function ProductCard({
       </div>
 
       {/* PRODUCT INFO / DETAILS */}
-      <div className="mt-3.5 px-1 flex flex-col flex-grow bg-transparent">
-        <p className="text-[11px] uppercase tracking-[0.35em] text-white/60 font-medium">
-          Blackstore
-        </p>
-
-        <Link href={productUrl} className="mt-1.5 flex-grow">
-          <h3 className="text-xs md:text-sm tracking-wider uppercase text-white/90 line-clamp-2 group-hover:text-[var(--gold)] transition-colors">
+      <div className="mt-3 px-0.5 flex flex-col flex-grow bg-transparent">
+        <Link href={productUrl} className="flex-grow py-1">
+          <h3 className="font-sans text-[13px] md:text-sm leading-snug text-white/90 line-clamp-2 group-hover:text-[var(--gold)] transition-colors">
             {name}
           </h3>
         </Link>
 
-        <div className="mt-2.5 flex items-center gap-2.5">
+        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+          <p className="text-base font-semibold text-[var(--gold)]">
+            {brl(price)}
+          </p>
+
           {oldPrice && oldPrice > price && (
-            <p className="text-[11px] text-white/60 line-through">
+            <p className="text-xs text-white/60 line-through">
               {brl(oldPrice)}
             </p>
           )}
-
-          <p className="text-sm md:text-base font-semibold text-[var(--gold)]">
-            {brl(price)}
-          </p>
         </div>
 
         <button
@@ -379,7 +341,7 @@ export default function ProductCard({
           onClick={handleAddToCart}
           disabled={soldOut || adding}
           aria-label={`${soldOut ? "Esgotado" : hasVariants ? "Ver opções de" : "Comprar"} ${name}`}
-          className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--gold)]/60 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--gold)] transition-colors hover:bg-[var(--gold)] hover:text-black active:scale-[0.98] disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/60 disabled:hover:bg-transparent"
+          className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/20 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:border-[var(--gold)] hover:bg-[var(--gold)] hover:text-black active:scale-[0.98] disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/60 disabled:hover:bg-transparent"
         >
           <ShoppingBag size={14} />
           {soldOut ? "Esgotado" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}

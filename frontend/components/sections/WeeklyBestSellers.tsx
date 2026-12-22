@@ -1,7 +1,6 @@
 "use client";
 
 import ProductCard from "@/components/ui/ProductCard";
-import { Trophy } from "lucide-react";
 
 type Media = {
   id: string;
@@ -63,46 +62,27 @@ export default function WeeklyBestSellers({
   const others = items.slice(1, 4);
 
   return (
-    <section className="relative pt-3 pb-12 md:pt-5 md:pb-16">
+    <div className="relative">
       
-      {/* HEADER DA SEÇÃO */}
-      <div className="mb-10 md:mb-12 border-b border-white/10 pb-6 flex items-center justify-between">
-        <div>
-          <div className="inline-flex items-center gap-2 mb-2">
-            <Trophy size={14} className="text-[var(--gold)]" />
-            <span className="text-[11px] md:text-xs uppercase tracking-[0.42em] text-[var(--gold)] font-medium">
-              Destaques da Semana
-            </span>
-          </div>
-          <h2 className="text-2xl md:text-3xl font-light text-white tracking-wide">
-            Ranking <span className="bs-title">Blackstore</span>
-          </h2>
-        </div>
-      </div>
-
       {/* GRID PRINCIPAL */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-6 lg:grid-cols-4">
 
         {/* TOP 1 - DESTAQUE MÁXIMO */}
         {topOne && (
           <div
             className="group relative"
           >
-            {/* Glow sofisticado */}
-            <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition duration-700 pointer-events-none bg-[radial-gradient(circle_at_30%_20%,rgba(212,175,55,0.12),transparent_70%)]" />
 
             {/* Badge de Posição Top 1 */}
-            <div className="absolute top-4 left-4 z-20 pointer-events-none">
-              <div
-                className="w-11 h-11 flex items-center justify-center rounded-full bg-[var(--gold)] text-black text-sm font-bold shadow-[0_0_15px_rgba(212,175,55,0.6)]"
-              >
+            <div className="absolute top-3 left-3 z-20 pointer-events-none">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--gold)] text-xs font-bold text-black">
                 {rankLabel(1)}
               </div>
             </div>
 
             {/* Container do Card */}
             <div
-              className="rounded-2xl overflow-hidden border border-white/10 group-hover:border-[var(--gold)]/50 bg-neutral-950/40 backdrop-blur-sm transition-all duration-300 shadow-xl"
+              className="h-full"
             >
               <ProductCard
                 id={topOne.product.id}
@@ -114,6 +94,7 @@ export default function WeeklyBestSellers({
                 oldPrice={undefined}
                 stock={availableStock(topOne.product)}
                 variants={topOne.product.variants}
+                sizes="(max-width:1023px) 46vw, 360px"
                 onQuickView={() => onQuickView(topOne.product)}
               />
             </div>
@@ -121,7 +102,7 @@ export default function WeeklyBestSellers({
         )}
 
         {/* OUTROS COLOCADOS (POSIÇÕES 2, 3 e 4) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4 md:gap-6">
+        <div className="contents">
           {others.map((item, index) => {
             const product = item.product;
             const position = index + 2;
@@ -131,8 +112,6 @@ export default function WeeklyBestSellers({
                 key={item.id}
                 className="group relative"
               >
-                {/* Glow sutil */}
-                <div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition duration-500 pointer-events-none bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.06),transparent_60%)]" />
 
                 {/* Badge de Posição (2, 3, 4) */}
                 <div className="absolute top-3 left-3 z-20 pointer-events-none">
@@ -145,7 +124,7 @@ export default function WeeklyBestSellers({
 
                 {/* Container do Card */}
                 <div
-                  className="rounded-2xl overflow-hidden border border-white/10 group-hover:border-white/30 bg-neutral-950/40 backdrop-blur-sm transition-all duration-300 shadow-lg"
+                  className="h-full"
                 >
                   <ProductCard
                     id={product.id}
@@ -157,7 +136,8 @@ export default function WeeklyBestSellers({
                     oldPrice={undefined}
                     stock={availableStock(product)}
                     variants={product.variants}
-                    onQuickView={() => onQuickView(product)}
+                    sizes="(max-width:1023px) 46vw, 360px"
+                onQuickView={() => onQuickView(product)}
                   />
                 </div>
               </div>
@@ -166,6 +146,6 @@ export default function WeeklyBestSellers({
         </div>
 
       </div>
-    </section>
+    </div>
   );
 }

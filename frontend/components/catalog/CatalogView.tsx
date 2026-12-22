@@ -161,18 +161,13 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
     <div className="pt-4 md:pt-8 pb-24 bg-[#0b0b0d] min-h-screen">
       <div className="max-w-[1500px] mx-auto px-4 md:px-8">
         {/* HEADER */}
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-6 md:mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-4 md:mb-8">
           <div>
-            <p className="uppercase text-[11px] md:text-xs tracking-[0.35em] text-white/60">
-              coleção
-            </p>
-
-            <h1 className="mt-2 text-3xl md:text-4xl font-light">
-              <span className="text-white">Catálogo </span>
-              <span className="bs-title">Blackstore</span>
+            <h1 className="bs-heading">
+              Catálogo <span className="text-[var(--gold)]">Blackstore</span>
             </h1>
 
-            <p className="mt-3 text-white/60 max-w-xl text-xs md:text-sm">
+            <p className="mt-1 hidden text-sm text-white/60 max-w-xl md:block">
               Moda fitness e vestidos premium pensados para mulheres que
               valorizam presença, design e autenticidade.
             </p>
@@ -193,7 +188,7 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
               onChange={(e) => update({ query: e.target.value })}
               className="
                 w-full
-                pl-10 pr-4 py-3 md:py-4
+                pl-10 pr-4 py-3
                 rounded-full
                 bg-black
                 border border-white/10
@@ -209,8 +204,8 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
         </div>
 
         {/* TOOLBAR */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 md:mb-12 overflow-hidden">
-          <div className="text-[11px] md:text-xs tracking-[0.35em] uppercase text-white/60 whitespace-nowrap shrink-0">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-8 overflow-hidden">
+          <div className="order-last md:order-none text-xs text-white/60 whitespace-nowrap shrink-0">
             {status === "ready"
               ? `${filtered.length} ${filtered.length === 1 ? "produto" : "produtos"}`
               : "\u00a0"}
@@ -251,7 +246,7 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
           aria-expanded={showFilters}
           aria-controls="catalog-filters"
           onClick={() => setShowFilters((value) => !value)}
-          className="bs-btn bs-btn-secondary -mt-6 mb-4 w-full md:hidden"
+          className="bs-btn bs-btn-secondary -mt-4 mb-4 w-full md:hidden"
         >
           <SlidersHorizontal size={16} />
           Filtrar e ordenar
@@ -363,7 +358,7 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
 
         {/* GRID */}
         <h2 className="sr-only">Produtos</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 md:gap-x-8 gap-y-8 md:gap-y-14">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 md:gap-x-6 gap-y-7 md:gap-y-10">
           {filtered.map((product, index) => {
             const imageUrl = resolveImage(product.image);
             const productGallery = getImages(product);
@@ -371,10 +366,12 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
             const totalStock = availableUnits(product);
 
             return (
-              <Reveal key={product.id} delay={Math.min(index, 8) * 0.03}>
+              <div key={product.id} className={index < 4 ? undefined : "max-md:[content-visibility:auto] max-md:[contain-intrinsic-size:auto_360px]"}>
+              <Reveal delay={Math.min(index, 8) * 0.03}>
                 <ProductCard
                   // As primeiras imagens são o maior conteúdo da primeira tela.
                   priority={index < 2}
+                  sizes="(max-width:767px) 46vw, (max-width:1023px) 30vw, (max-width:1279px) 23vw, 280px"
                   id={product.id}
                   slug={product.slug}
                   image={imageUrl}
@@ -399,6 +396,7 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
                   }
                 />
               </Reveal>
+              </div>
             );
           })}
         </div>

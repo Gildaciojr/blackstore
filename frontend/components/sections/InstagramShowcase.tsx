@@ -14,19 +14,19 @@ const posts = [
 
 export default function InstagramShowcase() {
   return (
-    <section className="py-24 md:py-32 bg-black overflow-hidden">
+    <section className="py-10 md:py-16 bg-black overflow-hidden">
       <div className="max-w-7xl mx-auto px-6 md:px-8">
 
         {/* HEADER */}
         <div className="mb-16 md:mb-20 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6">
             <Instagram size={14} className="text-[var(--gold)]" />
-            <span className="uppercase text-[11px] md:text-xs tracking-[0.4em] text-white/80 font-medium">
+            <span className="uppercase text-[11px] md:text-xs tracking-[0.18em] text-white/80 font-medium">
               Comunidade
             </span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-light leading-tight">
+          <h2 className="bs-display text-3xl sm:text-4xl md:text-5xl leading-tight">
             <span className="block text-white">Quem veste Blackstore,</span>
             <span className="block bs-title mt-1">vive o estilo</span>
           </h2>
@@ -90,7 +90,7 @@ export default function InstagramShowcase() {
                 <span className="text-[11px] tracking-[0.25em] uppercase text-white/70 font-medium">
                   {post.handle}
                 </span>
-                <span className="text-xs uppercase tracking-[0.3em] text-white font-semibold mt-1">
+                <span className="text-xs uppercase tracking-[0.18em] text-white font-semibold mt-1">
                   Ver look
                 </span>
               </div>
@@ -110,7 +110,7 @@ export default function InstagramShowcase() {
               px-8 md:px-10 py-4
               rounded-full
               border border-white/20
-              text-xs tracking-[0.35em]
+              text-xs tracking-[0.18em]
               uppercase font-medium
               text-white/90
               hover:border-[var(--gold)]
@@ -133,7 +133,7 @@ export default function InstagramShowcase() {
               rounded-full
               bg-[var(--gold)]
               text-black
-              text-xs tracking-[0.35em]
+              text-xs tracking-[0.18em]
               uppercase
               font-semibold
               hover:scale-[1.03]

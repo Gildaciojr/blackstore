@@ -51,12 +51,12 @@ export default function AccountPage() {
             <div className="w-8 h-8 rounded-full bg-[var(--gold)]/10 border border-[var(--gold)]/30 flex items-center justify-center text-[var(--gold)]">
               <UserIcon size={16} />
             </div>
-            <p className="text-[11px] tracking-[0.45em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
+            <p className="text-[11px] tracking-[0.18em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
               <ShieldCheck size={12} /> Espaço do Cliente
             </p>
           </div>
 
-          <h1 className="text-3xl md:text-5xl font-light tracking-wide leading-tight">
+          <h1 className="bs-heading">
             Olá, <span className="bs-title font-normal">{userName}</span>
           </h1>
 
@@ -105,7 +105,7 @@ export default function AccountPage() {
               <Package size={22} />
             </div>
 
-            <h2 className="uppercase tracking-[0.3em] text-sm text-white font-medium mb-2 group-hover:text-[var(--gold)] transition-colors">
+            <h2 className="uppercase tracking-[0.18em] text-sm text-white font-medium mb-2 group-hover:text-[var(--gold)] transition-colors">
               Meus Pedidos
             </h2>
 
@@ -114,7 +114,7 @@ export default function AccountPage() {
             </p>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
+          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-white/60 group-hover:text-white transition-colors">
             <span>Acessar histórico</span>
             <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform text-[var(--gold)]" />
           </div>
@@ -132,7 +132,7 @@ export default function AccountPage() {
               <ShoppingBag size={22} />
             </div>
 
-            <h2 className="uppercase tracking-[0.3em] text-sm text-white font-medium mb-2 group-hover:text-[var(--gold)] transition-colors">
+            <h2 className="uppercase tracking-[0.18em] text-sm text-white font-medium mb-2 group-hover:text-[var(--gold)] transition-colors">
               Explorar Coleção
             </h2>
 
@@ -141,7 +141,7 @@ export default function AccountPage() {
             </p>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
+          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-white/60 group-hover:text-white transition-colors">
             <span>Ir para o catálogo</span>
             <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform text-[var(--gold)]" />
           </div>
@@ -161,7 +161,7 @@ export default function AccountPage() {
               <MessageCircle size={22} />
             </div>
 
-            <h2 className="uppercase tracking-[0.3em] text-sm text-white font-medium mb-2 group-hover:text-[var(--gold)] transition-colors">
+            <h2 className="uppercase tracking-[0.18em] text-sm text-white font-medium mb-2 group-hover:text-[var(--gold)] transition-colors">
               Atendimento VIP
             </h2>
 
@@ -170,7 +170,7 @@ export default function AccountPage() {
             </p>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.3em] text-white/60 group-hover:text-white transition-colors">
+          <div className="mt-8 pt-4 border-t border-white/5 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-white/60 group-hover:text-white transition-colors">
             <span>Chamar no WhatsApp</span>
             <ArrowRight size={14} className="transform group-hover:translate-x-1 transition-transform text-[var(--gold)]" />
           </div>
