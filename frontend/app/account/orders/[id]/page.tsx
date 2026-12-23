@@ -14,7 +14,14 @@ import {
   ReceiptText,
   Truck,
 } from "lucide-react";
+import OrderTracking from "@/components/account/OrderTracking";
 import { apiFetch } from "@/lib/api";
+import {
+  orderStatusClasses,
+  orderStatusLabel,
+  paymentStatusLabel,
+  type OrderEvent,
+} from "@/lib/orderStatus";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 
 type Product = {
@@ -79,6 +86,10 @@ type Order = {
   address?: Address | null;
   items: OrderItem[];
   payment?: Payment | null;
+  events?: OrderEvent[];
+  carrier?: string | null;
+  trackingCode?: string | null;
+  trackingUrl?: string | null;
 };
 
 function resolveImage(url?: string | null) {
@@ -106,43 +117,6 @@ function formatDate(value: string) {
   return date.toLocaleDateString("pt-BR");
 }
 
-function getStatusLabel(status: string) {
-  const normalized = (status || "").toLowerCase();
-
-  if (normalized === "paid") return "Pagamento aprovado";
-  if (normalized === "pending") return "Aguardando pagamento";
-  if (normalized === "shipped") return "Pedido enviado";
-  if (normalized === "delivered") return "Entregue";
-
-  if (normalized === "canceled" || normalized === "cancelled") {
-    return "Cancelado";
-  }
-
-  return status || "Processando";
-}
-
-function getStatusClasses(status: string) {
-  const normalized = (status || "").toLowerCase();
-
-  if (normalized === "paid") {
-    return "border-emerald-400/30 bg-emerald-400/10 text-emerald-300";
-  }
-
-  if (normalized === "shipped") {
-    return "border-sky-400/30 bg-sky-400/10 text-sky-300";
-  }
-
-  if (normalized === "delivered") {
-    return "border-green-400/30 bg-green-400/10 text-green-300";
-  }
-
-  if (normalized === "canceled" || normalized === "cancelled") {
-    return "border-red-400/30 bg-red-400/10 text-red-300";
-  }
-
-  return "border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]";
-}
-
 function getPaymentMethodLabel(payment?: Payment | null) {
   if (!payment?.method) return "Não informado";
 
@@ -152,19 +126,6 @@ function getPaymentMethodLabel(payment?: Payment | null) {
   if (method === "card") return "Cartão";
 
   return payment.method;
-}
-
-function getPaymentStatusLabel(payment?: Payment | null) {
-  if (!payment?.status) return "Não informado";
-
-  const status = payment.status.toLowerCase();
-
-  if (status === "paid") return "Pago";
-  if (status === "pending") return "Pendente";
-  if (status === "processing") return "Processando";
-  if (status === "failed") return "Falhou";
-
-  return payment.status;
 }
 
 export default function OrderPage() {
@@ -300,15 +261,33 @@ export default function OrderPage() {
               px-4 py-2
               text-[11px] sm:text-xs
               uppercase tracking-[0.2em]
-              ${getStatusClasses(order.status)}
+              ${orderStatusClasses(order.status)}
             `}
           >
-            {getStatusLabel(order.status)}
+            {orderStatusLabel(order.status)}
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 md:gap-8">
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
+            <OrderTracking
+              status={order.status}
+              createdAt={order.createdAt}
+              events={order.events}
+              carrier={order.carrier}
+              trackingCode={order.trackingCode}
+              trackingUrl={order.trackingUrl}
+            />
+
+            {order.status === "delivered" && order.payment?.status === "paid" && (
+              <Link
+                href="/account/reviews"
+                className="flex min-h-12 items-center justify-center rounded-full border border-[var(--gold)]/60 px-6 text-xs uppercase tracking-[0.2em] text-[var(--gold)]"
+              >
+                Avaliar os produtos
+              </Link>
+            )}
+
             <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-4 sm:p-5 md:p-6">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center">
@@ -510,7 +489,7 @@ export default function OrderPage() {
                 <div className="pt-4 mt-4 border-t border-white/10 flex items-end justify-between gap-4">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
-                      Total pago
+                      {order.payment?.status === "paid" ? "Total pago" : "Total"}
                     </p>
                   </div>
 
@@ -542,7 +521,7 @@ export default function OrderPage() {
                     <span className="text-white/65">Status</span>
 
                     <span className="text-white/80">
-                      {getPaymentStatusLabel(order.payment)}
+                      {paymentStatusLabel(order.payment?.status)}
                     </span>
                   </div>
 

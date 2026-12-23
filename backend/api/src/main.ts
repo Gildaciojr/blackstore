@@ -6,6 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync, mkdirSync } from 'fs';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import { applyTrustedProxies } from './security/trusted-proxies';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -33,6 +34,8 @@ async function bootstrap() {
   app.useStaticAssets(uploadsPath, {
     prefix: '/uploads/',
   });
+
+  applyTrustedProxies(app, process.env.TRUSTED_PROXIES);
 
   app.use(helmet());
 

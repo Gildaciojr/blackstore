@@ -19,6 +19,7 @@ import { MediaModule } from './media/media.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { WeeklyBestSellersModule } from './weekly-best-sellers/weekly-best-sellers.module';
 import { HomeSectionsModule } from './home-sections/home-sections.module';
+import { ReviewsModule } from './reviews/reviews.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { HomeSectionsModule } from './home-sections/home-sections.module';
     CouponsModule,
     WeeklyBestSellersModule,
     HomeSectionsModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -44,6 +44,14 @@ export type OrderPayment = {
   providerRef?: string | null; // <-- ADICIONADO (pra facilitar o rastreio do webhook)
 };
 
+export type OrderEvent = {
+  id: string;
+  status: string;
+  carrier?: string | null;
+  trackingCode?: string | null;
+  createdAt: string;
+};
+
 export type Order = {
   id: string;
   subtotal: number;
@@ -59,4 +67,8 @@ export type Order = {
   address?: OrderAddress | null;
   payment?: OrderPayment | null;
   items: OrderItem[];
+  carrier?: string | null;
+  trackingCode?: string | null;
+  trackingUrl?: string | null;
+  events?: OrderEvent[];
 };

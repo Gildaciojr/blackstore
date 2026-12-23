@@ -12,6 +12,12 @@ import {
   Truck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import {
+  deliveryStatusLabel,
+  orderStatusClasses,
+  orderStatusLabel,
+  paymentStatusLabel,
+} from "@/lib/orderStatus";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 
 type Product = {
@@ -85,54 +91,6 @@ function formatDate(value: string) {
   return date.toLocaleDateString("pt-BR");
 }
 
-function getStatusLabel(status: string) {
-  const normalized = (status || "").toLowerCase();
-
-  if (normalized === "paid") {
-    return "Pagamento aprovado";
-  }
-
-  if (normalized === "pending") {
-    return "Aguardando pagamento";
-  }
-
-  if (normalized === "shipped") {
-    return "Pedido enviado";
-  }
-
-  if (normalized === "delivered") {
-    return "Entregue";
-  }
-
-  if (normalized === "canceled" || normalized === "cancelled") {
-    return "Cancelado";
-  }
-
-  return status || "Processando";
-}
-
-function getStatusClasses(status: string) {
-  const normalized = (status || "").toLowerCase();
-
-  if (normalized === "paid") {
-    return "border-emerald-400/30 bg-emerald-400/10 text-emerald-300";
-  }
-
-  if (normalized === "shipped") {
-    return "border-sky-400/30 bg-sky-400/10 text-sky-300";
-  }
-
-  if (normalized === "delivered") {
-    return "border-green-400/30 bg-green-400/10 text-green-300";
-  }
-
-  if (normalized === "canceled" || normalized === "cancelled") {
-    return "border-red-400/30 bg-red-400/10 text-red-300";
-  }
-
-  return "border-[var(--gold)]/30 bg-[var(--gold)]/10 text-[var(--gold)]";
-}
-
 function getPaymentLabel(payment?: Payment | null) {
   if (!payment?.method) {
     return "Pagamento não informado";
@@ -193,7 +151,7 @@ export default function OrdersPage() {
 
   const totalPaid = useMemo(() => {
     return orders
-      .filter((order) => order.status.toLowerCase() === "paid")
+      .filter((order) => order.payment?.status === "paid")
       .reduce((sum, order) => sum + Number(order.total || 0), 0);
   }, [orders]);
 
@@ -324,10 +282,10 @@ export default function OrdersPage() {
                               px-3 py-1.5
                               text-[11px] sm:text-[11px]
                               uppercase tracking-[0.18em]
-                              ${getStatusClasses(order.status)}
+                              ${orderStatusClasses(order.status)}
                             `}
                           >
-                            {getStatusLabel(order.status)}
+                            {orderStatusLabel(order.status)}
                           </span>
 
                           <span className="text-[11px] uppercase tracking-[0.2em] text-white/60">
@@ -401,7 +359,9 @@ export default function OrdersPage() {
                             <div className="inline-flex items-center gap-2 text-xs text-white/65">
                               <CreditCard size={14} />
 
-                              <span>{getPaymentLabel(order.payment)}</span>
+                              <span>
+                                {getPaymentLabel(order.payment)}: {paymentStatusLabel(order.payment?.status)}
+                              </span>
                             </div>
 
                             {order.shippingName && (
@@ -426,7 +386,7 @@ export default function OrdersPage() {
 
                           <div className="min-w-0">
                             <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
-                              Entrega
+                              Entrega: {deliveryStatusLabel(order.status)}
                             </p>
 
                             <p className="mt-1 text-xs sm:text-sm text-white/75 truncate">

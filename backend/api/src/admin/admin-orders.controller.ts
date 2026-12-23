@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   ConflictException,
   Controller,
   Get,
@@ -12,6 +13,7 @@ import { LOGISTICS_TRANSITIONS } from './order-status';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
 import { adminCustomerSelect } from './admin-customer.select';
+import { UpdateTrackingDto } from './dto/update-tracking.dto';
 
 @Controller('admin/orders')
 @UseGuards(AdminJwtGuard)
@@ -31,6 +33,7 @@ export class AdminOrdersController {
         customer: { select: adminCustomerSelect },
         address: true,
         payment: true,
+        events: { orderBy: { createdAt: 'asc' } },
       },
       orderBy: {
         createdAt: 'desc',
@@ -52,8 +55,45 @@ export class AdminOrdersController {
         customer: { select: adminCustomerSelect },
         address: true,
         payment: true,
+        events: { orderBy: { createdAt: 'asc' } },
       },
     });
+  }
+
+  @Patch(':id/tracking')
+  async updateTracking(@Param('id') id: string, @Body() body: UpdateTrackingDto) {
+    const order = await this.findPaidOrder(id);
+    const next = {
+      carrier: body.carrier || null,
+      trackingCode: body.trackingCode || null,
+      trackingUrl: body.trackingUrl || null,
+    };
+    const unchanged =
+      order.carrier === next.carrier &&
+      order.trackingCode === next.trackingCode &&
+      order.trackingUrl === next.trackingUrl;
+
+    if (!unchanged) {
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.order.updateMany({
+          where: { id, updatedAt: order.updatedAt, payment: { is: { status: 'paid' } } },
+          data: next,
+        });
+        if (changed.count !== 1) {
+          throw new ConflictException('O pedido mudou enquanto você editava. Atualize a tela.');
+        }
+        await tx.orderEvent.create({
+          data: {
+            orderId: id,
+            status: 'tracking',
+            carrier: next.carrier,
+            trackingCode: next.trackingCode,
+          },
+        });
+      });
+    }
+
+    return this.prisma.order.findUnique({ where: { id } });
   }
 
   @Patch(':id/status/:status')
@@ -66,7 +106,7 @@ export class AdminOrdersController {
     return this.applyLogisticsStatus(id, status);
   }
 
-  private async applyLogisticsStatus(id: string, status: string) {
+  private async findPaidOrder(id: string) {
     const order = await this.prisma.order.findUnique({
       where: { id },
       include: { payment: true },
@@ -77,6 +117,11 @@ export class AdminOrdersController {
         'Este pedido não tem pagamento confirmado e não pode avançar para preparo ou envio.',
       );
     }
+    return order;
+  }
+
+  private async applyLogisticsStatus(id: string, status: string) {
+    const order = await this.findPaidOrder(id);
 
     if (order.status !== status) {
       if (!LOGISTICS_TRANSITIONS[order.status]?.includes(status)) {
@@ -85,13 +130,16 @@ export class AdminOrdersController {
         );
       }
       // Condicionado ao status lido: duas telas não sobrescrevem uma à outra.
-      const changed = await this.prisma.order.updateMany({
-        where: { id, status: order.status, payment: { is: { status: 'paid' } } },
-        data: { status },
+      await this.prisma.$transaction(async (tx) => {
+        const changed = await tx.order.updateMany({
+          where: { id, status: order.status, payment: { is: { status: 'paid' } } },
+          data: { status },
+        });
+        if (changed.count !== 1) {
+          throw new ConflictException('O pedido mudou enquanto você editava. Atualize a tela.');
+        }
+        await tx.orderEvent.create({ data: { orderId: id, status } });
       });
-      if (changed.count !== 1) {
-        throw new ConflictException('O pedido mudou enquanto você editava. Atualize a tela.');
-      }
     }
 
     return this.prisma.order.findUnique({ where: { id } });

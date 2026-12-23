@@ -7,9 +7,11 @@ import { AdminDashboardController } from './admin-dashboard.controller';
 import { AdminAuthController } from './admin-auth.controller';
 import { AdminCustomersController } from './admin-customers.controller';
 import { AdminShippingController } from './admin-shipping.controller';
+import { AdminPasswordResetController } from './admin-password-reset.controller';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, AuthModule],
   controllers: [
     AdminProductsController,
     AdminCategoriesController,
@@ -18,6 +20,7 @@ import { AdminShippingController } from './admin-shipping.controller';
     AdminAuthController,
     AdminCustomersController,
     AdminShippingController,
+    AdminPasswordResetController,
   ],
 })
 export class AdminModule {}

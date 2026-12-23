@@ -1,6 +1,7 @@
 import { describe, beforeEach, expect, it } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CartController } from './cart.controller';
+import { PrismaService } from '../prisma/prisma.service';
 import { CartService } from './cart.service';
 
 describe('CartController', () => {
@@ -10,6 +11,7 @@ describe('CartController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CartController],
       providers: [
+        { provide: PrismaService, useValue: {} },
         {
           provide: CartService,
           useValue: {},

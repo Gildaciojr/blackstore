@@ -8,6 +8,7 @@ import {
   Package,
   ShoppingCart,
   Layers,
+  Star,
   Menu,
   X,
 } from "lucide-react";
@@ -80,6 +81,10 @@ export default function AdminSidebar() {
             Categorias
           </NavItem>
 
+          <NavItem href="/dashboard/reviews" icon={<Star size={18}/>}>
+            Avaliações
+          </NavItem>
+
         </nav>
       </aside>
 
@@ -131,6 +136,10 @@ export default function AdminSidebar() {
 
           <NavItem href="/dashboard/categories" icon={<Layers size={18}/>}>
             Categorias
+          </NavItem>
+
+          <NavItem href="/dashboard/reviews" icon={<Star size={18}/>}>
+            Avaliações
           </NavItem>
 
         </nav>

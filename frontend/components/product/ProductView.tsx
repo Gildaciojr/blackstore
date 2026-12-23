@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShoppingBag, AlertCircle } from "lucide-react";
 import { useCart } from "@/store/cart";
 import ProductGallery from "@/components/product/ProductGallery";
+import ProductReviews from "@/components/product/ProductReviews";
 import ProductSuggestions from "@/components/product/ProductSuggestions";
 import FavoriteButton from "@/components/favorites/FavoriteButton";
 import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
@@ -460,6 +461,8 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
           </div>
         </div>
       </div>
+
+      <ProductReviews key={`reviews-${product.id}`} productId={product.id} />
 
       <ProductSuggestions key={product.id} product={product} />
 

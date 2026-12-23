@@ -55,9 +55,91 @@ model Customer {
   cpf       String?
   createdAt DateTime @default(now())
 
-  orders    Order[]
-  cart      CartItem[]
-  addresses Address[]
+  /// Muda a cada redefinição de senha; tokens de sessão anteriores deixam de valer.
+  sessionVersion Int @default(0)
+
+  /// Somente o hash do código de recuperação gerado pelo próprio cliente.
+  recoveryCodeHash      String?
+  recoveryCodeCreatedAt DateTime?
+
+  orders              Order[]
+  cart                CartItem[]
+  addresses           Address[]
+  passwordResetTokens PasswordResetToken[]
+  reviews             Review[]
+}
+
+/// Autorização temporária e de uso único para definir uma nova senha.
+model PasswordResetToken {
+  id         String    @id @default(uuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  origin     String
+  /// Geração do código e versão da sessão no momento da emissão; mudou, o link não vale.
+  codeHash       String
+  sessionVersion Int
+  expiresAt  DateTime
+  usedAt     DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId])
+}
+
+/// Registro das operações administrativas sensíveis. Nunca guarda senhas, códigos ou tokens.
+model AdminAuditLog {
+  id        String   @id @default(uuid())
+  actor     String
+  action    String
+  targetId  String
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@index([targetId])
+}
+
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Pedido pago e entregue que comprovou a compra.
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id])
+
+  rating  Int
+  comment String?
+
+  status           ReviewStatus @default(VISIBLE)
+  moderationReason String?
+  moderationNote   String?
+  moderatedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([customerId, productId])
+  @@index([productId, status])
+}
+
+/// Linha do tempo logística, registrada a partir desta versão. Não há eventos retroativos.
+model OrderEvent {
+  id           String   @id @default(uuid())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status       String
+  carrier      String?
+  trackingCode String?
+  createdAt    DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model Category {
@@ -93,6 +175,7 @@ model Product {
 
   homeSectionItems HomeSectionItem[]
   lookbookItems    LookbookItem[]
+  reviews          Review[]
 }
 
 model ProductVariant {
@@ -151,6 +234,13 @@ model Order {
   shippingDeadline String?
 
   status String
+
+  carrier      String?
+  trackingCode String?
+  trackingUrl  String?
+
+  events  OrderEvent[]
+  reviews Review[]
 
   customerId String
   customer   Customer @relation(fields: [customerId], references: [id])

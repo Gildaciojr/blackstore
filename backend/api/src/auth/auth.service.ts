@@ -82,7 +82,7 @@ export class AuthService {
       throw new Error('JWT_SECRET não definido no .env');
     }
 
-    const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, {
+    const token = jwt.sign({ userId: user.id, v: user.sessionVersion }, process.env.JWT_SECRET, {
       expiresIn: '7d',
     });
 

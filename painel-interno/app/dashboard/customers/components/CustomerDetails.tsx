@@ -1,6 +1,7 @@
 "use client";
 
 import { Customer } from "../types/types";
+import RecoveryPanel from "./RecoveryPanel";
 
 type Props = {
   customer: Customer | null;
@@ -79,6 +80,8 @@ export default function CustomerDetails({
           </div>
 
         </div>
+
+        <RecoveryPanel key={customer.id} customerId={customer.id} />
 
         {/* ENDEREÇOS */}
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/store/auth";
 import { apiFetch } from "@/lib/api";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import RecoveryReminder from "@/components/account/RecoveryReminder";
 import { 
   Package, 
   ShoppingBag, 
@@ -13,7 +14,9 @@ import {
   User as UserIcon, 
   MapPin,
   ArrowRight, 
-  ShieldCheck 
+  ShieldCheck,
+  KeyRound,
+  Star, 
 } from "lucide-react";
 
 type Profile = { name: string; surname: string; email: string };
@@ -75,6 +78,8 @@ export default function AccountPage() {
         </button>
       </div>
 
+      {user && <RecoveryReminder key={user.id} customerId={user.id} />}
+
       {/* GRID DE CARDS DE AÇÃO */}
       <nav aria-label="Dados da conta" className="relative z-10 mb-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Link
@@ -88,6 +93,18 @@ export default function AccountPage() {
           className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
         >
           <MapPin size={18} className="text-[var(--gold)]" /> Meus endereços
+        </Link>
+        <Link
+          href="/account/reviews"
+          className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
+        >
+          <Star size={18} className="text-[var(--gold)]" /> Minhas avaliações
+        </Link>
+        <Link
+          href="/account/profile#recovery-code"
+          className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
+        >
+          <KeyRound size={18} className="text-[var(--gold)]" /> Código de recuperação
         </Link>
       </nav>
 

@@ -8,6 +8,7 @@ import Link from "next/link";
 import Lookbook from "@/components/sections/Lookbook";
 import InstagramShowcase from "@/components/sections/InstagramShowcase";
 import { apiFetch } from "@/lib/api";
+import HomeRecent from "@/components/home/HomeRecent";
 import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
 import CategoryNav from "@/components/home/CategoryNav";
 import {
@@ -426,6 +427,8 @@ export default function HomeView({
           </div>
         </div>
       </section>
+
+      <HomeRecent />
 
       {quickProduct && (
         <ProductQuickView

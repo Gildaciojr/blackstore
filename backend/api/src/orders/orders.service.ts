@@ -33,6 +33,10 @@ const orderDetails = {
     },
   },
   payment: true,
+  events: {
+    select: { id: true, status: true, carrier: true, trackingCode: true, createdAt: true },
+    orderBy: { createdAt: 'asc' },
+  },
 } satisfies Prisma.OrderInclude;
 
 const CART_CHANGED_MESSAGE =

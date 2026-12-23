@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { nextStatusOptions, orderStatusLabel } from "../status";
 import { Order } from "../types/types";
 import { soldSizeLabel } from "../items";
+import TrackingPanel from "./TrackingPanel";
 
 type Props = {
   order: Order | null;
@@ -393,6 +394,15 @@ export default function OrderDetails({
           </div>
 
         </div>
+
+        <TrackingPanel
+          key={order.id}
+          order={order}
+          onSaved={async () => {
+            await onUpdated();
+            onClose();
+          }}
+        />
 
         {/* STATUS ACTION */}
 

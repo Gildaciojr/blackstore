@@ -3,6 +3,7 @@ import "./globals.css";
 import localFont from "next/font/local";
 
 import AppShell from "@/components/layout/AppShell";
+import { STORAGE_FALLBACK_SCRIPT } from "@/lib/storageFallback";
 import { pageMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 // Arquivo no próprio repositório: o build não depende de baixar a fonte.
@@ -40,6 +41,8 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`scroll-smooth ${display.variable}`}>
       <body className="text-white antialiased selection:bg-[var(--gold)] selection:text-black min-h-screen flex flex-col">
+        {/* Primeiro elemento do corpo: executa antes de qualquer código da loja. */}
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_FALLBACK_SCRIPT }} />
         <AppShell>{children}</AppShell>
       </body>
     </html>

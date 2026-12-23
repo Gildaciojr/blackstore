@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
+import RecoveryCode from "@/components/account/RecoveryCode";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { errorMessage } from "@/store/toast";
 import { formatCpf, formatPhone, isValidCpf, onlyDigits } from "@/lib/validation";
@@ -154,6 +155,8 @@ export default function ProfilePage() {
           </button>
         </form>
       )}
+
+      {form && <RecoveryCode />}
     </section>
   );
 }

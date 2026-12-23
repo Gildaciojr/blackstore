@@ -13,6 +13,10 @@ describe('AdminOrdersController Phase C lifecycle protection', () => {
       payment: paymentStatus ? { status: paymentStatus } : null,
     };
     const prisma = {
+      orderEvent: { create: jest.fn<(input: unknown) => Promise<unknown>>(async () => ({})) },
+      $transaction: jest.fn(async (...args: unknown[]) =>
+        (args[0] as (tx: unknown) => Promise<unknown>)(prisma),
+      ),
       order: {
         findUnique: jest.fn(async () => order),
         updateMany: jest.fn(async () => ({ count: changed })),
@@ -45,6 +49,9 @@ describe('AdminOrdersController Phase C lifecycle protection', () => {
       id: 'order-1',
     });
     expect(prisma.order.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.orderEvent.create).toHaveBeenCalledWith({
+      data: { orderId: 'order-1', status: next },
+    });
   });
 
   it.each([null, 'pending', 'processing', 'failed'])(

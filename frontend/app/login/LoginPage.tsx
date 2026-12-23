@@ -1,5 +1,8 @@
 "use client";
 
+import { PASSWORD_TOO_LONG, passwordTooLong } from "@/lib/password";
+import Link from "next/link";
+
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -180,7 +183,9 @@ export default function LoginPage() {
             ? "Informe o telefone com DDD."
             : register.password.length < 6
               ? "A senha precisa de pelo menos 6 caracteres."
-              : null;
+              : passwordTooLong(register.password)
+                ? PASSWORD_TOO_LONG
+                : null;
 
     if (problem) {
       setFormError(problem);
@@ -642,6 +647,16 @@ export default function LoginPage() {
                   Mostrar senha
                 </label>
               </div>
+
+              {!isAdmin && (
+                <Link
+                  href="/forgot-password"
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center text-xs text-[var(--gold)] underline underline-offset-4"
+                >
+                  Esqueci minha senha
+                </Link>
+              )}
 
               {formError && (
                 <p role="alert" className="mt-4 text-sm text-red-400">
