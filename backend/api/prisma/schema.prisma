@@ -66,6 +66,7 @@ model Customer {
   cart                CartItem[]
   addresses           Address[]
   passwordResetTokens PasswordResetToken[]
+  emailRecoveries     EmailRecoveryChallenge[]
   reviews             Review[]
 }
 
@@ -85,6 +86,27 @@ model PasswordResetToken {
   createdAt  DateTime  @default(now())
 
   @@index([customerId])
+}
+
+/// Código por e-mail e seus limites. A chave é um HMAC do endereço pedido, exista conta ou não.
+model EmailRecoveryChallenge {
+  emailKey   String    @id
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// HMAC do código vigente. O código em si nunca é armazenado.
+  codeHash        String?
+  expiresAt       DateTime?
+  usedAt          DateTime?
+  attempts        Int       @default(0)
+  sentAt          DateTime
+  windowStartedAt DateTime
+  sendCount       Int       @default(0)
+  failCount       Int       @default(0)
+  /// Pausa progressiva após erros repetidos. Nunca passa de uma hora.
+  lockedUntil     DateTime?
+
+  @@index([customerId])
+  @@index([windowStartedAt])
 }
 
 /// Registro das operações administrativas sensíveis. Nunca guarda senhas, códigos ou tokens.

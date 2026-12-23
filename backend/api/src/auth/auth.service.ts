@@ -4,35 +4,17 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
+import { findCustomerByEmail } from './find-by-email';
 
 @Injectable()
 export class AuthService {
   constructor(private prisma: PrismaService) {}
 
-  /**
-   * E-mail não diferencia maiúsculas de minúsculas. O endereço exato tem
-   * prioridade; sem ele, só vale uma conta que seja a única correspondente.
-   */
-  private async findByEmail(email: string) {
-    const exact = await this.prisma.customer.findUnique({ where: { email } });
-    if (exact) return { user: exact, taken: true };
-
-    const candidates = await this.prisma.customer.findMany({
-      where: { email: { equals: email, mode: 'insensitive' } },
-    });
-    // O filtro em memória evita que "_" ou "%" funcionem como curingas na busca.
-    const matches = candidates.filter(
-      (candidate) => candidate.email.toLowerCase() === email.toLowerCase(),
-    );
-
-    return { user: matches.length === 1 ? matches[0] : null, taken: matches.length > 0 };
-  }
-
   async register(data: RegisterDto) {
     /**
      * verificar se email já existe
      */
-    const { taken } = await this.findByEmail(data.email);
+    const { taken } = await findCustomerByEmail(this.prisma, data.email);
 
     if (taken) {
       throw new BadRequestException('Email já cadastrado');
@@ -63,7 +45,7 @@ export class AuthService {
   }
 
   async login(data: LoginDto) {
-    const { user } = await this.findByEmail(data.email);
+    const { user } = await findCustomerByEmail(this.prisma, data.email);
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');

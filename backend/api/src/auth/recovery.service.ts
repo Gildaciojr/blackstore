@@ -9,6 +9,7 @@ import {
   normalizeRecoveryCode,
   RESET_TOKEN_TTL_MS,
 } from './recovery-secrets';
+import { EMAIL_OTP_ORIGIN, emailKeyFor } from './email-otp';
 
 export const INVALID_CODE_MESSAGE = 'E-mail ou código de recuperação inválido.';
 export const INVALID_LINK_MESSAGE = 'Link inválido ou expirado. Solicite um novo.';
@@ -115,7 +116,7 @@ export class RecoveryService {
 
     const found = await this.prisma.passwordResetToken.findFirst({
       where: usable(),
-      select: { customerId: true },
+      select: { customerId: true, origin: true },
     });
     if (!found) throw new BadRequestException(INVALID_LINK_MESSAGE);
 
@@ -124,13 +125,16 @@ export class RecoveryService {
 
     await this.prisma.$transaction(async (tx) => {
       const account = await this.lockAccount(tx, found.customerId);
-      if (!account?.recoveryCodeHash) throw new BadRequestException(INVALID_LINK_MESSAGE);
+      if (!account) throw new BadRequestException(INVALID_LINK_MESSAGE);
+      const generation =
+        found.origin === EMAIL_OTP_ORIGIN ? emailKeyFor(account.email) : account.recoveryCodeHash;
+      if (!generation) throw new BadRequestException(INVALID_LINK_MESSAGE);
 
       // Consumo atômico, preso à geração atual do código e à versão da sessão.
       const consumed = await tx.passwordResetToken.updateMany({
         where: {
           ...usable(),
-          codeHash: account.recoveryCodeHash,
+          codeHash: generation,
           sessionVersion: account.sessionVersion,
         },
         data: { usedAt: new Date() },
@@ -148,6 +152,10 @@ export class RecoveryService {
         },
       });
       await this.revokeTokens(tx, found.customerId);
+      await tx.emailRecoveryChallenge.updateMany({
+        where: { customerId: found.customerId },
+        data: { codeHash: null },
+      });
     });
 
     return { ok: true };
@@ -157,15 +165,15 @@ export class RecoveryService {
    * Primeiro passo de toda transação de recuperação: trava a conta antes dos links.
    * A ordem única evita deadlock. NO KEY UPDATE não atrasa pedidos nem sacola.
    */
-  private async lockAccount(tx: Prisma.TransactionClient, customerId: string) {
+  async lockAccount(tx: Prisma.TransactionClient, customerId: string) {
     const rows = await tx.$queryRaw<
-      { password: string; recoveryCodeHash: string | null; sessionVersion: number }[]
-    >`SELECT "password", "recoveryCodeHash", "sessionVersion" FROM "Customer"
+      { email: string; password: string; recoveryCodeHash: string | null; sessionVersion: number }[]
+    >`SELECT "email", "password", "recoveryCodeHash", "sessionVersion" FROM "Customer"
       WHERE "id" = ${customerId} FOR NO KEY UPDATE`;
     return rows[0] ?? null;
   }
 
-  private revokeTokens(tx: Prisma.TransactionClient, customerId: string) {
+  revokeTokens(tx: Prisma.TransactionClient, customerId: string) {
     return tx.passwordResetToken.updateMany({
       where: { customerId, usedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },

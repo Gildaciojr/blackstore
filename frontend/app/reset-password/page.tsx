@@ -72,7 +72,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <section className="mx-auto min-h-[70vh] w-full max-w-md px-4 py-10 md:py-16">
+    <section className="mx-auto min-h-[70vh] w-full max-w-md px-4 pb-10 pt-[calc(2.5rem+env(safe-area-inset-top))] md:pb-16 md:pt-[calc(4rem+env(safe-area-inset-top))]">
       <h1 className="text-3xl bs-title">Nova senha</h1>
 
       {done ? (

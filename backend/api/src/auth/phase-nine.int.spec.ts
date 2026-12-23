@@ -80,7 +80,7 @@ suite('Fase 09 com PostgreSQL real', () => {
   beforeEach(async () => {
     await assertDisposable();
     await prisma.$executeRawUnsafe(
-      'TRUNCATE "AdminAuditLog", "Review", "OrderEvent", "PasswordResetToken", "PaymentLog", "PaymentAttempt", "Payment", "OrderItem", "Order", "CartItem", "Address", "Customer", "ProductVariant", "Product", "Category" CASCADE',
+      'TRUNCATE "AdminAuditLog", "Review", "OrderEvent", "PasswordResetToken", "EmailRecoveryChallenge", "PaymentLog", "PaymentAttempt", "Payment", "OrderItem", "Order", "CartItem", "Address", "Customer", "ProductVariant", "Product", "Category" CASCADE',
     );
     // Cada teste começa com os limites zerados.
     clearLimits();
