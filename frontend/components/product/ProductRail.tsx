@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { brl } from "@/lib/format";
+import { priceRange } from "@/lib/commerce";
 import type { Product } from "@/lib/parseProduct";
 import { resolveImage } from "@/lib/resolveImage";
 
@@ -38,7 +39,12 @@ export default function ProductRail({
               <span className="mt-2 block line-clamp-2 text-xs text-white/85 group-hover:text-[var(--gold)]">
                 {item.name}
               </span>
-              <span className="block text-sm font-semibold text-[var(--gold)]">{brl(item.price)}</span>
+              <span className="block text-sm font-semibold text-[var(--gold)]">
+                {priceRange(item).varies && (
+                  <span className="mr-1 text-[11px] font-normal text-white/60">a partir de</span>
+                )}
+                {brl(priceRange(item).min)}
+              </span>
             </Link>
           </li>
         ))}

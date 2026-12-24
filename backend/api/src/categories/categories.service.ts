@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { commerceRules, publicProduct } from '../commerce/commerce';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 
@@ -13,19 +14,30 @@ export class CategoriesService {
   }
 
   async findAll() {
-    return await this.prisma.category.findMany({
+    const rules = await commerceRules(this.prisma);
+    const categories = await this.prisma.category.findMany({
       include: {
-        products: true,
+        products: { where: { active: true } },
       },
     });
+    return categories.map((category) => ({
+      ...category,
+      products: category.products.map((product) => publicProduct(rules, product)),
+    }));
   }
 
   async findBySlug(slug: string) {
-    return await this.prisma.category.findUnique({
+    const rules = await commerceRules(this.prisma);
+    const category = await this.prisma.category.findUnique({
       where: { slug },
       include: {
-        products: true,
+        products: { where: { active: true } },
       },
     });
+    if (!category) return null;
+    return {
+      ...category,
+      products: category.products.map((product) => publicProduct(rules, product)),
+    };
   }
 }

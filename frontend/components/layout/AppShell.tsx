@@ -9,6 +9,7 @@ import GlowCursor from "@/components/ui/GlowCursor";
 import CartLoader from "@/components/cart/CartLoader";
 import AuthLoader from "@/components/auth/AuthLoader";
 import Toaster from "@/components/feedback/Toaster";
+import WhatsAppFloat from "@/components/commerce/WhatsAppFloat";
 
 import Script from "next/script";
 import { Suspense } from "react";
@@ -64,6 +65,7 @@ export default function AppShell({
 
       <Footer />
       <Panels />
+      <WhatsAppFloat />
       <Toaster />
       </MotionConfig>
     </>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { absoluteImage, getProduct, type CatalogProduct } from "@/lib/serverCatalog";
+import { priceRange } from "@/lib/commerce";
 
 type Props = { params: Promise<{ slug: string }>; children: React.ReactNode };
 
@@ -48,9 +49,11 @@ export default async function ProductLayout({ params, children }: Props) {
     offers: {
       "@type": "Offer",
       url: `${SITE_URL}/product/${product.slug}`,
-      price: product.price.toFixed(2),
+      price: priceRange(product).min.toFixed(2),
       priceCurrency: "BRL",
-      availability: `https://schema.org/${units > 0 ? "InStock" : "OutOfStock"}`,
+      availability: `https://schema.org/${
+        units <= 0 ? "OutOfStock" : product.madeToOrder ? "MadeToOrder" : "InStock"
+      }`,
     },
   };
 

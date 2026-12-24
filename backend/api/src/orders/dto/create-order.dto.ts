@@ -1,6 +1,8 @@
 import { Type } from 'class-transformer';
+import { SalesChannel } from '@prisma/client';
 import {
   IsArray,
+  IsEnum,
   IsInt,
   IsNumber,
   IsOptional,
@@ -22,6 +24,10 @@ export class ExpectedItemDto {
   @IsInt()
   @Min(1)
   quantity!: number;
+
+  @IsOptional()
+  @IsEnum(SalesChannel)
+  channel?: SalesChannel;
 }
 
 export class CreateOrderDto {
@@ -61,4 +67,13 @@ export class CreateOrderDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   expectedTotal?: number;
+
+  /** Prazo de preparação que o cliente leu antes de finalizar. */
+  @IsOptional()
+  @IsInt()
+  expectedPreparationMinDays?: number;
+
+  @IsOptional()
+  @IsInt()
+  expectedPreparationMaxDays?: number;
 }

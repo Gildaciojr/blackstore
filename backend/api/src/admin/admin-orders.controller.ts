@@ -9,6 +9,9 @@ import {
   Patch,
   UseGuards,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { pendingQuantity, preparationStatus } from '../commerce/commerce';
+import { lockOrder } from '../payment/payment-attempts';
 import { LOGISTICS_TRANSITIONS } from './order-status';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
@@ -20,14 +23,30 @@ import { UpdateTrackingDto } from './dto/update-tracking.dto';
 export class AdminOrdersController {
   constructor(private prisma: PrismaService) {}
 
+  private withPreparation<
+    O extends {
+      paidAt?: Date | null;
+      preparationMaxDays?: number | null;
+      reservationStatus?: string | null;
+      status: string;
+      items: { quantity: number; allocatedQuantity?: number | null }[];
+    },
+  >(order: O) {
+    const waiting =
+      order.reservationStatus === 'COMMITTED' && ['paid', 'processing'].includes(order.status);
+    const pending = waiting ? order.items.reduce((sum, item) => sum + pendingQuantity(item), 0) : 0;
+    return { ...order, ...preparationStatus(order, pending) };
+  }
+
   @Get()
-  getAll() {
-    return this.prisma.order.findMany({
+  async getAll() {
+    const orders = await this.prisma.order.findMany({
       include: {
         items: {
           include: {
             product: true,
             variant: true,
+            supplyEvents: { orderBy: { createdAt: 'asc' } },
           },
         },
         customer: { select: adminCustomerSelect },
@@ -39,17 +58,19 @@ export class AdminOrdersController {
         createdAt: 'desc',
       },
     });
+    return orders.map((order) => this.withPreparation(order));
   }
 
   @Get(':id')
-  getOne(@Param('id') id: string) {
-    return this.prisma.order.findUnique({
+  async getOne(@Param('id') id: string) {
+    const order = await this.prisma.order.findUnique({
       where: { id },
       include: {
         items: {
           include: {
             product: true,
             variant: true,
+            supplyEvents: { orderBy: { createdAt: 'asc' } },
           },
         },
         customer: { select: adminCustomerSelect },
@@ -58,6 +79,7 @@ export class AdminOrdersController {
         events: { orderBy: { createdAt: 'asc' } },
       },
     });
+    return order && this.withPreparation(order);
   }
 
   @Patch(':id/tracking')
@@ -120,6 +142,18 @@ export class AdminOrdersController {
     return order;
   }
 
+  /** O envio só é liberado quando todas as peças estão separadas. */
+  private async assertFullyAllocated(tx: Prisma.TransactionClient, orderId: string) {
+    await lockOrder(tx, orderId);
+    const items = await tx.orderItem.findMany({ where: { orderId } });
+    const missing = items.reduce((sum, item) => sum + pendingQuantity(item), 0);
+    if (missing > 0) {
+      throw new ConflictException(
+        `Faltam ${missing} peça(s) para separar. O envio é liberado quando o pedido estiver completo.`,
+      );
+    }
+  }
+
   private async applyLogisticsStatus(id: string, status: string) {
     const order = await this.findPaidOrder(id);
 
@@ -131,6 +165,7 @@ export class AdminOrdersController {
       }
       // Condicionado ao status lido: duas telas não sobrescrevem uma à outra.
       await this.prisma.$transaction(async (tx) => {
+        if (status !== 'processing') await this.assertFullyAllocated(tx, id);
         const changed = await tx.order.updateMany({
           where: { id, status: order.status, payment: { is: { status: 'paid' } } },
           data: { status },

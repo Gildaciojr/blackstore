@@ -40,10 +40,21 @@ export class OrderLifecycleService {
     }
   }
 
-  private async commitReservedStock(tx: Prisma.TransactionClient, orderId: string) {
+  /**
+   * Itens com a quantidade efetivamente reservada. Pedidos anteriores à venda sob
+   * encomenda não têm o campo: a quantidade inteira foi reservada.
+   */
+  private async reservedItems(tx: Prisma.TransactionClient, orderId: string) {
     const items = await tx.orderItem.findMany({
       where: { orderId },
     });
+    return items
+      .map((item) => ({ ...item, quantity: item.allocatedQuantity ?? item.quantity }))
+      .filter((item) => item.quantity > 0);
+  }
+
+  private async commitReservedStock(tx: Prisma.TransactionClient, orderId: string) {
+    const items = await this.reservedItems(tx, orderId);
 
     const variantProductIds = [
       ...new Set(items.filter((item) => item.variantId).map((item) => item.productId)),
@@ -133,9 +144,7 @@ export class OrderLifecycleService {
   }
 
   private async releaseReservedStock(tx: Prisma.TransactionClient, orderId: string) {
-    const items = await tx.orderItem.findMany({
-      where: { orderId },
-    });
+    const items = await this.reservedItems(tx, orderId);
 
     const variantProductIds = [
       ...new Set(items.filter((item) => item.variantId).map((item) => item.productId)),
@@ -317,6 +326,7 @@ export class OrderLifecycleService {
         data: {
           reservationStatus: ReservationStatus.COMMITTED,
           status: 'paid',
+          paidAt: new Date(),
           ...(reservationExpiresAt ? { reservationExpiresAt } : {}),
         },
       });

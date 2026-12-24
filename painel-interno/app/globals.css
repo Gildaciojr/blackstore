@@ -91,3 +91,11 @@ html,body{
 body {
   overflow-x: hidden;
 }
+/* ===== impressão: só a folha de conferência ou a lista de compras ===== */
+
+@media print {
+  html, body { background: #fff !important; color: #000; height: auto; }
+  body:has([data-print]) > *:not([data-print]) { display: none !important; }
+  body > [data-print] { position: static !important; overflow: visible !important; padding: 0 !important; }
+  [data-print] tr { break-inside: avoid; }
+}

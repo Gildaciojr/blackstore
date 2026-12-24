@@ -18,6 +18,7 @@ import {
   KeyRound,
   Star, 
 } from "lucide-react";
+import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
 type Profile = { name: string; surname: string; email: string };
 
@@ -166,7 +167,7 @@ export default function AccountPage() {
 
         {/* CARD 3: ATENDIMENTO VIP / DÚVIDAS */}
         <a
-          href="https://wa.me/5562994694804"
+          href={STORE_WHATSAPP_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="group relative flex flex-col justify-between p-8 rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-xl hover:border-[var(--gold)]/50 hover:bg-white/[0.04] hover:shadow-[0_10px_40px_rgba(212,175,55,0.12)] transition-all duration-500 overflow-hidden"

@@ -21,6 +21,7 @@ type Product = {
   image: string;
   medias?: Media[];
   stock: number;
+  maxQuantity?: number | null;
   categoryId: string;
   createdAt: string;
   variants?: { id: string; size: string; stock: number }[];
@@ -93,6 +94,7 @@ export default function WeeklyBestSellers({
                 price={topOne.product.price}
                 oldPrice={undefined}
                 stock={availableStock(topOne.product)}
+                maxQuantity={topOne.product.maxQuantity}
                 variants={topOne.product.variants}
                 sizes="(max-width:1023px) 46vw, 360px"
                 onQuickView={() => onQuickView(topOne.product)}
@@ -135,6 +137,7 @@ export default function WeeklyBestSellers({
                     price={product.price}
                     oldPrice={undefined}
                     stock={availableStock(product)}
+                    maxQuantity={product.maxQuantity}
                     variants={product.variants}
                     sizes="(max-width:1023px) 46vw, 360px"
                 onQuickView={() => onQuickView(product)}

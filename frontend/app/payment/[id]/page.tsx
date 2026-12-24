@@ -14,6 +14,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 
+import PreparationNotice from "@/components/commerce/PreparationNotice";
+
 type Payment = {
   id: string;
   orderId: string;
@@ -31,6 +33,8 @@ type Payment = {
 };
 
 type Order = {
+  preparationMinDays?: number | null;
+  preparationMaxDays?: number | null;
   id: string;
   total: number;
   status: string;
@@ -449,6 +453,17 @@ export default function PaymentPage() {
                 </div>
               )}
             </div>
+
+            {!isFailed && !isReleased && (
+              <PreparationNotice
+                className="mt-5 border-t border-white/5 pt-4"
+                days={
+                  order.preparationMinDays && order.preparationMaxDays
+                    ? { min: order.preparationMinDays, max: order.preparationMaxDays }
+                    : null
+                }
+              />
+            )}
 
             {/* QR CODE DISPLAY */}
             {payment?.method === "pix" && !isFailed && !isReleased && payment.qrCode && (

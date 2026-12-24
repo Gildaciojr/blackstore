@@ -14,6 +14,7 @@ import {
   ReceiptText,
   Truck,
 } from "lucide-react";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
 import OrderTracking from "@/components/account/OrderTracking";
 import { apiFetch } from "@/lib/api";
 import {
@@ -36,6 +37,7 @@ type ProductVariant = {
 };
 
 type OrderItem = {
+  channel?: string;
   id: string;
   quantity: number;
   price: number;
@@ -70,6 +72,8 @@ type Payment = {
 };
 
 type Order = {
+  preparationMinDays?: number | null;
+  preparationMaxDays?: number | null;
   reservationStatus?: string | null;
   id: string;
   subtotal: number;
@@ -279,6 +283,16 @@ export default function OrderPage() {
               trackingUrl={order.trackingUrl}
             />
 
+            {!["shipped", "delivered", "canceled", "cancelled"].includes(order.status) && (
+              <PreparationNotice
+                days={
+                  order.preparationMinDays && order.preparationMaxDays
+                    ? { min: order.preparationMinDays, max: order.preparationMaxDays }
+                    : null
+                }
+              />
+            )}
+
             {order.status === "delivered" && order.payment?.status === "paid" && (
               <Link
                 href="/account/reviews"
@@ -326,6 +340,11 @@ export default function OrderPage() {
                         <h3 className="text-sm sm:text-base uppercase tracking-[0.12em] text-white/90 leading-relaxed">
                           {item.product?.name || "Produto"}
                         </h3>
+                        {item.channel === "WHOLESALE" && (
+                          <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--gold)]">
+                            Atacado
+                          </p>
+                        )}
 
                         <div className="mt-3 grid grid-cols-2 sm:flex sm:flex-wrap gap-x-6 gap-y-3 text-xs text-white/65">
                           <div>

@@ -4,14 +4,18 @@ import Image from "next/image";
 import { X, ShoppingBag, ChevronLeft, ChevronRight, Check } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useCart } from "@/store/cart";
+import { availableUnits } from "@/lib/commerce";
 import { motion, AnimatePresence } from "framer-motion";
 import { API_URL } from "@/lib/api";
 import { errorMessage, notify } from "@/store/toast";
+import { brl, priceRange } from "@/lib/commerce";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
 
 type Variant = {
   id: string;
   size: string;
   stock: number;
+  price?: number;
 };
 
 export type Product = {
@@ -84,6 +88,9 @@ export default function ProductQuickView({ product, onClose }: Props) {
     setIndex((prev) => (prev - 1 + images.length) % images.length);
   }
 
+  const range = priceRange(product);
+  const unitPrice = selectedVariant ? (selectedVariant.price ?? product.price) : range.min;
+
   async function handleAddToCart() {
     if (adding) return;
     if (hasVariants && (!selectedVariant || selectedVariant.stock <= 0)) return;
@@ -95,11 +102,11 @@ export default function ProductQuickView({ product, onClose }: Props) {
       await addItem({
         id: product.id,
         name: product.name,
-        price: product.price,
+        price: unitPrice,
         image: currentImage,
         variantId: selectedVariant?.id,
         size: selectedVariant?.size,
-        available: selectedVariant ? selectedVariant.stock : product.stock,
+        available: availableUnits(selectedVariant ?? product),
       });
     } catch (error) {
       setAddError(errorMessage(error, "Não foi possível adicionar à sacola."));
@@ -256,14 +263,17 @@ export default function ProductQuickView({ product, onClose }: Props) {
             )}
 
             <div className="mt-6 flex items-center gap-4">
-              {product.oldPrice && product.oldPrice > product.price && (
+              {product.oldPrice && product.oldPrice > unitPrice && (
                 <span className="text-white/60 text-sm line-through">
                   R$ {product.oldPrice.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                 </span>
               )}
 
+              {!selectedVariant && range.varies && (
+                <span className="text-xs text-white/65">a partir de</span>
+              )}
               <span className="text-xl md:text-3xl font-semibold text-[var(--gold)]">
-                R$ {product.price.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                {brl(unitPrice)}
               </span>
             </div>
 
@@ -308,6 +318,8 @@ export default function ProductQuickView({ product, onClose }: Props) {
                 </div>
               </div>
             )}
+
+            <PreparationNotice className="mt-4" />
 
             {addError && (
               <p role="alert" className="mt-4 text-sm text-red-400">

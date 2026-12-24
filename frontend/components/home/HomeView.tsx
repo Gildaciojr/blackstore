@@ -31,6 +31,8 @@ import {
   type ComponentProps,
 } from "react";
 import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from "lucide-react";
+import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
+import WholesaleBanner from "@/components/commerce/WholesaleBanner";
 
 type QuickProduct = {
   id: string;
@@ -42,6 +44,7 @@ type QuickProduct = {
   variants?: Variant[];
   description?: string;
   stock?: number;
+  maxQuantity?: number | null;
 };
 
 type HeroParallaxSlides = ComponentProps<typeof HeroParallax>["slides"];
@@ -133,6 +136,7 @@ export default function HomeView({
       oldPrice: product.oldPrice ?? undefined,
       variants: product.variants ?? [],
       stock: product.stock,
+      maxQuantity: product.maxQuantity,
       description: product.description ?? "",
     }),
     [getCover, getImages]
@@ -229,6 +233,8 @@ export default function HomeView({
 
       <HeroParallax slides={heroSlides.length > 0 ? heroSlides : undefined} />
 
+      <WholesaleBanner />
+
       <CategoryNav
         categories={categories}
         covers={covers}
@@ -314,6 +320,7 @@ export default function HomeView({
                         price={product.price}
                         oldPrice={product.oldPrice ?? undefined}
                         stock={product.stock}
+                        maxQuantity={product.maxQuantity}
                         variants={product.variants}
                         badge="NOVO"
                         onQuickView={() => setQuickProduct(normalizeProduct(product))}
@@ -364,7 +371,7 @@ export default function HomeView({
 
             <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <a
-                href="https://wa.me/5562994694804"
+                href={STORE_WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bs-btn bs-btn-primary"
@@ -406,6 +413,7 @@ export default function HomeView({
                   price={featuredPromotion.price}
                   oldPrice={featuredPromotion.oldPrice ?? undefined}
                   stock={featuredPromotion.stock}
+                  maxQuantity={featuredPromotion.maxQuantity}
                   variants={featuredPromotion.variants}
                   highlight
                   badge="OFERTA"

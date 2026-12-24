@@ -9,6 +9,8 @@ import {
   ShoppingCart,
   Layers,
   Star,
+  Truck,
+  Boxes,
   Menu,
   X,
 } from "lucide-react";
@@ -81,6 +83,14 @@ export default function AdminSidebar() {
             Categorias
           </NavItem>
 
+          <NavItem href="/dashboard/supply" icon={<Truck size={18}/>}>
+            Compras ao fornecedor
+          </NavItem>
+
+          <NavItem href="/dashboard/commerce" icon={<Boxes size={18}/>}>
+            Atacado e encomenda
+          </NavItem>
+
           <NavItem href="/dashboard/reviews" icon={<Star size={18}/>}>
             Avaliações
           </NavItem>
@@ -136,6 +146,14 @@ export default function AdminSidebar() {
 
           <NavItem href="/dashboard/categories" icon={<Layers size={18}/>}>
             Categorias
+          </NavItem>
+
+          <NavItem href="/dashboard/supply" icon={<Truck size={18}/>}>
+            Compras ao fornecedor
+          </NavItem>
+
+          <NavItem href="/dashboard/commerce" icon={<Boxes size={18}/>}>
+            Atacado e encomenda
           </NavItem>
 
           <NavItem href="/dashboard/reviews" icon={<Star size={18}/>}>

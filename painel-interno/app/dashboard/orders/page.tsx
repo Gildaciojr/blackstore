@@ -16,6 +16,12 @@ import OrderDetails from "./components/OrderDetails";
 import PaymentReviews from "./components/PaymentReviews";
 import { Order } from "./types/types";
 import { csvText, describeOrderItem } from "./items";
+import {
+  ALLOCATION_STYLES,
+  allocationOf,
+  CHANNEL_LABELS,
+  type OrderChannel,
+} from "@/lib/commerce";
 
 type StatusFilter =
   | "all"
@@ -54,6 +60,8 @@ export default function OrdersPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
+  const [channelFilter, setChannelFilter] = useState<OrderChannel | "all">("all");
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
 
@@ -76,6 +84,16 @@ export default function OrdersPage() {
   useEffect(() => {
     void loadOrders();
   }, []);
+
+  /** Atalho vindo da central de fornecimento: abre o pedido indicado no endereço. */
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("pedido");
+    if (!wanted) return;
+    const found = orders.find((order) => order.id === wanted);
+    if (!found) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    queueMicrotask(() => setSelectedOrder(found));
+  }, [orders]);
 
   const metrics = useMemo(() => {
     const todayOrders = orders.filter((order) => isToday(order.createdAt));
@@ -107,6 +125,14 @@ export default function OrdersPage() {
       result = result.filter((order) => order.status === statusFilter);
     }
 
+    if (channelFilter !== "all") {
+      result = result.filter((order) => (order.channel ?? "RETAIL") === channelFilter);
+    }
+
+    if (overdueOnly) {
+      result = result.filter((order) => order.overdue);
+    }
+
     const normalizedSearch = search.trim().toLowerCase();
 
     if (!normalizedSearch) {
@@ -123,11 +149,11 @@ export default function OrdersPage() {
         order.id.toLowerCase().includes(normalizedSearch)
       );
     });
-  }, [orders, quickFilter, search, statusFilter]);
+  }, [orders, quickFilter, search, statusFilter, channelFilter, overdueOnly]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, quickFilter, statusFilter]);
+  }, [search, quickFilter, statusFilter, channelFilter, overdueOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
 
@@ -145,6 +171,8 @@ export default function OrdersPage() {
       "total",
       "data",
       "itens",
+      "canal",
+      "separacao",
     ];
 
     const rows = filteredOrders.map((order) => [
@@ -155,6 +183,8 @@ export default function OrdersPage() {
       order.total.toFixed(2),
       new Date(order.createdAt).toLocaleDateString("pt-BR"),
       csvText(order.items.map(describeOrderItem).join(" | ")),
+      CHANNEL_LABELS[order.channel ?? "RETAIL"],
+      ALLOCATION_STYLES[allocationOf(order.items)].label,
     ]);
 
     const csv = [headers, ...rows]
@@ -391,6 +421,36 @@ export default function OrdersPage() {
         })}
       </div>
 
+      <div role="group" aria-label="Canal de venda" className="flex flex-wrap gap-2 sm:gap-3">
+        <button
+          type="button"
+          aria-pressed={overdueOnly}
+          onClick={() => setOverdueOnly((value) => !value)}
+          className={`px-3 sm:px-4 py-2 rounded-full border text-xs sm:text-sm transition ${
+            overdueOnly
+              ? "border-red-400 text-red-300 bg-red-400/10"
+              : "border-white/20 hover:border-white/40"
+          }`}
+        >
+          Atrasados ({orders.filter((order) => order.overdue).length})
+        </button>
+        {(["all", "RETAIL", "WHOLESALE", "MIXED"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={channelFilter === value}
+            onClick={() => setChannelFilter(value)}
+            className={`px-3 sm:px-4 py-2 rounded-full border text-xs sm:text-sm transition ${
+              channelFilter === value
+                ? "border-[var(--gold)] text-[var(--gold)] bg-[rgba(212,175,55,0.06)]"
+                : "border-white/20 hover:border-white/40"
+            }`}
+          >
+            {value === "all" ? "Todos os canais" : CHANNEL_LABELS[value]}
+          </button>
+        ))}
+      </div>
+
       {/* TABELA */}
       {loading ? (
         <div className="bs-glass border border-white/10 rounded-2xl p-10 text-white/50">
@@ -443,9 +503,10 @@ export default function OrdersPage() {
       )}
 
       <OrderDetails
-        order={selectedOrder}
+        // A janela aberta acompanha a lista depois de separar ou registrar.
+        order={orders.find((order) => order.id === selectedOrder?.id) ?? selectedOrder}
         onClose={() => setSelectedOrder(null)}
-        onUpdated={loadOrders}
+        onUpdated={refreshOrders}
       />
     </section>
   );

@@ -2,9 +2,10 @@
 
 import { brl } from "@/lib/format";
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { Eye, ShoppingBag, Sparkles, Check, X } from "lucide-react";
 import { useCart } from "@/store/cart";
+import { availableUnits } from "@/lib/commerce";
 import { errorMessage, notify } from "@/store/toast";
 import ProductQuickView from "@/components/ui/ProductQuickView";
 
@@ -29,13 +30,21 @@ type Product = {
   image: string;
   medias?: Media[];
   stock: number;
+  maxQuantity?: number | null;
   categoryId: string;
   category: Category;
   createdAt: string;
   variants?: LookVariant[];
 };
 
-type LookVariant = { id: string; size: string; stock: number };
+type LookVariant = {
+  id: string;
+  size: string;
+  stock: number;
+  price?: number;
+  available?: boolean;
+  maxQuantity?: number | null;
+};
 
 type LookbookItem = {
   id: string;
@@ -63,6 +72,7 @@ type LookItem = {
   fabric: string;
   variants: LookVariant[];
   stock: number;
+  maxQuantity?: number | null;
   description?: string;
   top: string;
   left: string;
@@ -126,6 +136,7 @@ function normalizeFromApi(item: LookbookItem): LookItem {
       "Tecido premium com ajuste confortável e toque macio.",
     variants: product.variants ?? [],
     stock: product.stock,
+    maxQuantity: product.maxQuantity,
     description: product.description ?? undefined,
     top: item.top ?? (type === "top" ? "30%" : "60%"),
     left: item.left ?? (type === "top" ? "60%" : "52%"),
@@ -161,7 +172,7 @@ function SizePicker({
   if (item.variants.length === 0) {
     return (
       <p className="mt-3.5 text-xs text-white/60">
-        {item.stock > 0 ? "Tamanho único" : "Esgotado"}
+        {item.stock > 0 ? "Tamanho único" : "Indisponível"}
       </p>
     );
   }
@@ -266,9 +277,18 @@ export default function Lookbook({ items }: LookbookProps) {
     return result.slice(0, 4);
   }, [tops, bottoms]);
 
+  /** Com o tamanho escolhido, vale o preço dele. */
+  const priceOf = useCallback(
+    (item: LookItem) =>
+      item.variants.find((variant) => variant.id === chosen[item.id])?.price ?? item.price,
+    [chosen],
+  );
+
   const total = useMemo(() => {
-    return (selectedTop?.price ?? 0) + (selectedBottom?.price ?? 0);
-  }, [selectedTop, selectedBottom]);
+    return (
+      (selectedTop ? priceOf(selectedTop) : 0) + (selectedBottom ? priceOf(selectedBottom) : 0)
+    );
+  }, [selectedTop, selectedBottom, priceOf]);
 
   function handleApplySuggestion(topId: string, bottomId: string) {
     const top = tops.find((item) => item.id === topId);
@@ -293,12 +313,12 @@ export default function Lookbook({ items }: LookbookProps) {
     await addItem({
       id: item.id,
       name: item.name,
-      price: item.price,
+      price: variant?.price ?? item.price,
       oldPrice: item.oldPrice,
       image: item.image,
       variantId: variant?.id,
       size: variant?.size,
-      available: variant ? variant.stock : item.stock,
+      available: availableUnits(variant ?? item),
     });
   }
 
@@ -543,7 +563,7 @@ export default function Lookbook({ items }: LookbookProps) {
                         </h3>
 
                         <p className="mt-1.5 text-[var(--gold)] text-sm font-bold">
-                          {brl(selectedTop.price)}
+                          {brl(priceOf(selectedTop))}
                         </p>
                       </div>
                     </div>
@@ -621,7 +641,7 @@ export default function Lookbook({ items }: LookbookProps) {
                         </h3>
 
                         <p className="mt-1.5 text-[var(--gold)] text-sm font-bold">
-                          {brl(selectedBottom.price)}
+                          {brl(priceOf(selectedBottom))}
                         </p>
                       </div>
                     </div>

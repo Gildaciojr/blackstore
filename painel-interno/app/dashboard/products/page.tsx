@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Product } from "./types/types";
 import { stockChanges, type StockSnapshot } from "./stock";
+import { moneyInput, parseMoney } from "@/lib/money";
+import SizeGrid, { variantSettingsPayload, type SizeSettings } from "./components/SizeGrid";
 
 type Category = {
   id: string;
@@ -24,6 +26,8 @@ export default function ProductsPage() {
 
   const uploadedImagesRef = useRef<string[]>([]);
   const stockSnapshotRef = useRef<StockSnapshot | null>(null);
+  /** Preços e situações lidos ao abrir a edição. */
+  const readRef = useRef<Product | null>(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -43,7 +47,19 @@ export default function ProductsPage() {
     { size: "PP" | "P" | "M" | "G" | "GG"; stock: number }[]
   >([]);
 
+  const [sizeSettings, setSizeSettings] = useState<SizeSettings>({});
+  const [productActive, setProductActive] = useState(true);
+  const [wholesaleEnabled, setWholesaleEnabled] = useState(true);
+  const [singleSize, setSingleSize] = useState(false);
+
   const editingProduct = products.find((product) => product.id === editingId);
+
+  function resetCommerceFields() {
+    setSizeSettings({});
+    setProductActive(true);
+    setWholesaleEnabled(true);
+    setSingleSize(false);
+  }
 
   function addVariant(size: "PP" | "P" | "M" | "G" | "GG") {
     setVariants((prev) => {
@@ -173,6 +189,27 @@ export default function ProductsPage() {
         return;
       }
 
+      const price = parseMoney(form.price);
+      if (typeof price !== "number" || price <= 0) {
+        alert("Preço inválido. Use o formato 129,90.");
+        return;
+      }
+      const oldPrice = parseMoney(form.oldPrice);
+      if (oldPrice === null) {
+        alert("Preço antigo inválido. Use o formato 129,90 ou deixe em branco.");
+        return;
+      }
+      if (!editingId && variants.length === 0 && !singleSize) {
+        alert("Escolha os tamanhos ou marque o produto como tamanho único (acessório).");
+        return;
+      }
+      const read = readRef.current;
+      const sizeChanges = variantSettingsPayload(
+        sizeSettings,
+        variants.map((variant) => variant.size),
+        read?.variants ?? [],
+      );
+
       setSaving(true);
 
       const totalStock =
@@ -202,23 +239,29 @@ export default function ProductsPage() {
         name: form.name,
         slug: form.slug || generateSlug(form.name),
         description: form.description || undefined,
-        price: parseFloat(form.price),
-        oldPrice:
-          form.oldPrice && parseFloat(form.oldPrice) > 0
-            ? parseFloat(form.oldPrice)
-            : undefined,
+        price,
+        oldPrice: typeof oldPrice === "number" && oldPrice > 0 ? oldPrice : undefined,
+        ...(editingId && read
+          ? {
+              expectedPrice: read.price,
+              expectedOldPrice: read.oldPrice ?? null,
+              expectedActive: read.active !== false,
+              expectedWholesaleEnabled: read.wholesaleEnabled !== false,
+            }
+          : { singleSize: variants.length === 0 ? singleSize : undefined }),
 
         // 🔥 NUNCA DEIXA QUEBRAR
         image: finalImages[0],
 
         ...stockFields,
         categoryId: form.categoryId,
+        active: productActive,
+        wholesaleEnabled,
+        variantSettings: sizeChanges,
 
         // 🔥 SÓ ENVIA SE EXISTIR
         medias: finalImages.length > 0 ? finalImages : undefined,
       };
-
-      console.log("🔥 PAYLOAD FINAL:", payload);
 
       if (editingId) {
         await apiFetch(`/admin/products/${editingId}`, {
@@ -247,6 +290,7 @@ export default function ProductsPage() {
       });
 
       setVariants([]);
+      resetCommerceFields();
       setEditingId(null);
 
       await loadProducts();
@@ -264,6 +308,7 @@ export default function ProductsPage() {
 
   function handleEdit(product: Product) {
     setEditingId(product.id);
+    readRef.current = product;
 
     stockSnapshotRef.current = {
       stock: product.stock,
@@ -281,8 +326,8 @@ export default function ProductsPage() {
       name: product.name,
       slug: product.slug,
       description: product.description ?? "",
-      price: String(product.price),
-      oldPrice: product.oldPrice ? String(product.oldPrice) : "",
+      price: moneyInput(product.price),
+      oldPrice: product.oldPrice ? moneyInput(product.oldPrice) : "",
       stock: String(product.stock),
       image: product.image,
       images: existingImages,
@@ -297,6 +342,19 @@ export default function ProductsPage() {
     );
 
     setImagePreview(resolveImage(product.image));
+    setProductActive(product.active !== false);
+    setWholesaleEnabled(product.wholesaleEnabled !== false);
+    setSizeSettings(
+      Object.fromEntries(
+        (product.variants ?? []).map((variant) => [
+          variant.size,
+          {
+            price: variant.priceCents ? moneyInput(variant.priceCents / 100) : "",
+            active: variant.active !== false,
+          },
+        ]),
+      ),
+    );
   }
 
   async function handleDelete(id: string) {
@@ -324,6 +382,7 @@ export default function ProductsPage() {
         });
 
         setVariants([]);
+        resetCommerceFields();
       }
 
       await loadProducts();
@@ -428,7 +487,8 @@ export default function ProductsPage() {
               Preço
             </label>
             <input
-              type="number"
+              type="text"
+              inputMode="decimal"
               name="price"
               value={form.price}
               onChange={handleChange}
@@ -441,7 +501,8 @@ export default function ProductsPage() {
               Preço antigo
             </label>
             <input
-              type="number"
+              type="text"
+              inputMode="decimal"
               name="oldPrice"
               value={form.oldPrice}
               onChange={handleChange}
@@ -561,6 +622,55 @@ export default function ProductsPage() {
               </div>
             )}
           </div>
+
+          <div className="md:col-span-2 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-[var(--gold)]"
+                checked={productActive}
+                onChange={(e) => setProductActive(e.target.checked)}
+              />
+              Produto à venda na loja
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-[var(--gold)]"
+                checked={wholesaleEnabled}
+                onChange={(e) => setWholesaleEnabled(e.target.checked)}
+              />
+              Participa do atacado
+            </label>
+            {!editingId && variants.length === 0 && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-[var(--gold)]"
+                  checked={singleSize}
+                  onChange={(e) => setSingleSize(e.target.checked)}
+                />
+                Tamanho único (acessório)
+              </label>
+            )}
+          </div>
+
+          {variants.length > 0 && (
+            <div className="md:col-span-2">
+              <SizeGrid
+                productId={editingId}
+                price={(() => {
+                  const typed = parseMoney(form.price);
+                  return typeof typed === "number" ? typed : Number.NaN;
+                })()}
+                wholesaleEnabled={wholesaleEnabled}
+                variants={variants}
+                saved={editingProduct?.variants ?? []}
+                settings={sizeSettings}
+                onChange={setSizeSettings}
+              />
+            </div>
+          )}
 
           <div className="md:col-span-2">
             <label className="text-xs uppercase tracking-[0.2em] text-white/50 mb-2 block">
@@ -746,6 +856,11 @@ export default function ProductsPage() {
               <div>
                 <p className="text-white font-medium">{p.name}</p>
                 <p className="text-xs text-white/50">{p.slug}</p>
+                {(p.active === false || p.wholesaleEnabled === false) && (
+                  <p className="text-xs text-amber-300">
+                    {p.active === false ? "Fora da loja" : "Fora do atacado"}
+                  </p>
+                )}
               </div>
             </div>
 

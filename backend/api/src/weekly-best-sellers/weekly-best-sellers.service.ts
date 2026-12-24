@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
+import { commerceRules, publicProduct } from '../commerce/commerce';
 import { PrismaService } from '../prisma/prisma.service';
 
 type SetWeeklyDto = {
@@ -12,17 +13,21 @@ export class WeeklyBestSellersService {
 
   // 🔥 BUSCAR RANKING COMPLETO
   async findAll() {
-    return this.prisma.weeklyBestSeller.findMany({
+    const rules = await commerceRules(this.prisma);
+    const items = await this.prisma.weeklyBestSeller.findMany({
+      where: { product: { active: true } },
       orderBy: { position: 'asc' },
       include: {
         product: {
           include: {
             category: true,
             medias: true,
+            variants: true,
           },
         },
       },
     });
+    return items.map((item) => ({ ...item, product: publicProduct(rules, item.product) }));
   }
 
   // 🔥 DEFINIR RANKING (PAINEL ADMIN)

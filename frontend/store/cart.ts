@@ -3,6 +3,14 @@
 import { create } from "zustand";
 import { apiFetch } from "@/lib/api";
 import {
+  availableUnits,
+  MAX_LINE_QUANTITY,
+  unitPriceOf,
+  retailPriceOf,
+  wholesalePriceOf,
+  type SalesChannel,
+} from "@/lib/commerce";
+import {
   captureSession,
   COUPON_STORAGE_KEY,
   GUEST_CART_STORAGE_KEY,
@@ -23,8 +31,14 @@ export type CartItem = {
   quantity: number;
   variantId?: string | null;
   size?: string | null;
-  /** Unidades disponíveis agora. Ausente quando ainda não foi possível consultar. */
+  /** Zero quando a peça não pode ser comprada agora. A loja não recebe quantidades. */
   available?: number;
+  /** Ausente nas sacolas gravadas antes do atacado: vale varejo. */
+  channel?: SalesChannel;
+  /** Preço de varejo da mesma peça, para mostrar a economia. */
+  retailPrice?: number;
+  /** Peça marcada como atacado que deixou de ser vendida assim. */
+  wholesaleUnavailable?: boolean;
   /** Conta para a qual o envio deste item local já começou. */
   syncFor?: string;
   /** Quantidade que a conta já tinha antes do primeiro envio. */
@@ -56,6 +70,10 @@ type CartApiItem = {
   customerId: string;
   variantId?: string | null;
   size?: string | null;
+  channel?: SalesChannel;
+  unitPrice?: number;
+  retailPrice?: number;
+  wholesaleUnavailable?: boolean;
   product: {
     id: string;
     name: string;
@@ -63,13 +81,15 @@ type CartApiItem = {
     oldPrice?: number | null;
     image: string;
     stock?: number;
-    reservedStock?: number;
+    available?: boolean;
+    maxQuantity?: number | null;
   };
   variant?: {
     id: string;
     size: string;
     stock?: number;
-    reservedStock?: number;
+    available?: boolean;
+    maxQuantity?: number | null;
   } | null;
 };
 
@@ -78,7 +98,17 @@ type CatalogProduct = {
   id: string;
   price: number;
   stock: number;
-  variants?: { id: string; stock: number }[];
+  available?: boolean;
+  maxQuantity?: number | null;
+  wholesalePrice?: number | null;
+  variants?: {
+    id: string;
+    stock: number;
+    available?: boolean;
+    maxQuantity?: number | null;
+    price?: number;
+    wholesalePrice?: number | null;
+  }[];
 };
 
 type CartState = {
@@ -105,6 +135,16 @@ type CartState = {
     item: Omit<CartItem, "quantity" | "cartItemId">,
     quantity?: number,
   ) => Promise<void>;
+  /** Vários tamanhos da mesma peça em uma única operação. */
+  addBatch: (
+    productId: string,
+    channel: SalesChannel,
+    /** Mesmo valor no reenvio da mesma compra; outro em uma compra nova. */
+    operationId: string,
+    lines: (Omit<CartItem, "cartItemId" | "channel" | "id"> & { quantity: number })[],
+  ) => Promise<void>;
+  /** Só por escolha do cliente: as peças de atacado passam ao preço de varejo. */
+  convertToRetail: (expectedRetailCents?: number) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
   increase: (id: string) => Promise<void>;
   decrease: (id: string) => Promise<void>;
@@ -121,6 +161,11 @@ type CartState = {
 
   count: () => number;
   subtotal: () => number;
+  /** Parte da sacola sobre a qual o cupom vale. */
+  retailSubtotal: () => number;
+  wholesaleCount: () => number;
+  /** Quanto o atacado economiza em relação ao varejo. */
+  wholesaleSavings: () => number;
   discount: () => number;
   shipping: () => number;
   total: () => number;
@@ -141,8 +186,13 @@ function getAuthenticatedCustomerId(): string | null {
   return customerId;
 }
 
-function createGuestCartItemId(productId: string, variantId?: string | null) {
-  return `${GUEST_CART_ID_PREFIX}${productId}:${variantId ?? "base"}`;
+function createGuestCartItemId(
+  productId: string,
+  variantId?: string | null,
+  channel: SalesChannel = "RETAIL",
+) {
+  const suffix = channel === "WHOLESALE" ? ":atacado" : "";
+  return `${GUEST_CART_ID_PREFIX}${productId}:${variantId ?? "base"}${suffix}`;
 }
 
 function isGuestCartItemId(id: string) {
@@ -231,20 +281,73 @@ function saveShipping(zip: string, method: string | null) {
   localStorage.setItem(SHIPPING_STORAGE_KEY, JSON.stringify({ zip, method }));
 }
 
-function availableUnits(source?: { stock?: number; reservedStock?: number } | null) {
-  if (!source || typeof source.stock !== "number") return undefined;
-  return Math.max(0, source.stock - (source.reservedStock ?? 0));
+const UNAVAILABLE_MESSAGE = "Este item está indisponível no momento.";
+const LIMIT_MESSAGE = `O limite é de ${MAX_LINE_QUANTITY} peças por tamanho.`;
+const STOCK_MESSAGE = "Essa é a quantidade máxima disponível deste item.";
+
+/** Recusa antes de qualquer alteração; nenhum número de estoque é mostrado. */
+function assertQuantity(wanted: number, available: number | undefined) {
+  if (available !== undefined && available <= 0) throw new Error(UNAVAILABLE_MESSAGE);
+  if (wanted > MAX_LINE_QUANTITY) throw new Error(LIMIT_MESSAGE);
+  if (available !== undefined && wanted > available) throw new Error(STOCK_MESSAGE);
 }
 
-function limitMessage(available: number) {
-  if (available <= 0) return "Este item está esgotado.";
-  return available === 1
-    ? "Só há 1 unidade disponível."
-    : `Só há ${available} unidades disponíveis.`;
+/** Peças de atacado no preço de varejo, sem descartar unidade alguma. */
+function asRetail(items: CartItem[]): CartItem[] {
+  const merged: CartItem[] = [];
+  for (const item of items) {
+    const retail: CartItem =
+      item.channel === "WHOLESALE"
+        ? {
+            ...item,
+            channel: "RETAIL",
+            price: item.retailPrice ?? item.price,
+            wholesaleUnavailable: false,
+            cartItemId: isGuestCartItemId(item.cartItemId)
+              ? createGuestCartItemId(item.id, item.variantId)
+              : item.cartItemId,
+          }
+        : item;
+    const twin = merged.findIndex((entry) => samePiece(entry, retail));
+    if (twin < 0) {
+      merged.push(retail);
+      continue;
+    }
+    const quantity = merged[twin].quantity + retail.quantity;
+    if (quantity > MAX_LINE_QUANTITY) {
+      const size = item.size ? `, tamanho ${item.size}` : "";
+      throw new Error(
+        `${item.name}${size} somaria ${quantity} peças no varejo, acima do limite de ${MAX_LINE_QUANTITY}. Reduza a quantidade antes de converter. Nada foi alterado.`,
+      );
+    }
+    merged[twin] = { ...merged[twin], quantity };
+  }
+  return merged;
 }
 
-function samePiece(a: CartItem, b: { id: string; variantId?: string | null }) {
-  return a.id === b.id && (a.variantId ?? null) === (b.variantId ?? null);
+/** Valor no varejo, em centavos, das peças de atacado. */
+export function retailCentsOfWholesale(items: CartItem[]) {
+  return items
+    .filter((item) => item.channel === "WHOLESALE")
+    .reduce(
+      (sum, item) => sum + Math.round((item.retailPrice ?? item.price) * 100) * item.quantity,
+      0,
+    );
+}
+
+type Piece = { id: string; variantId?: string | null; channel?: SalesChannel };
+
+/** O mesmo tamanho no varejo e no atacado são linhas separadas. */
+function samePiece(a: Piece, b: Piece) {
+  return (
+    a.id === b.id &&
+    (a.variantId ?? null) === (b.variantId ?? null) &&
+    (a.channel ?? "RETAIL") === (b.channel ?? "RETAIL")
+  );
+}
+
+function money(value: number) {
+  return Number(value.toFixed(2));
 }
 
 /** Atualiza preço e disponibilidade da sacola local a partir do catálogo. */
@@ -256,12 +359,19 @@ async function refreshGuestItems(items: CartItem[]): Promise<CartItem[]> {
       const product = catalog.find((entry) => entry.id === item.id);
       if (!product) return { ...item, available: 0 };
       const variants = product.variants ?? [];
-      const available = item.variantId
-        ? (variants.find((entry) => entry.id === item.variantId)?.stock ?? 0)
-        : variants.length > 0
-          ? 0
-          : product.stock;
-      return { ...item, price: product.price, available };
+      const variant = item.variantId
+        ? variants.find((entry) => entry.id === item.variantId)
+        : undefined;
+      const source = item.variantId ? variant : variants.length > 0 ? undefined : product;
+      const channel = item.channel ?? "RETAIL";
+      return {
+        ...item,
+        price: unitPriceOf(product, variant, channel),
+        retailPrice: retailPriceOf(product, variant),
+        wholesaleUnavailable:
+          channel === "WHOLESALE" && wholesalePriceOf(product, variant) === null,
+        available: source ? availableUnits(source) : 0,
+      };
     });
   } catch {
     return items;
@@ -273,7 +383,10 @@ function mapApiCartItem(item: CartApiItem): CartItem {
     id: item.product.id,
     cartItemId: item.id,
     name: item.product.name,
-    price: item.product.price,
+    price: item.unitPrice ?? item.product.price,
+    retailPrice: item.retailPrice ?? item.product.price,
+    channel: item.channel ?? "RETAIL",
+    wholesaleUnavailable: item.wholesaleUnavailable ?? false,
     oldPrice: item.product.oldPrice ?? undefined,
     image: resolveImage(item.product.image),
     quantity: item.quantity,
@@ -356,7 +469,7 @@ function restoreParkedItems(customerId: string) {
 }
 
 /** Alteração feita direto na conta não pode ser desfeita por um reenvio. */
-function shiftBaseline(piece: { id: string; variantId?: string | null }, delta: number) {
+function shiftBaseline(piece: Piece, delta: number) {
   const items = readGuestCart();
   if (!items.some((item) => samePiece(item, piece) && item.syncBaseline !== undefined)) return;
 
@@ -599,6 +712,7 @@ export const useCart = create<CartState>((set, get) => {
                 customerId,
                 variantId: item.variantId ?? null,
                 size: item.size ?? null,
+                channel: item.channel ?? "RETAIL",
               }),
             });
             // O item enviado ficou guardado com a conta dele; a sacola agora é
@@ -641,15 +755,9 @@ export const useCart = create<CartState>((set, get) => {
     const customerId = getAuthenticatedCustomerId();
     const current = get().items.find((entry) => samePiece(entry, item));
     const available = item.available ?? current?.available;
-    const wanted = (current?.quantity ?? 0) + quantity;
+    const channel = item.channel ?? "RETAIL";
 
-    if (available !== undefined && wanted > available) {
-      throw new Error(
-        current && available > 0
-          ? `${limitMessage(available)} Você já tem ${current.quantity} na sacola.`
-          : limitMessage(available),
-      );
-    }
+    assertQuantity((current?.quantity ?? 0) + quantity, available);
 
     /*
      * VISITANTE: a sacola é local e persistente. Nenhuma reserva de estoque é criada.
@@ -661,14 +769,15 @@ export const useCart = create<CartState>((set, get) => {
       const updated: CartItem[] = exists
         ? guestItems.map((entry) =>
             samePiece(entry, item)
-              ? { ...entry, quantity: entry.quantity + quantity, available }
+              ? { ...entry, quantity: entry.quantity + quantity, price: item.price, available }
               : entry,
           )
         : [
             ...guestItems,
             {
               ...item,
-              cartItemId: createGuestCartItemId(item.id, item.variantId),
+              cartItemId: createGuestCartItemId(item.id, item.variantId, channel),
+              channel,
               quantity,
               variantId: item.variantId ?? null,
               size: item.size ?? null,
@@ -685,7 +794,7 @@ export const useCart = create<CartState>((set, get) => {
     /*
      * CLIENTE AUTENTICADO: o carrinho do servidor soma as quantidades e valida o estoque.
      */
-    const key = `${customerId}:${item.id}:${item.variantId ?? ""}:${quantity}`;
+    const key = `${customerId}:${item.id}:${item.variantId ?? ""}:${channel}:${quantity}`;
     const running = addsInFlight.get(key);
     if (running) return running;
 
@@ -705,6 +814,7 @@ export const useCart = create<CartState>((set, get) => {
             customerId,
             variantId: item.variantId ?? null,
             size: item.size ?? null,
+            channel,
           }),
         });
         if (sameSession()) shiftBaseline(item, quantity);
@@ -715,6 +825,123 @@ export const useCart = create<CartState>((set, get) => {
 
     addsInFlight.set(key, request);
     return request;
+  },
+
+  addBatch: async (productId, channel, operationId, lines) => {
+    const chosen = lines.filter((line) => line.quantity > 0);
+    if (chosen.length === 0) return;
+    const customerId = getAuthenticatedCustomerId();
+    const find = (variantId?: string | null) =>
+      get().items.find((entry) => samePiece(entry, { id: productId, variantId, channel }));
+
+    if (!customerId) {
+      for (const line of chosen) {
+        assertQuantity((find(line.variantId)?.quantity ?? 0) + line.quantity, line.available);
+      }
+      let updated = readGuestCart();
+      for (const line of chosen) {
+        const piece = { id: productId, variantId: line.variantId ?? null, channel };
+        updated = updated.some((entry) => samePiece(entry, piece))
+          ? updated.map((entry) =>
+              samePiece(entry, piece)
+                ? { ...entry, quantity: entry.quantity + line.quantity, price: line.price }
+                : entry,
+            )
+          : [
+              ...updated,
+              {
+                ...line,
+                ...piece,
+                cartItemId: createGuestCartItemId(productId, line.variantId, channel),
+              },
+            ];
+      }
+      writeGuestCart(updated);
+      set({ items: updated });
+      return;
+    }
+
+    // O limite da conta é conferido pela API, que sabe se este envio já foi gravado.
+    const key = `${customerId}:${operationId}`;
+    const running = addsInFlight.get(key);
+    if (running) return running;
+
+    const sameSession = captureSession();
+    const request = (async () => {
+      for (const line of chosen) {
+        const current = find(line.variantId);
+        if (current) {
+          await quantityWrites
+            .get(writeKey(customerId, current.cartItemId))
+            ?.run.catch(() => undefined);
+          if (!sameSession()) return;
+        }
+      }
+      const items = chosen.map((line) => ({
+        variantId: line.variantId ?? undefined,
+        quantity: line.quantity,
+      }));
+      try {
+        await apiFetch("/cart/add-batch", {
+          method: "POST",
+          body: JSON.stringify({ customerId, productId, channel, operationId, items }),
+        });
+        if (sameSession()) {
+          for (const line of chosen) {
+            shiftBaseline({ id: productId, variantId: line.variantId, channel }, line.quantity);
+          }
+        }
+      } finally {
+        if (sameSession()) await get().loadCart();
+      }
+    })().finally(() => addsInFlight.delete(key));
+
+    addsInFlight.set(key, request);
+    return request;
+  },
+
+  convertToRetail: async (expectedRetailCents) => {
+    const customerId = getAuthenticatedCustomerId();
+    const priceChanged = "Os preços de varejo mudaram. Confira o novo total antes de confirmar.";
+
+    if (!customerId) {
+      const items = await refreshGuestItems(readGuestCart());
+      // Entrou em uma conta enquanto o catálogo respondia.
+      if (getAuthenticatedCustomerId()) return;
+      if (
+        expectedRetailCents !== undefined &&
+        retailCentsOfWholesale(items) !== expectedRetailCents
+      ) {
+        writeGuestCart(items);
+        set({ items });
+        throw new Error(priceChanged);
+      }
+      const converted = asRetail(items);
+      writeGuestCart(converted);
+      set({ items: converted });
+      return;
+    }
+
+    const sameSession = captureSession();
+    // Confere o limite dos itens ainda no navegador antes de alterar qualquer coisa.
+    asRetail(readGuestCart());
+    await Promise.all(
+      [...quantityWrites.values()].map((write) => write.run.catch(() => undefined)),
+    );
+    // Saiu ou trocou de conta durante a espera: nada é convertido.
+    if (!sameSession()) return;
+    try {
+      await apiFetch("/cart/retail", {
+        method: "POST",
+        body: JSON.stringify({ expectedRetailCents }),
+      });
+    } catch (error) {
+      if (sameSession()) await get().loadCart();
+      throw error;
+    }
+    if (!sameSession()) return;
+    writeGuestCart(asRetail(readGuestCart()));
+    await get().loadCart();
   },
 
   removeItem: async (id) => {
@@ -762,9 +989,7 @@ export const useCart = create<CartState>((set, get) => {
     const customerId = getAuthenticatedCustomerId();
     const target = get().items.find((item) => item.cartItemId === id);
 
-    if (target?.available !== undefined && target.quantity >= target.available) {
-      throw new Error(limitMessage(target.available));
-    }
+    if (target) assertQuantity(target.quantity + 1, target.available);
 
     if (!customerId || isGuestCartItemId(id)) {
       const updatedGuest = readGuestCart().map((item) =>
@@ -981,8 +1206,30 @@ export const useCart = create<CartState>((set, get) => {
         .toFixed(2),
     ),
 
+  retailSubtotal: () =>
+    money(
+      get()
+        .items.filter((item) => item.channel !== "WHOLESALE")
+        .reduce((sum, item) => sum + item.price * item.quantity, 0),
+    ),
+
+  wholesaleCount: () =>
+    get()
+      .items.filter((item) => item.channel === "WHOLESALE")
+      .reduce((sum, item) => sum + item.quantity, 0),
+
+  wholesaleSavings: () =>
+    money(
+      get()
+        .items.filter((item) => item.channel === "WHOLESALE")
+        .reduce(
+          (sum, item) => sum + ((item.retailPrice ?? item.price) - item.price) * item.quantity,
+          0,
+        ),
+    ),
+
   discount: () => {
-    const subtotal = get().subtotal();
+    const subtotal = get().retailSubtotal();
     const percent = get().couponPercent;
 
     if (subtotal <= 0 || percent <= 0) {

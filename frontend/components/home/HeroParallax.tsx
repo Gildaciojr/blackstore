@@ -183,7 +183,7 @@ export default function HeroParallax({
               className="uppercase text-[11px] tracking-[0.18em] text-[var(--gold)] drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
             >
               {slide.type === "promo"
-                ? "Últimas unidades"
+                ? "Oferta especial"
                 : slide.type === "product"
                   ? "Alta performance"
                   : "Nova coleção"}

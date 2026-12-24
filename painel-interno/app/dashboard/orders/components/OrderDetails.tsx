@@ -6,6 +6,7 @@ import { nextStatusOptions, orderStatusLabel } from "../status";
 import { Order } from "../types/types";
 import { soldSizeLabel } from "../items";
 import TrackingPanel from "./TrackingPanel";
+import OrderPreparation from "./OrderPreparation";
 
 type Props = {
   order: Order | null;
@@ -360,6 +361,8 @@ export default function OrderDetails({
           </div>
 
         </div>
+
+        <OrderPreparation key={`prep-${order.id}`} order={order} onChanged={onUpdated} />
 
         {/* RESUMO */}
 

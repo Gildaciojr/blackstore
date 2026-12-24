@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { Instagram, ArrowRight } from "lucide-react";
+import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
 const posts = [
   { id: 1, image: "/images/product-3.jpg", handle: "@cliente.um" },
@@ -123,7 +124,7 @@ export default function InstagramShowcase() {
           </a>
 
           <a
-            href="https://wa.me/5562994694804"
+            href={STORE_WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="

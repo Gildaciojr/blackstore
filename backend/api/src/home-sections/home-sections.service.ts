@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { HomeSectionType } from '@prisma/client';
+import { commerceRules, publicProduct } from '../commerce/commerce';
 
 @Injectable()
 export class HomeSectionsService {
@@ -20,34 +21,6 @@ export class HomeSectionsService {
       },
     },
   };
-
-  /**
-   * A vitrine pública mostra o estoque disponível (físico menos reservado),
-   * o mesmo critério de GET /products.
-   */
-  private withAvailableStock<
-    I extends {
-      product: {
-        stock: number;
-        reservedStock: number;
-        variants: Array<{ stock: number; reservedStock: number }>;
-      };
-    },
-  >(item: I) {
-    const { product } = item;
-
-    return {
-      ...item,
-      product: {
-        ...product,
-        stock: Math.max(0, product.stock - product.reservedStock),
-        variants: product.variants.map((variant) => ({
-          ...variant,
-          stock: Math.max(0, variant.stock - variant.reservedStock),
-        })),
-      },
-    };
-  }
 
   /**
    * =========================
@@ -195,12 +168,19 @@ export class HomeSectionsService {
       this.getBestSellers(),
     ]);
 
+    const rules = await commerceRules(this.prisma);
+    // Produto desativado sai da vitrine; o estoque vira apenas disponibilidade.
+    const show = <I extends { product: Parameters<typeof publicProduct>[1] }>(items: I[]) =>
+      items
+        .filter((item) => item.product.active !== false)
+        .map((item) => ({ ...item, product: publicProduct(rules, item.product) }));
+
     return {
-      hero: hero.map((item) => this.withAvailableStock(item)),
-      launches: launches.map((item) => this.withAvailableStock(item)),
-      promotions: promotions.map((item) => this.withAvailableStock(item)),
-      lookbook: lookbook.map((item) => this.withAvailableStock(item)),
-      bestSellers: bestSellers.map((item) => this.withAvailableStock(item)),
+      hero: show(hero),
+      launches: show(launches),
+      promotions: show(promotions),
+      lookbook: show(lookbook),
+      bestSellers: show(bestSellers),
     };
   }
 }

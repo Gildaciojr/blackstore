@@ -4,6 +4,7 @@ import { brl } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle, Clock, XCircle } from "lucide-react";
@@ -12,6 +13,7 @@ type OrderItem = {
   id: string;
   quantity: number;
   price: number;
+  channel?: string;
   product: {
     id: string;
     name: string;
@@ -24,6 +26,8 @@ type Order = {
   total: number;
   status: string;
   createdAt: string;
+  preparationMinDays?: number | null;
+  preparationMaxDays?: number | null;
   items: OrderItem[];
 };
 
@@ -214,6 +218,7 @@ export default function OrderSuccessPage() {
 
               <p className="text-white/65 mt-1 text-[11px] uppercase tracking-widest">
                 Qtd: {item.quantity}
+                {item.channel === "WHOLESALE" && " · Atacado"}
               </p>
 
               <p className="text-[var(--gold)] mt-3 text-sm md:text-base font-medium">
@@ -233,6 +238,17 @@ export default function OrderSuccessPage() {
           </span>
         </div>
       </div>
+
+      {summary.state !== "canceled" && (
+        <PreparationNotice
+          className="mt-6"
+          days={
+            order.preparationMinDays && order.preparationMaxDays
+              ? { min: order.preparationMinDays, max: order.preparationMaxDays }
+              : null
+          }
+        />
+      )}
 
       {summary.state === "pending" && (
         <div className="mt-8 text-center">

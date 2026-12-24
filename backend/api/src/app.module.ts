@@ -20,6 +20,7 @@ import { CouponsModule } from './coupons/coupons.module';
 import { WeeklyBestSellersModule } from './weekly-best-sellers/weekly-best-sellers.module';
 import { HomeSectionsModule } from './home-sections/home-sections.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { CommerceModule } from './commerce/commerce.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { ReviewsModule } from './reviews/reviews.module';
     WeeklyBestSellersModule,
     HomeSectionsModule,
     ReviewsModule,
+    CommerceModule,
   ],
   controllers: [AppController],
   providers: [AppService],

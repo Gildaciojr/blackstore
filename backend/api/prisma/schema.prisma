@@ -37,6 +37,45 @@ enum ReservationStatus {
   RELEASED
 }
 
+enum SalesChannel {
+  RETAIL
+  WHOLESALE
+}
+
+enum OrderChannel {
+  RETAIL
+  WHOLESALE
+  MIXED
+}
+
+/// Linha única (id = 1) com as regras comerciais editáveis no painel.
+model CommerceSettings {
+  id                     Int      @id @default(1)
+  /// Desligado: a loja vende só o que há em estoque, sem atacado.
+  enabled                Boolean  @default(false)
+  wholesaleMinPieces     Int      @default(6)
+  wholesaleDiscountCents Int      @default(2500)
+  preparationMinDays     Int      @default(2)
+  preparationMaxDays     Int      @default(3)
+  updatedAt              DateTime @updatedAt
+  /// Primeira vez em que o modelo foi ligado. Impede o retorno à versão anterior.
+  activatedAt            DateTime?
+}
+
+/// Histórico interno das pendências de fornecimento e das separações.
+model SupplyEvent {
+  id          String    @id @default(uuid())
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  status      String
+  quantity    Int?
+  note        String?
+  actor       String
+  createdAt   DateTime  @default(now())
+
+  @@index([orderItemId, createdAt])
+}
+
 model Admin {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -68,6 +107,7 @@ model Customer {
   passwordResetTokens PasswordResetToken[]
   emailRecoveries     EmailRecoveryChallenge[]
   reviews             Review[]
+  cartOperations      CartOperation[]
 }
 
 /// Autorização temporária e de uso único para definir uma nova senha.
@@ -183,6 +223,10 @@ model Product {
   stock         Int
   reservedStock Int     @default(0)
 
+  /// Inativo some da loja e não pode ser comprado.
+  active           Boolean @default(true)
+  wholesaleEnabled Boolean @default(true)
+
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id])
 
@@ -210,6 +254,12 @@ model ProductVariant {
   stock         Int
   reservedStock Int         @default(0)
 
+  /// Preço próprio do tamanho, em centavos. Vazio usa o preço do produto.
+  priceCents Int?
+  active     Boolean @default(true)
+  /// Criado para venda sob encomenda: fica oculto enquanto o modelo novo está desligado.
+  onDemand   Boolean @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -229,7 +279,8 @@ model CartItem {
   variantId String?
   variant   ProductVariant? @relation(fields: [variantId], references: [id])
 
-  size ProductSize?
+  size    ProductSize?
+  channel SalesChannel @default(RETAIL)
 
   customerId String
   customer   Customer @relation(fields: [customerId], references: [id])
@@ -250,6 +301,13 @@ model Order {
   couponId   String?
   coupon     Coupon? @relation(fields: [couponId], references: [id], onDelete: Restrict)
   discount   Float   @default(0)
+
+  channel OrderChannel @default(RETAIL)
+  /// Prazo de preparação informado na compra. Vazio nos pedidos anteriores.
+  preparationMinDays Int?
+  preparationMaxDays Int?
+  /// Confirmação do pagamento: início do prazo de preparação.
+  paidAt             DateTime?
 
   shippingName     String?
   shippingMethod   String?
@@ -294,6 +352,14 @@ model OrderItem {
 
   quantity Int
   price    Float
+
+  channel       SalesChannel @default(RETAIL)
+  /// Desconto de atacado por unidade, em centavos. `price` já está com ele.
+  discountCents Int          @default(0)
+  /// Unidades reservadas ou baixadas do estoque físico. Vazio: a quantidade inteira.
+  allocatedQuantity Int?
+  supplyStatus      String?
+  supplyEvents      SupplyEvent[]
 
   orderId String
   order   Order  @relation(fields: [orderId], references: [id])
@@ -510,4 +576,14 @@ model LookbookItem {
   @@unique([type, position])
   @@unique([type, productId])
   @@index([type])
+}
+
+/// Envio de grade já gravado: repetir o mesmo envio não soma de novo.
+model CartOperation {
+  id         String   @db.Uuid
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([customerId, id])
 }

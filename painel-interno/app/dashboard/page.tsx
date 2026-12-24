@@ -45,7 +45,7 @@ export default function DashboardPage() {
       const [statsData, ordersData, productsData] = await Promise.all([
         apiFetch<DashboardStats>("/admin/dashboard"),
         apiFetch<DashboardOrder[]>("/admin/orders"),
-        apiFetch<DashboardProduct[]>("/products"),
+        apiFetch<DashboardProduct[]>("/admin/products"),
       ]);
 
       setStats(statsData);

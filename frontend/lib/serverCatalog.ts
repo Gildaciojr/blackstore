@@ -4,6 +4,7 @@ import { cache } from "react";
 import { parseProduct, type Product } from "@/lib/parseProduct";
 import { parseCategories, parseHome, type HomeResponse } from "@/lib/homeData";
 import { imageSize, readHead, uploadUrl } from "@/lib/imageSize";
+import { parseCommerceRules, type CommerceRules } from "@/lib/commerce";
 
 export type CatalogProduct = Product;
 
@@ -64,6 +65,12 @@ export async function getCatalog() {
   ]);
   if (products.status !== "ok" || categories.status !== "ok") return null;
   return { products: products.data, categories: parseCategories(categories.data) };
+}
+
+/** Regras do atacado já na primeira pintura. Sem resposta, o navegador busca. */
+export async function getCommerceRules(): Promise<CommerceRules | null> {
+  const result = await read("/commerce", true);
+  return result.status === "ok" ? parseCommerceRules(result.data) : null;
 }
 
 /** Cada envio de foto gera um nome novo, então o formato lido não muda. */

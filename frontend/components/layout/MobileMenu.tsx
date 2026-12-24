@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/store/auth";
+import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
 type Category = { id: string; name: string; slug: string };
 
@@ -65,7 +66,7 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
           {link("/cart", "Sacola")}
         </ul>
         <a
-          href="https://wa.me/5562994694804"
+          href={STORE_WHATSAPP_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="bs-btn bs-btn-secondary mt-6 w-full"

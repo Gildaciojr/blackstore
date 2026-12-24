@@ -8,6 +8,9 @@ import { notify } from "@/store/toast";
 import { isValidCpf } from "@/lib/validation";
 import { captureSession, CHECKOUT_PENDING_KEY } from "@/lib/session";
 import CartIntegrityNotice from "@/components/cart/CartIntegrityNotice";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
+import { useCommerce } from "@/store/commerce";
+import WholesaleStatus, { useWholesaleState } from "@/components/commerce/WholesaleStatus";
 import { lookupCep } from "@/lib/cep";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { apiFetch } from "@/lib/api";
@@ -131,6 +134,7 @@ export default function CheckoutPage() {
     clear,
     loadCart,
     subtotal,
+    retailSubtotal,
     discount,
     shipping,
     total,
@@ -146,6 +150,7 @@ export default function CheckoutPage() {
     syncing,
   } = useCart();
   useRequireAuth();
+  const wholesale = useWholesaleState();
   const user = useAuth((state) => state.user);
   // Trava síncrona: dois cliques no mesmo instante não criam duas tentativas.
   const submitting = useRef(false);
@@ -442,6 +447,15 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (wholesale.blocked || items.some((item) => item.available === 0)) {
+      notify.error(
+        wholesale.blocked
+          ? "Complete o mínimo do atacado ou escolha comprar essas peças no varejo."
+          : "Remova os itens indisponíveis antes de finalizar.",
+      );
+      return;
+    }
+
     const cleanCpf = cpf.replace(/\D/g, "");
     const cleanPhone = phone.replace(/\D/g, "");
 
@@ -524,6 +538,7 @@ export default function CheckoutPage() {
           productId: item.id,
           variantId: item.variantId ?? null,
           quantity: item.quantity,
+          channel: item.channel ?? "RETAIL",
         })),
       });
       const checkoutKey = getCheckoutKey(checkoutFingerprint);
@@ -549,14 +564,18 @@ export default function CheckoutPage() {
           shippingMethod: activeShipping.method,
           shippingName: activeShipping.name,
           shippingDeadline: activeShipping.deadline,
-          couponCode: appliedCouponCode ?? undefined,
+          // Cupom vale só para peças de varejo.
+          couponCode: retailSubtotal() > 0 ? (appliedCouponCode ?? undefined) : undefined,
           // O pedido só nasce se for igual ao que está na tela.
           expectedItems: items.map((item) => ({
             productId: item.id,
             variantId: item.variantId ?? undefined,
             quantity: item.quantity,
+            channel: item.channel ?? "RETAIL",
           })),
           expectedTotal: Number(total().toFixed(2)),
+          expectedPreparationMinDays: useCommerce.getState().rules?.preparationMinDays,
+          expectedPreparationMaxDays: useCommerce.getState().rules?.preparationMaxDays,
         }),
       });
 
@@ -628,6 +647,8 @@ export default function CheckoutPage() {
         localStorage.removeItem(CHECKOUT_PENDING_KEY);
         // A tela volta a mostrar a sacola que está de fato na conta.
         void loadCart();
+        // Mínimo, desconto ou prazo podem ter mudado durante a compra.
+        void useCommerce.getState().load();
       }
 
       // Frete recusado pelo servidor: busca as opções atuais do endereço.
@@ -1659,6 +1680,9 @@ export default function CheckoutPage() {
                   <span className="min-w-0 break-words text-white/80">
                     {item.quantity} × {item.name}
                     {item.size ? ` (tamanho ${item.size})` : ""}
+                    {item.channel === "WHOLESALE" && (
+                      <span className="text-[var(--gold)]"> · atacado</span>
+                    )}
                   </span>
                   <span className="shrink-0 text-white/65">
                     {brl(item.price * item.quantity)}
@@ -1666,6 +1690,10 @@ export default function CheckoutPage() {
                 </li>
               ))}
             </ul>
+
+            <div className="mb-4">
+              <WholesaleStatus />
+            </div>
 
             <div className="space-y-3 text-sm">
               <div className="flex justify-between text-white/70">
@@ -1700,6 +1728,8 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            <PreparationNotice className="mt-5" />
+
             <button
               onClick={handleCheckout}
               disabled={
@@ -1708,6 +1738,7 @@ export default function CheckoutPage() {
                 !selectedAddress ||
                 !activeShipping ||
                 blockedByCart ||
+                wholesale.blocked ||
                 items.length === 0
               }
               className={`
@@ -1718,7 +1749,8 @@ export default function CheckoutPage() {
                   checkoutLock ||
                   !selectedAddress ||
                   !activeShipping ||
-                blockedByCart ||
+                  blockedByCart ||
+                  wholesale.blocked ||
                   items.length === 0
                     ? "bg-[var(--gold)] opacity-50 cursor-not-allowed"
                     : "bg-[var(--gold)] text-black hover:scale-[1.02] active:scale-[0.98]"

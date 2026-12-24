@@ -74,6 +74,7 @@ export default function FavoritesPage() {
                 price={product?.price ?? saved.price}
                 oldPrice={product?.oldPrice ?? undefined}
                 stock={product?.stock}
+                maxQuantity={product?.maxQuantity}
                 variants={product?.variants}
               />
             </li>

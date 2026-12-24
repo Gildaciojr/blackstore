@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { Order } from "../types/types";
+import { ALLOCATION_STYLES, allocationOf, CHANNEL_LABELS } from "@/lib/commerce";
 
 type Props = {
   orders: Order[];
@@ -152,8 +153,25 @@ export default function OrderTable({ orders, onSelect }: Props) {
                 </p>
 
                 <p className="text-xs text-white/40 mt-1">
-                  {order.items.length} item{order.items.length > 1 ? "s" : ""}
+                  {order.items.length} item{order.items.length > 1 ? "s" : ""} ·{" "}
+                  {CHANNEL_LABELS[order.channel ?? "RETAIL"]}
                 </p>
+
+                {!["canceled", "cancelled"].includes(order.status) && (
+                  <span
+                    className={`mt-2 inline-block rounded-full border px-2 py-0.5 text-[11px] ${ALLOCATION_STYLES[allocationOf(order.items)].classes}`}
+                  >
+                    {ALLOCATION_STYLES[allocationOf(order.items)].label}
+                  </span>
+                )}
+                {order.overdue && (
+                  <span
+                    data-overdue
+                    className="ml-2 mt-2 inline-block rounded-full border border-red-400/60 bg-red-400/15 px-2 py-0.5 text-[11px] text-red-300"
+                  >
+                    Preparação atrasada
+                  </span>
+                )}
 
               </div>
 

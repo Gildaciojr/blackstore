@@ -10,6 +10,13 @@ import ProductQuickView, {
 import { Search, SlidersHorizontal } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
+import { useCommerce } from "@/store/commerce";
+import type { CommerceRules } from "@/lib/commerce";
+import WholesaleCard from "@/components/commerce/WholesaleCard";
+import WholesaleStatus from "@/components/commerce/WholesaleStatus";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
+import MiniBag from "@/components/commerce/MiniBag";
+import Link from "next/link";
 import { parseProduct } from "@/lib/parseProduct";
 import { parseBestSellerIds, parseCategories } from "@/lib/homeData";
 import {
@@ -36,6 +43,8 @@ type Variant = {
   id: string;
   size: string;
   stock: number;
+  price?: number;
+  wholesalePrice?: number | null;
 };
 
 type Product = {
@@ -49,8 +58,11 @@ type Product = {
   medias?: Media[]; // 🔥 CORREÇÃO: Alinhado com a resposta real da API NestJS
   categoryId: string;
   stock: number;
+  maxQuantity?: number | null;
   variants?: Variant[];
   createdAt?: string;
+  wholesalePrice?: number | null;
+  madeToOrder?: boolean;
 };
 
 type Category = {
@@ -61,24 +73,56 @@ type Category = {
 
 type InitialCatalog = { products: Product[]; categories: Category[] } | null;
 
+/** O atacado usa o mesmo catálogo, busca e filtros, com a grade de tamanhos. */
+type Mode = "catalog" | "wholesale";
+
+const soldWholesale = (product: Product) =>
+  product.variants && product.variants.length > 0
+    ? product.variants.some((variant) => typeof variant.wholesalePrice === "number")
+    : typeof product.wholesalePrice === "number";
+
 export default function CatalogView({
   initial,
   renderedAt,
+  mode = "catalog",
+  initialRules = null,
 }: {
+  initialRules?: CommerceRules | null;
   initial: InitialCatalog;
   renderedAt: number;
+  mode?: Mode;
 }) {
   return (
     <Suspense>
-      <CatalogPage initial={initial} renderedAt={renderedAt} />
+      <CatalogPage
+        initial={initial}
+        initialRules={initialRules}
+        renderedAt={renderedAt}
+        mode={mode}
+      />
     </Suspense>
   );
 }
 
-function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; renderedAt: number }) {
+function CatalogPage({
+  initial,
+  renderedAt,
+  mode,
+  initialRules,
+}: {
+  initialRules: CommerceRules | null;
+  initial: InitialCatalog;
+  renderedAt: number;
+  mode: Mode;
+}) {
+  const wholesale = mode === "wholesale";
+  const basePath = wholesale ? "/atacado" : "/catalog";
+  const rules = useCommerce((state) => state.rules) ?? initialRules;
   const [products, setProducts] = useState<Product[]>(initial?.products ?? []);
   const [categories, setCategories] = useState<Category[]>(initial?.categories ?? []);
   const reused = useFreshOnReuse(renderedAt);
+  // Sob encomenda não há o que filtrar por disponibilidade.
+  const madeToOrder = useCommerce((state) => state.rules?.enabled ?? false);
 
   const [bestSellerIds, setBestSellerIds] = useState<string[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
@@ -92,11 +136,11 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
 
   // Os filtros vivem no endereço: voltar do produto mantém a busca.
   function update(changes: Partial<CatalogFilters>) {
-    window.history.replaceState(null, "", `/catalog${toSearch({ ...filters, ...changes })}`);
+    window.history.replaceState(null, "", `${basePath}${toSearch({ ...filters, ...changes })}`);
   }
 
   function clearFilters() {
-    window.history.replaceState(null, "", "/catalog");
+    window.history.replaceState(null, "", basePath);
   }
 
   const [selectedProduct, setSelectedProduct] = useState<QuickProduct | null>(
@@ -154,7 +198,8 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
     return gallery;
   }, []);
 
-  const filtered = applyFilters(products, filters, categories, bestSellerIds);
+  const offered = wholesale ? products.filter(soldWholesale) : products;
+  const filtered = applyFilters(offered, filters, categories, bestSellerIds);
   const hasFilters = toSearch(filters) !== "";
 
   return (
@@ -164,13 +209,22 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-4 md:mb-8">
           <div>
             <h1 className="bs-heading">
-              Catálogo <span className="text-[var(--gold)]">Blackstore</span>
+              {wholesale ? "Atacado" : "Catálogo"}{" "}
+              <span className="text-[var(--gold)]">Blackstore</span>
             </h1>
 
-            <p className="mt-1 hidden text-sm text-white/60 max-w-xl md:block">
-              Moda fitness e vestidos premium pensados para mulheres que
-              valorizam presença, design e autenticidade.
-            </p>
+            {wholesale ? (
+              <p className="mt-1 text-sm text-white/70 max-w-xl">
+                {rules?.enabled
+                  ? `A partir de ${rules.wholesaleMinPieces} peças, misturando modelos e tamanhos, cada peça sai com desconto.`
+                  : "\u00a0"}
+              </p>
+            ) : (
+              <p className="mt-1 hidden text-sm text-white/60 max-w-xl md:block">
+                Moda fitness e vestidos premium pensados para mulheres que
+                valorizam presença, design e autenticidade.
+              </p>
+            )}
           </div>
 
           {/* SEARCH OTIMIZADA (Filtragem local instantânea sem requisições excessivas) */}
@@ -202,6 +256,27 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
             />
           </div>
         </div>
+
+        {wholesale && rules && !rules.enabled && (
+          <div role="status" className="mb-6 rounded-xl border border-white/15 p-4 text-sm">
+            O atacado não está disponível no momento.{" "}
+            <Link href="/catalog" className="text-[var(--gold)] underline underline-offset-4">
+              Ver o catálogo
+            </Link>
+          </div>
+        )}
+        {wholesale && (
+          <div className="mb-6 space-y-3 empty:hidden">
+            <WholesaleStatus />
+            <PreparationNotice
+              days={
+                rules
+                  ? { min: rules.preparationMinDays, max: rules.preparationMaxDays }
+                  : null
+              }
+            />
+          </div>
+        )}
 
         {/* TOOLBAR */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-8 overflow-hidden">
@@ -296,15 +371,17 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
               </option>
             ))}
           </select>
-          <label className="flex min-h-11 items-center gap-2 px-1 text-sm text-white/80">
-            <input
-              type="checkbox"
-              checked={filters.onlyAvailable}
-              onChange={(e) => update({ onlyAvailable: e.target.checked })}
-              className="h-4 w-4 accent-[var(--gold)]"
-            />
-            Só disponíveis
-          </label>
+          {!madeToOrder && (
+            <label className="flex min-h-11 items-center gap-2 px-1 text-sm text-white/80">
+              <input
+                type="checkbox"
+                checked={filters.onlyAvailable}
+                onChange={(e) => update({ onlyAvailable: e.target.checked })}
+                className="h-4 w-4 accent-[var(--gold)]"
+              />
+              Só disponíveis
+            </label>
+          )}
           {hasFilters && (
             <button
               type="button"
@@ -358,8 +435,35 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
 
         {/* GRID */}
         <h2 className="sr-only">Produtos</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 md:gap-x-6 gap-y-7 md:gap-y-10">
-          {filtered.map((product, index) => {
+        {wholesale && rules?.enabled && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((product, index) => (
+              <div
+                key={product.id}
+                className={
+                  index < 3
+                    ? undefined
+                    : "[content-visibility:auto] [contain-intrinsic-size:auto_520px]"
+                }
+              >
+                <WholesaleCard
+                  product={product}
+                  image={resolveImage(product.image)}
+                  priority={index < 2}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+          <div
+            hidden={wholesale}
+            className={
+              wholesale
+                ? undefined
+                : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 md:gap-x-6 gap-y-7 md:gap-y-10"
+            }
+          >
+          {(wholesale ? [] : filtered).map((product, index) => {
             const imageUrl = resolveImage(product.image);
             const productGallery = getImages(product);
 
@@ -380,6 +484,7 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
                   price={product.price}
                   oldPrice={product.oldPrice ?? undefined}
                   stock={totalStock}
+                  maxQuantity={product.maxQuantity}
                   variants={product.variants}
                   onQuickView={() =>
                     setSelectedProduct({
@@ -401,6 +506,8 @@ function CatalogPage({ initial, renderedAt }: { initial: InitialCatalog; rendere
           })}
         </div>
       </div>
+
+      {wholesale && <MiniBag />}
 
       {selectedProduct && (
         <ProductQuickView

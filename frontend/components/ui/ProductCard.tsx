@@ -4,15 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShoppingBag, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "@/store/cart";
+import { availableUnits } from "@/lib/commerce";
 import { useState } from "react";
 import FavoriteButton from "@/components/favorites/FavoriteButton";
 import { errorMessage, notify } from "@/store/toast";
 import { API_URL } from "@/lib/api";
+import { priceRange } from "@/lib/commerce";
 
 type Variant = {
   id: string;
   size: string;
   stock: number;
+  price?: number;
 };
 
 type Props = {
@@ -26,6 +29,8 @@ type Props = {
   badge?: string;
   highlight?: boolean;
   stock?: number;
+  /** Limite do estoque com a venda sob encomenda desligada. */
+  maxQuantity?: number | null;
   variants?: Variant[];
   onQuickView?: () => void;
   /** Carrega a imagem de imediato (itens da primeira tela). */
@@ -59,6 +64,7 @@ export default function ProductCard({
   oldPrice,
   badge,
   stock,
+  maxQuantity,
   variants,
   onQuickView,
   priority = false,
@@ -74,9 +80,10 @@ export default function ProductCard({
       : []),
   ].filter((img, index, arr) => Boolean(img) && arr.indexOf(img) === index);
 
+  const range = priceRange({ price, variants });
   const discount =
-    oldPrice && oldPrice > price
-      ? Math.round(((oldPrice - price) / oldPrice) * 100)
+    oldPrice && oldPrice > range.min
+      ? Math.round(((oldPrice - range.min) / oldPrice) * 100)
       : null;
 
   const productUrl = slug ? `/product/${slug}` : "#";
@@ -108,12 +115,12 @@ export default function ProductCard({
       await addItem({
         id,
         name,
-        price,
+        price: variant.price ?? price,
         oldPrice,
         image,
         variantId: variant.id,
         size: variant.size,
-        available: variant.stock,
+        available: availableUnits(variant),
       });
       notify.success(`${name}, tamanho ${variant.size}, foi para a sacola.`, {
         label: "Ver sacola",
@@ -150,7 +157,7 @@ export default function ProductCard({
         price,
         oldPrice,
         image,
-        available: units,
+        available: soldOut ? 0 : availableUnits({ stock: 1, maxQuantity }),
       });
       notify.success(`${name} foi para a sacola.`, { label: "Ver sacola", href: "/cart" });
     } catch (error) {
@@ -217,18 +224,12 @@ export default function ProductCard({
           </Link>
         )}
 
-        {/* STOCK STATUS BADGE */}
-        {units !== undefined && units <= 2 && (
+        {/* PEÇA INDISPONÍVEL */}
+        {soldOut && (
           <div className="absolute bottom-2 left-2 right-2 z-30 pointer-events-none flex">
-            {units <= 0 ? (
-              <span className="inline-flex items-center rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white/80">
-                Produto esgotado
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-amber-300">
-                Últimas unidades
-              </span>
-            )}
+            <span className="inline-flex items-center rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white/80">
+              Indisponível
+            </span>
           </div>
         )}
 
@@ -326,10 +327,13 @@ export default function ProductCard({
 
         <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
           <p className="text-base font-semibold text-[var(--gold)]">
-            {brl(price)}
+            {range.varies && (
+              <span className="mr-1 text-[11px] font-normal text-white/60">a partir de</span>
+            )}
+            {brl(range.min)}
           </p>
 
-          {oldPrice && oldPrice > price && (
+          {oldPrice && oldPrice > range.min && (
             <p className="text-xs text-white/60 line-through">
               {brl(oldPrice)}
             </p>
@@ -340,11 +344,11 @@ export default function ProductCard({
           type="button"
           onClick={handleAddToCart}
           disabled={soldOut || adding}
-          aria-label={`${soldOut ? "Esgotado" : hasVariants ? "Ver opções de" : "Comprar"} ${name}`}
+          aria-label={`${soldOut ? "Indisponível:" : hasVariants ? "Ver opções de" : "Comprar"} ${name}`}
           className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/20 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:border-[var(--gold)] hover:bg-[var(--gold)] hover:text-black active:scale-[0.98] disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/60 disabled:hover:bg-transparent"
         >
           <ShoppingBag size={14} />
-          {soldOut ? "Esgotado" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
+          {soldOut ? "Indisponível" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
         </button>
       </div>
     </div>

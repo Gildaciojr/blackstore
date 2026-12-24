@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, ArrowRight, ShieldCheck, CreditCard } from "lucide-react";
 import { notify } from "@/store/toast";
+import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -187,7 +188,7 @@ export default function Footer() {
               </li>
               <li>
                 <a
-                  href="https://wa.me/5562994694804"
+                  href={STORE_WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-[var(--gold)] transition-colors inline-block"

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ShoppingBag, AlertCircle } from "lucide-react";
 import { useCart } from "@/store/cart";
+import { availableUnits } from "@/lib/commerce";
 import ProductGallery from "@/components/product/ProductGallery";
 import ProductReviews from "@/components/product/ProductReviews";
 import ProductSuggestions from "@/components/product/ProductSuggestions";
@@ -12,6 +13,10 @@ import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
 import { API_URL } from "@/lib/api";
 import { parseProduct, type Product, type Variant } from "@/lib/parseProduct";
 import { errorMessage, notify } from "@/store/toast";
+import { brl, MAX_LINE_QUANTITY, priceRange } from "@/lib/commerce";
+import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
+import { useCommerce } from "@/store/commerce";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
 
 type Props = {
   slug: string;
@@ -69,6 +74,7 @@ function firstImage(product: Product) {
 
 export default function ProductView({ slug, initialProduct, renderedAt }: Props) {
   const addItem = useCart((s) => s.addItem);
+  const rules = useCommerce((s) => s.rules);
 
   const [result, setResult] = useState<LoadResult | null>(
     initialProduct ? { slug, status: "ready", product: initialProduct } : null,
@@ -193,7 +199,7 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
   const hasVariants =
     Array.isArray(product.variants) && product.variants.length > 0;
 
-  // LÓGICA DE ESTOQUE CORRIGIDA
+  // A API informa só se a peça pode ser comprada (zero = não), nunca a quantidade.
   const totalStock = hasVariants
     ? product.variants!.reduce((acc, v) => acc + v.stock, 0)
     : product.stock;
@@ -203,14 +209,23 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
     ? selectedVariant.stock <= 0
     : false;
   const isDisabled = isCompletelyOutOfStock || isSelectedOutOfStock;
-  // Teto da quantidade: o do tamanho escolhido ou, sem tamanhos, o do produto.
-  const available = hasVariants ? selectedVariant?.stock : product.stock;
-  const maxQuantity = Math.max(1, available ?? totalStock);
+  // Com a venda sob encomenda desligada, o estoque limita o contador.
+  const limit = availableUnits(selectedVariant ?? product);
+  const maxQuantity =
+    hasVariants && !selectedVariant
+      ? MAX_LINE_QUANTITY
+      : Math.max(1, Math.min(limit ?? MAX_LINE_QUANTITY, MAX_LINE_QUANTITY));
+  const range = priceRange(product);
+  const unitPrice = selectedVariant ? (selectedVariant.price ?? product.price) : range.min;
+  const startingAt = !selectedVariant && range.varies;
+  const wholesalePrice = selectedVariant
+    ? selectedVariant.wholesalePrice
+    : product.wholesalePrice;
 
   function getButtonText() {
     if (adding) return "Adicionando...";
-    if (isCompletelyOutOfStock) return "Esgotado";
-    if (isSelectedOutOfStock) return "Tamanho Esgotado";
+    if (isCompletelyOutOfStock) return "Indisponível";
+    if (isSelectedOutOfStock) return "Tamanho indisponível";
     return "Adicionar ao carrinho";
   }
 
@@ -236,11 +251,11 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
         {
           id: product!.id,
           name: product!.name,
-          price: product!.price,
+          price: unitPrice,
           image: imageUrl,
           variantId: selectedVariant?.id,
           size: selectedVariant?.size,
-          available,
+          available: isDisabled ? 0 : availableUnits(selectedVariant ?? product!),
         },
         quantity,
       );
@@ -287,7 +302,7 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
           </div>
 
           <div className="mt-2 flex flex-wrap items-baseline gap-x-3 border-b border-white/10 pb-4 md:mt-4 md:pb-5">
-            {product.oldPrice && product.oldPrice > product.price && (
+            {product.oldPrice && product.oldPrice > unitPrice && (
               <span className="order-last text-white/60 line-through text-base">
                 R${" "}
                 {product.oldPrice.toLocaleString("pt-BR", {
@@ -295,13 +310,24 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                 })}
               </span>
             )}
-            <span className="text-2xl md:text-3xl font-semibold text-[var(--gold)]">
-              R${" "}
-              {product.price.toLocaleString("pt-BR", {
-                minimumFractionDigits: 2,
-              })}
+            {startingAt && <span className="text-sm text-white/65">a partir de</span>}
+            <span data-product-price className="text-2xl md:text-3xl font-semibold text-[var(--gold)]">
+              {brl(unitPrice)}
             </span>
           </div>
+
+          {rules?.enabled && wholesalePrice !== null && wholesalePrice !== undefined && (
+            <p className="mt-3 text-sm text-white/75">
+              No atacado, a partir de {rules.wholesaleMinPieces} peças:{" "}
+              <strong className="text-[var(--gold)]">{brl(wholesalePrice)}</strong> cada.{" "}
+              <Link
+                href={`/atacado?q=${encodeURIComponent(product.name)}`}
+                className="underline underline-offset-4 hover:text-[var(--gold)]"
+              >
+                Comprar no atacado
+              </Link>
+            </p>
+          )}
 
           {/* VARIANTES */}
           {hasVariants && (
@@ -333,12 +359,14 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                       key={v.id}
                       disabled={disabled}
                       aria-pressed={selectedVariant?.id === v.id}
-                      title={disabled ? `Tamanho ${v.size} esgotado` : undefined}
+                      title={disabled ? `Tamanho ${v.size} indisponível` : undefined}
                       onClick={() => {
                         setSelectedVariant(v);
                         setSizeError(false);
                         setFeedback(null);
-                        setQuantity((value) => Math.min(value, Math.max(1, v.stock)));
+                        setQuantity((value) =>
+                          Math.min(value, Math.max(1, availableUnits(v) ?? value)),
+                        );
                       }}
                       className={`
                         min-w-[3.25rem] h-12 px-4 rounded-lg border text-sm font-medium
@@ -390,15 +418,8 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
                     +
                   </button>
                 </div>
-                {hasVariants && !selectedVariant ? (
+                {hasVariants && !selectedVariant && (
                   <span className="text-xs text-white/60">Escolha o tamanho primeiro</span>
-                ) : (
-                  available !== undefined &&
-                  available <= 3 && (
-                    <span className="text-xs text-orange-300">
-                      {available === 1 ? "Última unidade" : `Restam ${available} unidades`}
-                    </span>
-                  )
                 )}
               </div>
             </div>
@@ -418,6 +439,8 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
             </p>
           )}
 
+          <PreparationNotice className="mt-5" />
+
           {/* CTA DESKTOP */}
           <div className="hidden lg:flex mt-7 flex-col gap-3">
             <button
@@ -434,7 +457,7 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
             </button>
 
             <a
-              href="https://wa.me/5562994694804"
+              href={STORE_WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="bs-btn bs-btn-secondary w-full"
@@ -469,7 +492,7 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
       {/* 🔥 BARRA FIXA MOBILE (APP FEEL) */}
       <div data-buybar className="fixed bottom-0 left-0 w-full gap-3 bg-black/95 backdrop-blur-xl border-t border-white/10 px-4 pt-3 pb-safe flex items-center justify-between lg:hidden z-50 shadow-[0_-10px_40px_rgba(0,0,0,0.8)]">
         <div className="flex flex-col">
-          {product.oldPrice && product.oldPrice > product.price && (
+          {product.oldPrice && product.oldPrice > unitPrice && (
             <span className="text-white/60 line-through text-[11px]">
               R${" "}
               {product.oldPrice.toLocaleString("pt-BR", {
@@ -478,10 +501,10 @@ export default function ProductView({ slug, initialProduct, renderedAt }: Props)
             </span>
           )}
           <span className="text-[var(--gold)] font-semibold text-lg leading-none">
-            R${" "}
-            {product.price.toLocaleString("pt-BR", {
-              minimumFractionDigits: 2,
-            })}
+            {startingAt && (
+              <span className="mr-1 text-[11px] font-normal text-white/65">a partir de</span>
+            )}
+            {brl(unitPrice)}
           </span>
           {hasVariants && !isCompletelyOutOfStock && (
             <span className="mt-1 text-[11px] text-white/70">

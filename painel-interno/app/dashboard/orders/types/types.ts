@@ -1,3 +1,5 @@
+import type { OrderChannel, SalesChannel, SupplyEvent } from "@/lib/commerce";
+
 export type OrderProduct = {
   id: string;
   name: string;
@@ -12,6 +14,12 @@ export type OrderItem = {
   size?: string | null;
   variantId?: string | null;
   product: OrderProduct;
+  channel?: SalesChannel;
+  discountCents?: number;
+  /** Nulo em pedidos anteriores à venda sob encomenda. */
+  allocatedQuantity?: number | null;
+  supplyStatus?: string | null;
+  supplyEvents?: SupplyEvent[];
 };
 
 export type OrderCustomer = {
@@ -63,6 +71,13 @@ export type Order = {
   status: string;
   createdAt: string;
   updatedAt: string;
+  channel?: OrderChannel;
+  preparationMinDays?: number | null;
+  preparationMaxDays?: number | null;
+  paidAt?: string | null;
+  /** Fim do prazo de preparação e se venceu com peças pendentes. */
+  dueAt?: string | null;
+  overdue?: boolean;
   customer: OrderCustomer;
   address?: OrderAddress | null;
   payment?: OrderPayment | null;

@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { errorMessage, notify } from "@/store/toast";
 import { formatCep } from "@/lib/validation";
 import CartIntegrityNotice, { usePendingItems } from "@/components/cart/CartIntegrityNotice";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
+import WholesaleStatus, { useWholesaleState } from "@/components/commerce/WholesaleStatus";
 
 export default function CartPage() {
   const {
@@ -32,6 +34,7 @@ export default function CartPage() {
     syncing,
   } = useCart();
   const pending = usePendingItems();
+  const wholesale = useWholesaleState();
 
   const [zip, setZip] = useState("");
 
@@ -42,9 +45,7 @@ export default function CartPage() {
   const [busyItem, setBusyItem] = useState<string | null>(null);
 
   // Itens que não podem ser comprados como estão.
-  const blocked = items.filter(
-    (item) => item.available !== undefined && item.quantity > item.available,
-  );
+  const blocked = items.filter((item) => item.available === 0);
 
   useEffect(() => {
     loadCart();
@@ -122,7 +123,12 @@ export default function CartPage() {
     }
 
     if (blocked.length > 0) {
-      notify.error("Ajuste os itens sem estoque antes de continuar.");
+      notify.error("Remova os itens indisponíveis antes de continuar.");
+      return;
+    }
+
+    if (wholesale.blocked) {
+      notify.error("Complete o mínimo do atacado ou escolha comprar essas peças no varejo.");
       return;
     }
 
@@ -222,21 +228,26 @@ export default function CartPage() {
                   )}
 
                   <p className="mt-2 text-[var(--gold)] text-lg md:text-xl font-medium">
+                    {item.channel === "WHOLESALE" &&
+                      item.retailPrice !== undefined &&
+                      item.retailPrice > item.price && (
+                        <span className="mr-2 text-sm text-white/55 line-through">
+                          {brl(item.retailPrice)}
+                        </span>
+                      )}
                     {brl(item.price)}
                   </p>
-
-                  {item.available !== undefined && item.quantity > item.available && (
-                    <p role="alert" className="mt-2 text-xs text-red-400">
-                      {item.available === 0
-                        ? "Indisponível no momento. Remova para continuar."
-                        : `Só há ${item.available} em estoque. Diminua a quantidade.`}
+                  {item.channel === "WHOLESALE" && (
+                    <p className="mt-1 text-[11px] uppercase tracking-widest text-[var(--gold)]">
+                      Atacado
                     </p>
                   )}
-                  {item.available !== undefined &&
-                    item.available > 0 &&
-                    item.quantity === item.available && (
-                      <p className="mt-2 text-xs text-orange-300">Quantidade máxima em estoque.</p>
-                    )}
+
+                  {item.available === 0 && (
+                    <p role="alert" className="mt-2 text-xs text-red-400">
+                      Indisponível no momento. Remova para continuar.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 mt-6">
@@ -256,10 +267,7 @@ export default function CartPage() {
 
                     <button
                       aria-label={`Aumentar quantidade de ${item.name}`}
-                      disabled={
-                        busyItem === item.cartItemId ||
-                        (item.available !== undefined && item.quantity >= item.available)
-                      }
+                      disabled={busyItem === item.cartItemId || item.available === 0}
                       onClick={() => changeItem(item.cartItemId, increase)}
                       className="disabled:opacity-30 w-11 h-11 border border-white/20 rounded-full hover:border-[var(--gold)] transition"
                     >
@@ -411,6 +419,10 @@ export default function CartPage() {
             </div>
           )}
 
+          <div className="mb-4">
+            <WholesaleStatus />
+          </div>
+
           {/* VALORES */}
           <div className="space-y-3 text-sm">
             <div className="flex justify-between text-white/70">
@@ -438,6 +450,8 @@ export default function CartPage() {
               </span>
             </div>
           </div>
+
+          <PreparationNotice className="mt-5" />
 
           {/* PROVA */}
           <div className="mt-5 text-xs text-white/60 space-y-1">

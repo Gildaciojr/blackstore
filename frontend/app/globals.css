@@ -261,3 +261,25 @@ input:focus, button:focus, select:focus{
     transition-delay: 0s;
   }
 }
+
+/* ===== atacado e WhatsApp ===== */
+
+.bs-progress{ width: 100%; height: .4rem; appearance: none; border: 0; border-radius: 9999px; overflow: hidden; background: rgba(255,255,255,.12); }
+.bs-progress::-webkit-progress-bar{ background: rgba(255,255,255,.12); }
+.bs-progress::-webkit-progress-value{ background: var(--gold); }
+.bs-progress::-moz-progress-bar{ background: var(--gold); }
+
+.bs-wa{
+  left: max(0.75rem, env(safe-area-inset-left));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+/* A barra de compra e a mini sacola ficam embaixo; o botão sobe. */
+body:has([data-minibag]) .bs-wa{ bottom: calc(5rem + env(safe-area-inset-bottom)); }
+body:has([data-minibag]) footer{ padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+@media (max-width: 1023px){
+  body:has([data-buybar]) .bs-wa{ bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+}
+/* No celular o aviso de cupom ocupa a largura toda: o botão espera ele fechar. */
+@media (max-width: 639px){
+  body:has(.bs-coupon) .bs-wa{ display: none; }
+}

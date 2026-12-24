@@ -7,7 +7,14 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { isArchivedAddress } from '../address/archived-address';
-import { Prisma, ReservationStatus } from '@prisma/client';
+import { Prisma, ReservationStatus, type SalesChannel } from '@prisma/client';
+import {
+  commerceRules,
+  fromCents,
+  retailUnitCents,
+  wholesaleUnitCents,
+} from '../commerce/commerce';
+import { publicOrder } from '../commerce/public-order';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { matchShippingQuote, quoteShipping } from '../shipping/shipping.rules';
@@ -47,13 +54,23 @@ const CART_CHANGED_MESSAGE =
 const toCents = (value: number) => Math.round(value * 100);
 
 function assertSameItems(
-  expected: { productId: string; variantId?: string | null; quantity: number }[],
-  actual: { productId: string; variantId: string | null; quantity: number }[],
+  expected: {
+    productId: string;
+    variantId?: string | null;
+    quantity: number;
+    channel?: SalesChannel;
+  }[],
+  actual: {
+    productId: string;
+    variantId: string | null;
+    quantity: number;
+    channel?: SalesChannel;
+  }[],
 ) {
   const summary = (items: typeof expected) => {
     const totals = new Map<string, number>();
     for (const item of items) {
-      const key = `${item.productId}:${item.variantId ?? ''}`;
+      const key = `${item.productId}:${item.variantId ?? ''}:${item.channel ?? 'RETAIL'}`;
       totals.set(key, (totals.get(key) ?? 0) + item.quantity);
     }
     return [...totals]
@@ -114,17 +131,21 @@ export class OrdersService {
     };
   }
 
+  /** Devolve, por linha da sacola, quantas unidades saíram do estoque livre. */
   private async reserveStock(
     tx: Prisma.TransactionClient,
     items: Array<{
+      id?: string;
       productId: string;
       variantId: string | null;
       quantity: number;
       product: { name: string; variants: Array<{ id: string }> };
       variant: { id: string; productId: string; size: string } | null;
     }>,
+    backorder = false,
   ) {
     const variantProductIds = new Set<string>();
+    const allocations = new Map<string, number>();
 
     const orderedItems = [...items].sort((left, right) =>
       `${left.productId}:${left.variantId ?? ''}`.localeCompare(
@@ -135,7 +156,7 @@ export class OrdersService {
     const productsWithVariants = [
       ...new Set(
         orderedItems
-          .filter((item) => item.product.variants.length > 0)
+          .filter((item) => backorder || item.product.variants.length > 0)
           .map((item) => item.productId),
       ),
     ].sort();
@@ -157,6 +178,10 @@ export class OrdersService {
     }
 
     for (const item of orderedItems) {
+      // Sob encomenda reserva só o que existe; o restante fica para o fornecedor.
+      const wanted = backorder ? await this.freeUnits(tx, item, item.quantity) : item.quantity;
+      allocations.set(item.id ?? '', wanted);
+
       if (item.product.variants.length) {
         if (!item.variantId || !item.variant || item.variant.productId !== item.productId) {
           throw new BadRequestException(`Variação inválida para "${item.product.name}"`);
@@ -168,13 +193,16 @@ export class OrdersService {
          * O estoque físico NÃO é diminuído no checkout.
          * Apenas reservedStock aumenta se ainda houver disponibilidade.
          */
-        const affected = await tx.$executeRaw(
-          Prisma.sql`UPDATE "ProductVariant"
-            SET "reservedStock" = "reservedStock" + ${item.quantity}
-            WHERE "id" = ${item.variantId}
-              AND "productId" = ${item.productId}
-              AND ("stock" - "reservedStock") >= ${item.quantity}`,
-        );
+        const affected =
+          wanted === 0
+            ? 1
+            : await tx.$executeRaw(
+                Prisma.sql`UPDATE "ProductVariant"
+                  SET "reservedStock" = "reservedStock" + ${wanted}
+                  WHERE "id" = ${item.variantId}
+                    AND "productId" = ${item.productId}
+                    AND ("stock" - "reservedStock") >= ${wanted}`,
+              );
 
         if (affected !== 1) {
           throw new BadRequestException(`Estoque insuficiente para tamanho ${item.variant.size}`);
@@ -188,12 +216,15 @@ export class OrdersService {
          * Mesma proteção atômica:
          * estoque físico - estoque reservado precisa comportar a nova reserva.
          */
-        const affected = await tx.$executeRaw(
-          Prisma.sql`UPDATE "Product"
-            SET "reservedStock" = "reservedStock" + ${item.quantity}
-            WHERE "id" = ${item.productId}
-              AND ("stock" - "reservedStock") >= ${item.quantity}`,
-        );
+        const affected =
+          wanted === 0
+            ? 1
+            : await tx.$executeRaw(
+                Prisma.sql`UPDATE "Product"
+                  SET "reservedStock" = "reservedStock" + ${wanted}
+                  WHERE "id" = ${item.productId}
+                    AND ("stock" - "reservedStock") >= ${wanted}`,
+              );
 
         if (affected !== 1) {
           throw new BadRequestException(`Produto "${item.product.name}" sem estoque suficiente`);
@@ -220,6 +251,20 @@ export class OrdersService {
         },
       });
     }
+
+    return allocations;
+  }
+
+  private async freeUnits(
+    tx: Prisma.TransactionClient,
+    item: { productId: string; variantId: string | null; product: { variants: unknown[] } },
+    wanted: number,
+  ) {
+    const source = item.product.variants.length
+      ? await tx.productVariant.findUnique({ where: { id: item.variantId ?? '' } })
+      : await tx.product.findUnique({ where: { id: item.productId } });
+    if (!source) return wanted; // A atualização condicional recusa a variação inválida.
+    return Math.min(wanted, Math.max(0, source.stock - source.reservedStock));
   }
 
   private async removeReservedCartSnapshot(
@@ -259,7 +304,7 @@ export class OrdersService {
 
     if (existing) {
       this.assertCheckoutOwner(existing, authenticatedCustomerId);
-      return existing;
+      return this.present(existing);
     }
 
     if (paymentDrainMode()) {
@@ -269,7 +314,7 @@ export class OrdersService {
     }
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const created = await this.prisma.$transaction(async (tx) => {
         // Impede que o endereço seja editado ou apagado enquanto o pedido nasce.
         await tx.$queryRaw(
           Prisma.sql`SELECT "id" FROM "Address" WHERE "id" = ${data.addressId} FOR SHARE`,
@@ -314,18 +359,65 @@ export class OrdersService {
           assertSameItems(data.expectedItems, cartItems);
         }
 
-        const subtotal = Number(
-          cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0).toFixed(2),
-        );
+        const rules = await commerceRules(tx);
+        const changed = (expected: number | undefined, current: number) =>
+          expected !== undefined && expected !== current;
+        if (
+          changed(data.expectedPreparationMinDays, rules.preparationMinDays) ||
+          changed(data.expectedPreparationMaxDays, rules.preparationMaxDays)
+        ) {
+          throw new ConflictException(
+            'O prazo de preparação mudou. Confira o novo prazo antes de finalizar.',
+          );
+        }
+        const lines = cartItems.map((item) => {
+          if (item.product.active === false || item.variant?.active === false) {
+            throw new BadRequestException(
+              `"${item.product.name}" não está mais disponível. Remova-o da sacola.`,
+            );
+          }
+          const channel = item.channel ?? 'RETAIL';
+          const retail = retailUnitCents(item.product, item.variant);
+          let unit = retail;
+          if (channel === 'WHOLESALE') {
+            const wholesale = wholesaleUnitCents(rules, item.product, item.variant);
+            if (wholesale === null) {
+              throw new ConflictException(
+                `"${item.product.name}" não está disponível no atacado. Confira sua sacola.`,
+              );
+            }
+            unit = wholesale;
+          }
+          return { item, channel, unit, discount: retail - unit };
+        });
+
+        const pieces = lines
+          .filter((line) => line.channel === 'WHOLESALE')
+          .reduce((sum, line) => sum + line.item.quantity, 0);
+        if (pieces > 0 && pieces < rules.wholesaleMinPieces) {
+          throw new BadRequestException(
+            `O atacado exige pelo menos ${rules.wholesaleMinPieces} peças. Você tem ${pieces}.`,
+          );
+        }
+
+        const centsOf = (list: typeof lines) =>
+          list.reduce((sum, line) => sum + line.unit * line.item.quantity, 0);
+        const subtotalCents = centsOf(lines);
+        const subtotal = fromCents(subtotalCents);
 
         if (subtotal <= 0) {
           throw new BadRequestException('Subtotal inválido');
         }
 
-        await this.reserveStock(tx, cartItems);
+        const allocations = await this.reserveStock(tx, cartItems, rules.enabled);
 
+        // Cupom vale somente para as peças de varejo.
+        const retailCents = centsOf(lines.filter((line) => line.channel === 'RETAIL'));
+        if (data.couponCode && retailCents === 0) {
+          throw new BadRequestException('Cupons valem somente para peças de varejo.');
+        }
         const coupon = data.couponCode
-          ? await this.reserveCoupon(tx, data.couponCode, subtotal)
+          ? await this.reserveCoupon(tx, data.couponCode, fromCents(retailCents))
           : null;
 
         const discount = coupon?.discount ?? 0;
@@ -339,6 +431,7 @@ export class OrdersService {
           throw new ConflictException(CART_CHANGED_MESSAGE);
         }
 
+        const channels = new Set(lines.map((line) => line.channel));
         const order = await tx.order.create({
           data: {
             checkoutKey: data.checkoutKey,
@@ -356,17 +449,23 @@ export class OrdersService {
             shippingName: shipping.name,
             shippingDeadline: shipping.deadline,
             status: 'pending',
+            channel: channels.size > 1 ? 'MIXED' : lines[0].channel,
+            preparationMinDays: rules.preparationMinDays,
+            preparationMaxDays: rules.preparationMaxDays,
           },
         });
 
         await tx.orderItem.createMany({
-          data: cartItems.map((item) => ({
+          data: lines.map(({ item, channel, unit, discount: unitDiscount }) => ({
             orderId: order.id,
             productId: item.productId,
             variantId: item.variantId,
             size: item.size,
             quantity: item.quantity,
-            price: item.product.price,
+            price: fromCents(unit),
+            channel,
+            discountCents: unitDiscount,
+            allocatedQuantity: allocations.get(item.id) ?? item.quantity,
           })),
         });
 
@@ -379,6 +478,7 @@ export class OrdersService {
           include: orderDetails,
         });
       });
+      return await this.present(created);
     } catch (error: unknown) {
       if ((error as { code?: string }).code !== 'P2002') {
         throw error;
@@ -392,8 +492,12 @@ export class OrdersService {
 
       this.assertCheckoutOwner(winner, authenticatedCustomerId);
 
-      return winner;
+      return this.present(winner);
     }
+  }
+
+  private async present<O extends Parameters<typeof publicOrder>[1]>(order: O) {
+    return publicOrder(await commerceRules(this.prisma), order);
   }
 
   async getOrders(customerId: string, authenticatedCustomerId: string) {
@@ -401,7 +505,8 @@ export class OrdersService {
       throw new ForbiddenException('Customer ownership mismatch');
     }
 
-    return this.prisma.order.findMany({
+    const rules = await commerceRules(this.prisma);
+    const orders = await this.prisma.order.findMany({
       where: {
         customerId: authenticatedCustomerId,
       },
@@ -410,6 +515,7 @@ export class OrdersService {
         createdAt: 'desc',
       },
     });
+    return orders.map((order) => publicOrder(rules, order));
   }
 
   async getOrder(id: string, authenticatedCustomerId: string) {
@@ -425,6 +531,6 @@ export class OrdersService {
       throw new NotFoundException('Pedido não encontrado');
     }
 
-    return order;
+    return this.present(order);
   }
 }

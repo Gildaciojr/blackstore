@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import CartIntegrityNotice, { usePendingItems } from "@/components/cart/CartIntegrityNotice";
+import PreparationNotice from "@/components/commerce/PreparationNotice";
+import WholesaleStatus, { useWholesaleState } from "@/components/commerce/WholesaleStatus";
 import { useCart, type CartItem } from "@/store/cart";
 import { errorMessage } from "@/store/toast";
 import { brl } from "@/lib/format";
@@ -35,10 +37,10 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const unavailable = items.some(
-    (item) => item.available !== undefined && item.quantity > item.available,
-  );
-  const blocked = status !== "ready" || syncing || pending.length > 0 || unavailable;
+  const wholesale = useWholesaleState();
+  const unavailable = items.some((item) => item.available === 0);
+  const blocked =
+    status !== "ready" || syncing || pending.length > 0 || unavailable || wholesale.blocked;
 
   return (
     <Modal title="Sua sacola" variant="right" onClose={onClose}>
@@ -73,6 +75,13 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
             <DrawerItem key={item.cartItemId} item={item} onRun={run} actions={{ increase, decrease, removeItem }} />
           ))}
         </ul>
+
+        {items.length > 0 && (
+          <div className="mt-4 space-y-3">
+            <WholesaleStatus onNavigate={onClose} />
+            <PreparationNotice />
+          </div>
+        )}
       </div>
 
       {items.length > 0 && (
@@ -91,7 +100,7 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
           </dl>
           <p className="mt-1 text-xs text-white/60">Frete calculado pelo CEP no checkout.</p>
           {unavailable && (
-            <p className="mt-2 text-sm text-red-300">Ajuste os itens sem estoque para continuar.</p>
+            <p className="mt-2 text-sm text-red-300">Remova os itens indisponíveis para continuar.</p>
           )}
           <div className="mt-3 flex flex-col gap-2">
             {blocked ? (
@@ -128,7 +137,7 @@ function DrawerItem({
   onRun: (action: () => Promise<void>, fallback: string) => Promise<void>;
   actions: Actions;
 }) {
-  const atLimit = item.available !== undefined && item.quantity >= item.available;
+  const atLimit = item.available === 0;
 
   return (
     <li className="flex gap-3">
@@ -140,6 +149,7 @@ function DrawerItem({
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm text-white">{item.name}</p>
         {item.size && <p className="text-xs text-white/65">Tamanho {item.size}</p>}
+        {item.channel === "WHOLESALE" && <p className="text-xs text-[var(--gold)]">Atacado</p>}
         <p className="mt-1 text-sm">
           {item.oldPrice && item.oldPrice > item.price && (
             <span className="mr-2 text-white/55 line-through">{brl(item.oldPrice)}</span>

@@ -10,11 +10,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, ProductSize } from '@prisma/client';
+import { pendingQuantity, toCents } from '../commerce/commerce';
 
 import { PrismaService } from '../prisma/prisma.service';
 
-import { CreateAdminProductDto } from './dto/create-admin-product.dto';
+import { CreateAdminProductDto, type VariantSettingDto } from './dto/create-admin-product.dto';
 import { UpdateAdminProductDto } from './dto/update-admin-product.dto';
 
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
@@ -156,15 +157,37 @@ export class AdminProductsController {
 
     const slug = await this.getUniqueSlug(dto.slug || dto.name);
 
-    const { medias, variants, stock: requestedStock, ...productData } = dto;
+    const {
+      medias,
+      variants,
+      stock: requestedStock,
+      variantSettings,
+      singleSize,
+      expectedPrice,
+      expectedOldPrice,
+      expectedActive,
+      expectedWholesaleEnabled,
+      ...productData
+    } = dto;
+    void expectedPrice;
+    void expectedOldPrice;
+    void expectedActive;
+    void expectedWholesaleEnabled;
 
     const hasVariants = Boolean(variants?.length);
+
+    // Roupa nasce com a grade completa; tamanho único precisa ser declarado.
+    if (!hasVariants && !singleSize) {
+      throw new BadRequestException(
+        'Informe a grade de tamanhos ou marque o produto como tamanho único (acessório).',
+      );
+    }
 
     const physicalStock = hasVariants
       ? variants!.reduce((sum, variant) => sum + variant.stock, 0)
       : requestedStock;
 
-    return this.prisma.product.create({
+    const created = await this.prisma.product.create({
       data: {
         ...productData,
         name: dto.name.trim(),
@@ -196,6 +219,81 @@ export class AdminProductsController {
         category: true,
       },
     });
+
+    if (!hasVariants) return created;
+
+    await this.completeGrid(this.prisma, created.id);
+    await this.applyVariantSettings(this.prisma, created.id, variantSettings);
+
+    return this.prisma.product.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { medias: true, variants: true, category: true },
+    });
+  }
+
+  /** Grade PP a GG completa: o que não tem estoque é vendido sob encomenda. */
+  private async completeGrid(client: Prisma.TransactionClient | PrismaService, productId: string) {
+    await client.productVariant.createMany({
+      data: Object.values(ProductSize).map((size) => ({
+        productId,
+        size,
+        stock: 0,
+        onDemand: true,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  /**
+   * Valor a gravar. Devolver o que foi lido não é alteração, e uma tela antiga não
+   * sobrescreve o que mudou depois que ela foi aberta.
+   */
+  private edited<T>(
+    label: string,
+    requested: T | undefined,
+    expected: T | undefined,
+    current: T,
+  ): T | undefined {
+    if (requested === undefined || expected === undefined) return requested;
+    if (requested === expected) return undefined;
+    if (current !== expected && current !== requested) {
+      throw new ConflictException(
+        `${label} mudou enquanto o produto era editado. Abra o produto novamente.`,
+      );
+    }
+    return requested;
+  }
+
+  private async applyVariantSettings(
+    client: Prisma.TransactionClient | PrismaService,
+    productId: string,
+    settings: VariantSettingDto[] | undefined,
+  ) {
+    for (const setting of settings ?? []) {
+      const variant = await client.productVariant.findFirst({
+        where: { productId, size: setting.size },
+      });
+      if (!variant) continue;
+      const price = this.edited(
+        `O preço do tamanho ${setting.size}`,
+        setting.price,
+        setting.expectedPrice,
+        variant.priceCents === null ? null : variant.priceCents / 100,
+      );
+      const active = this.edited(
+        `A situação do tamanho ${setting.size}`,
+        setting.active,
+        setting.expectedActive,
+        variant.active,
+      );
+      await client.productVariant.update({
+        where: { id: variant.id },
+        data: {
+          priceCents: price === undefined ? undefined : price === null ? null : toCents(price),
+          active,
+        },
+      });
+    }
   }
 
   @Patch(':id')
@@ -255,7 +353,34 @@ export class AdminProductsController {
         variants,
         expectedStock,
         removedVariants,
+        active,
+        wholesaleEnabled,
+        variantSettings,
+        expectedPrice,
+        expectedOldPrice,
+        expectedActive,
+        expectedWholesaleEnabled,
       } = dto;
+
+      const nextPrice = this.edited('O preço', price, expectedPrice, current.price);
+      const nextOldPrice = this.edited<number | null>(
+        'O preço anterior',
+        oldPrice,
+        expectedOldPrice,
+        current.oldPrice,
+      );
+      const nextActive = this.edited(
+        'A situação do produto',
+        active,
+        expectedActive,
+        current.active,
+      );
+      const nextWholesale = this.edited(
+        'A participação no atacado',
+        wholesaleEnabled,
+        expectedWholesaleEnabled,
+        current.wholesaleEnabled,
+      );
 
       const variantsProvided = variants !== undefined;
 
@@ -324,6 +449,25 @@ export class AdminProductsController {
           if (cartItems > 0) {
             throw new BadRequestException(
               'Não é possível criar variações enquanto o produto está presente em carrinhos',
+            );
+          }
+
+          // Um pedido aberto sem tamanho ficaria sem como ser separado.
+          const sold = await tx.orderItem.findMany({
+            where: {
+              productId: id,
+              variantId: null,
+              order: { reservationStatus: { in: ['RESERVED', 'COMMITTED'] } },
+            },
+            include: { order: { select: { reservationStatus: true } } },
+          });
+          if (
+            sold.some(
+              (item) => item.order.reservationStatus === 'RESERVED' || pendingQuantity(item) > 0,
+            )
+          ) {
+            throw new BadRequestException(
+              'Não é possível criar variações enquanto há pedidos deste produto em aberto ou pendentes',
             );
           }
 
@@ -515,11 +659,13 @@ export class AdminProductsController {
         data: {
           name: name?.trim() ?? current.name,
           description,
-          price,
-          oldPrice,
+          price: nextPrice,
+          oldPrice: nextOldPrice,
           image,
           categoryId,
           slug,
+          active: nextActive,
+          wholesaleEnabled: nextWholesale,
 
           stock: nextPhysicalStock,
 
@@ -534,6 +680,12 @@ export class AdminProductsController {
               : undefined,
         },
       });
+
+      // Produto que ganha grade agora nasce com ela completa.
+      if (current.variants.length === 0 && (variants ?? []).length > 0) {
+        await this.completeGrid(tx, id);
+      }
+      await this.applyVariantSettings(tx, id, variantSettings);
 
       return tx.product.findUnique({
         where: {

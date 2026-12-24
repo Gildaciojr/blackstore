@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { commerceRules } from '../commerce/commerce';
+import { publicOrder } from '../commerce/public-order';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { activeAddressFilter } from '../address/archived-address';
@@ -47,7 +49,8 @@ export class CustomerService {
   }
 
   async getOrders(customerId: string) {
-    return this.prisma.order.findMany({
+    const rules = await commerceRules(this.prisma);
+    const orders = await this.prisma.order.findMany({
       where: { customerId },
       include: {
         items: {
@@ -60,5 +63,6 @@ export class CustomerService {
         createdAt: 'desc',
       },
     });
+    return orders.map((order) => publicOrder(rules, order));
   }
 }

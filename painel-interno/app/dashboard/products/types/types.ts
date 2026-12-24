@@ -7,6 +7,9 @@ export type ProductVariant = {
   size: "PP" | "P" | "M" | "G" | "GG";
   stock: number;
   reservedStock?: number;
+  /** Preço próprio do tamanho, em centavos; nulo usa o preço do produto. */
+  priceCents?: number | null;
+  active?: boolean;
 };
 
 export type Product = {
@@ -20,6 +23,8 @@ export type Product = {
   reservedStock?: number;
   image: string;
   categoryId: string;
+  active?: boolean;
+  wholesaleEnabled?: boolean;
 
   // 🔥 NOVO (OBRIGATÓRIO)
   medias?: ProductMedia[];

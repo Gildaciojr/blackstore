@@ -1,34 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { commerceRules, publicProduct } from '../commerce/commerce';
 import { CreateProductDto } from './dto/create-product.dto';
 
 @Injectable()
 export class ProductsService {
   constructor(private prisma: PrismaService) {}
-
-  private getAvailableStock(stock: number, reservedStock: number) {
-    return Math.max(0, stock - reservedStock);
-  }
-
-  private withAvailableStock<
-    T extends {
-      stock: number;
-      reservedStock: number;
-      variants: Array<{
-        stock: number;
-        reservedStock: number;
-      }>;
-    },
-  >(product: T) {
-    return {
-      ...product,
-      stock: this.getAvailableStock(product.stock, product.reservedStock),
-      variants: product.variants.map((variant) => ({
-        ...variant,
-        stock: this.getAvailableStock(variant.stock, variant.reservedStock),
-      })),
-    };
-  }
 
   async create(data: CreateProductDto) {
     const { variants, ...productData } = data;
@@ -66,7 +43,9 @@ export class ProductsService {
   }
 
   async findAll() {
+    const rules = await commerceRules(this.prisma);
     const products = await this.prisma.product.findMany({
+      where: { active: true },
       include: {
         category: true,
         medias: true,
@@ -77,7 +56,7 @@ export class ProductsService {
       },
     });
 
-    return products.map((product) => this.withAvailableStock(product));
+    return products.map((product) => publicProduct(rules, product));
   }
 
   async findBySlug(slug: string) {
@@ -90,16 +69,18 @@ export class ProductsService {
       },
     });
 
-    if (!product) {
+    if (!product || product.active === false) {
       return null;
     }
 
-    return this.withAvailableStock(product);
+    return publicProduct(await commerceRules(this.prisma), product);
   }
 
   async findByCategory(slug: string) {
+    const rules = await commerceRules(this.prisma);
     const products = await this.prisma.product.findMany({
       where: {
+        active: true,
         category: {
           slug,
         },
@@ -111,7 +92,7 @@ export class ProductsService {
       },
     });
 
-    return products.map((product) => this.withAvailableStock(product));
+    return products.map((product) => publicProduct(rules, product));
   }
 
   async update(id: string, data: CreateProductDto) {

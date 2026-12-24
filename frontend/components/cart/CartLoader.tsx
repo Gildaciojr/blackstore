@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { useAuth } from "@/store/auth";
 import { useCart } from "@/store/cart";
+import { useCommerce } from "@/store/commerce";
 
 export default function CartLoader() {
   const loadCart = useCart((state) => state.loadCart);
@@ -12,6 +13,18 @@ export default function CartLoader() {
 
   const reset = useCart((state) => state.reset);
   const previous = useRef<string | null>(null);
+  const loadCommerce = useCommerce((state) => state.load);
+
+  useEffect(() => {
+    // Depois da primeira pintura: as regras não podem atrasar a tela.
+    const load = () => void loadCommerce();
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(load, { timeout: 2000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = setTimeout(load, 200);
+    return () => clearTimeout(timer);
+  }, [loadCommerce]);
 
   useEffect(() => {
     // Ao sair da conta, cupom e frete daquela sessão não ficam na tela.

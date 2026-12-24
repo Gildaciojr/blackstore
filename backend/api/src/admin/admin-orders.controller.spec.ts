@@ -17,6 +17,8 @@ describe('AdminOrdersController Phase C lifecycle protection', () => {
       $transaction: jest.fn(async (...args: unknown[]) =>
         (args[0] as (tx: unknown) => Promise<unknown>)(prisma),
       ),
+      $queryRaw: jest.fn(async () => []),
+      orderItem: { findMany: jest.fn(async () => []) },
       order: {
         findUnique: jest.fn(async () => order),
         updateMany: jest.fn(async () => ({ count: changed })),
