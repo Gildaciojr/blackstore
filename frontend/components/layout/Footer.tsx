@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, ArrowRight, ShieldCheck, CreditCard } from "lucide-react";
 import { notify } from "@/store/toast";
+import { STORE_CNPJ, STORE_EMAIL, STORE_WHATSAPP_DISPLAY } from "@/lib/contact";
 import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
 export default function Footer() {
@@ -180,10 +181,10 @@ export default function Footer() {
             <ul className="space-y-4 text-white/65 text-xs md:text-sm mb-8">
               <li>
                 <a
-                  href="mailto:contato@blackstore.com"
-                  className="hover:text-[var(--gold)] transition-colors inline-block"
+                  href={`mailto:${STORE_EMAIL}`}
+                  className="hover:text-[var(--gold)] transition-colors inline-block break-all"
                 >
-                  contato@blackstore.com
+                  {STORE_EMAIL}
                 </a>
               </li>
               <li>
@@ -193,7 +194,7 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-[var(--gold)] transition-colors inline-block"
                 >
-                  WhatsApp: (62) 99469-4804
+                  WhatsApp: {STORE_WHATSAPP_DISPLAY}
                 </a>
               </li>
               <li>
@@ -233,8 +234,7 @@ export default function Footer() {
           <div className="text-[11px] text-white/60 tracking-wider text-center md:text-left">
             © {currentYear} Blackstore. Todos os direitos reservados.
             <br className="md:hidden" />
-            <span className="hidden md:inline"> | </span>CNPJ:
-            52.820702/0001-15
+            <span className="hidden md:inline"> | </span>CNPJ: {STORE_CNPJ}
           </div>
 
           <div className="flex items-center gap-3 text-white/60">

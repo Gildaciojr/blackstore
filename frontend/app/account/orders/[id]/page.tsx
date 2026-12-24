@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import PreparationNotice from "@/components/commerce/PreparationNotice";
 import OrderTracking from "@/components/account/OrderTracking";
+import OrderHelp from "@/components/account/OrderHelp";
 import { apiFetch } from "@/lib/api";
 import {
   orderStatusClasses,
@@ -292,6 +293,8 @@ export default function OrderPage() {
                 }
               />
             )}
+
+            <OrderHelp orderId={order.id} />
 
             {order.status === "delivered" && order.payment?.status === "paid" && (
               <Link

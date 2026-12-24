@@ -9,6 +9,7 @@ import { isValidCpf } from "@/lib/validation";
 import { captureSession, CHECKOUT_PENDING_KEY } from "@/lib/session";
 import CartIntegrityNotice from "@/components/cart/CartIntegrityNotice";
 import PreparationNotice from "@/components/commerce/PreparationNotice";
+import CheckoutPolicies from "@/components/checkout/CheckoutPolicies";
 import { useCommerce } from "@/store/commerce";
 import WholesaleStatus, { useWholesaleState } from "@/components/commerce/WholesaleStatus";
 import { lookupCep } from "@/lib/cep";
@@ -1774,6 +1775,8 @@ export default function CheckoutPage() {
                 </div>
               )}
             </button>
+
+            <CheckoutPolicies />
           </div>
         </div>
       </div>
