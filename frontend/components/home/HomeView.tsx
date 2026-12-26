@@ -15,10 +15,9 @@ import {
   parseHome,
   type Category,
   type HomeResponse,
-  type HomeSectionItem,
-  type LookbookItem,
 } from "@/lib/homeData";
-import type { Product, Variant } from "@/lib/parseProduct";
+import { pickLooks, type Look } from "@/lib/looks";
+import { parseProduct, type Product, type Variant } from "@/lib/parseProduct";
 import ProductQuickView from "@/components/ui/ProductQuickView";
 import WeeklyBestSellers from "@/components/sections/WeeklyBestSellers";
 import CouponFloatingBanner from "@/components/ui/CouponFloatingBanner";
@@ -50,16 +49,13 @@ type QuickProduct = {
 type HeroParallaxSlides = ComponentProps<typeof HeroParallax>["slides"];
 type HeroSlide = NonNullable<HeroParallaxSlides>[number];
 
-const LookbookTyped = Lookbook as unknown as React.ComponentType<{
-  items: LookbookItem[];
-}>;
-
 export default function HomeView({
   initialHome,
   categories,
   covers,
   renderedAt,
   heroShapes,
+  initialLooks,
 }: {
   initialHome: HomeResponse | null;
   categories: Category[];
@@ -67,8 +63,11 @@ export default function HomeView({
   heroShapes: Record<string, boolean>;
   covers: Record<string, string>;
   renderedAt: number;
+  /** Escolhidos no servidor: só os looks exibidos chegam ao navegador. */
+  initialLooks: Look[];
 }) {
   const [home, setHome] = useState<HomeResponse | null>(initialHome);
+  const [looks, setLooks] = useState<Look[]>(initialLooks);
   const [quickProduct, setQuickProduct] = useState<QuickProduct | null>(null);
   const [loading, setLoading] = useState(initialHome === null);
   // Página vinda do cache de navegação: busca preços e estoque de novo.
@@ -81,8 +80,23 @@ export default function HomeView({
 
     async function loadHome() {
       try {
-        const data = parseHome(await apiFetch<unknown>("/home"));
-        if (data) setHome(data);
+        const [homeData, catalog] = await Promise.all([
+          apiFetch<unknown>("/home"),
+          // Sem o catálogo, os looks saem dos produtos da própria Home.
+          apiFetch<unknown>("/products").catch(() => null),
+        ]);
+        const data = parseHome(homeData);
+        if (data) {
+          setHome(data);
+          setLooks(
+            pickLooks(
+              data,
+              Array.isArray(catalog)
+                ? catalog.flatMap((item: unknown) => parseProduct(item) ?? [])
+                : [],
+            ),
+          );
+        }
       } catch (err) {
         console.error("Erro ao carregar dados da home", err);
       } finally {
@@ -183,39 +197,6 @@ export default function HomeView({
     if (promotionImages.length > 0) return promotionImages[0];
     return getCover(firstPromotion);
   }, [promotionItems, getCover, getImages]);
-
-  function generateFallbackLookbook(products: HomeSectionItem[]): LookbookItem[] {
-    if (!products || products.length === 0) return [];
-
-    const safeProducts = products.slice(0, 6);
-    const result: LookbookItem[] = [];
-
-    safeProducts.forEach((p, i) => {
-      const isTop = i % 2 === 0;
-      result.push({
-        id: `${isTop ? "top" : "bottom"}-${p.product.id}`,
-        position: i + 1,
-        type: isTop ? "TOP" : "BOTTOM",
-        active: true,
-        product: p.product,
-        top: isTop ? "30%" : "65%",
-        left: isTop ? "60%" : "50%",
-      });
-    });
-
-    return result;
-  }
-
-  const lookbookItems = useMemo(() => {
-    if (home?.lookbook && home.lookbook.length > 0) return home.lookbook;
-
-    const fallback = generateFallbackLookbook([
-      ...(home?.launches ?? []),
-      ...(home?.promotions ?? []),
-    ]);
-
-    return fallback.length > 0 ? fallback : [];
-  }, [home]);
 
   if (loading) {
     return (
@@ -353,9 +334,7 @@ export default function HomeView({
         </Reveal>
       </section>
 
-      <Reveal>
-        <LookbookTyped items={lookbookItems} />
-      </Reveal>
+      <Lookbook looks={looks} />
 
       {/* SEÇÃO CONECTE-SE */}
       <section className="relative border-y border-white/10 py-12 md:py-16">

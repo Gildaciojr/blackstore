@@ -1,16 +1,109 @@
 "use client";
 
 import { PASSWORD_TOO_LONG, passwordTooLong } from "@/lib/password";
+import Image from "next/image";
 import Link from "next/link";
+import { AlertCircle, ArrowRight, Check, Eye, EyeOff, LoaderCircle } from "lucide-react";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 
 import { useAuth } from "@/store/auth";
 import { useCart } from "@/store/cart";
 import { errorMessage, notify } from "@/store/toast";
 import { safeRedirect } from "@/lib/session";
 import { formatPhone, isValidEmail, onlyDigits } from "@/lib/validation";
+
+type RegisterField = "name" | "surname" | "email" | "phone" | "password";
+
+const inputClass =
+  "bs-field h-[3.25rem] w-full min-w-0 rounded-xl border bg-[#17171a] px-4 text-base text-white outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-white/45 focus:border-[var(--gold)] focus:shadow-[0_0_0_3px_rgba(212,175,55,.18)] disabled:cursor-not-allowed disabled:opacity-60";
+
+/** Campo com rótulo, marca de preenchido e a mensagem do próprio campo. */
+function Field({
+  id,
+  label,
+  note,
+  error,
+  done = false,
+  trailing,
+  ...input
+}: InputHTMLAttributes<HTMLInputElement> & {
+  id: string;
+  label: string;
+  note?: ReactNode;
+  error?: string;
+  done?: boolean;
+  trailing?: ReactNode;
+}) {
+  const described = [error && `${id}-erro`, note && `${id}-nota`].filter(Boolean).join(" ");
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-[13px] text-white/75">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={described || undefined}
+          className={`${inputClass} ${error ? "border-red-400/80" : "border-white/15"} ${
+            trailing ? "pr-14" : done ? "pr-11" : ""
+          }`}
+          {...input}
+        />
+        {trailing ??
+          (done && (
+            <Check
+              size={16}
+              aria-hidden
+              className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--gold)]"
+            />
+          ))}
+      </div>
+      {error && (
+        <p id={`${id}-erro`} role="alert" className="mt-1.5 text-[13px] text-red-400">
+          {error}
+        </p>
+      )}
+      {note && (
+        <div id={`${id}-nota`} className="mt-1.5 text-xs text-white/65">
+          {note}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={shown ? "Ocultar senha" : "Mostrar senha"}
+      className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-white/65 transition-colors hover:text-white"
+    >
+      {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+    </button>
+  );
+}
+
+function SubmitButton({ loading, busy, children }: { loading: boolean; busy: string; children: ReactNode }) {
+  return (
+    <button type="submit" disabled={loading} className="bs-btn bs-btn-primary group w-full !min-h-[3.25rem]">
+      {loading ? (
+        <>
+          <LoaderCircle size={17} aria-hidden className="animate-spin" /> {busy}
+        </>
+      ) : (
+        <>
+          {children}
+          <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-1" />
+        </>
+      )}
+    </button>
+  );
+}
 
 export default function LoginPage() {
   const params = useSearchParams();
@@ -49,6 +142,21 @@ export default function LoginPage() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  /** Primeiro campo do cadastro que precisa de correção. */
+  const [fieldError, setFieldError] = useState<{ field: RegisterField; text: string } | null>(null);
+
+  const buying = getCustomerRedirect().startsWith("/checkout");
+
+  function changeTab(tab: "login" | "register") {
+    setActiveTab(tab);
+    setFormError(null);
+    setFieldError(null);
+  }
+
+  function editRegister(field: RegisterField, value: string) {
+    setRegister((current) => ({ ...current, [field]: value }));
+    setFieldError((current) => (current?.field === field ? null : current));
+  }
 
   // Quem já chega autenticado não precisa ver o formulário.
   useEffect(() => {
@@ -173,22 +281,23 @@ export default function LoginPage() {
     setFormError(null);
 
     const phoneDigits = onlyDigits(register.phone);
-    const problem = !register.name.trim()
-      ? "Informe o seu nome."
+    const problem: { field: RegisterField; text: string } | null = !register.name.trim()
+      ? { field: "name", text: "Informe o seu nome." }
       : !register.surname.trim()
-        ? "Informe o seu sobrenome."
+        ? { field: "surname", text: "Informe o seu sobrenome." }
         : !isValidEmail(register.email)
-          ? "Informe um e-mail válido."
+          ? { field: "email", text: "Informe um e-mail válido." }
           : phoneDigits.length > 0 && phoneDigits.length < 10
-            ? "Informe o telefone com DDD."
+            ? { field: "phone", text: "Informe o telefone com DDD." }
             : register.password.length < 6
-              ? "A senha precisa de pelo menos 6 caracteres."
+              ? { field: "password", text: "A senha precisa de pelo menos 6 caracteres." }
               : passwordTooLong(register.password)
-                ? PASSWORD_TOO_LONG
+                ? { field: "password", text: PASSWORD_TOO_LONG }
                 : null;
 
+    setFieldError(problem);
     if (problem) {
-      setFormError(problem);
+      document.getElementById(`register-${problem.field}`)?.focus();
       return;
     }
 
@@ -293,833 +402,300 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <section
-      className="
-        relative
-        w-full
-        min-h-[calc(100dvh-6rem)]
-        overflow-x-hidden
-        px-3
-        pt-8
-        pb-12
-        sm:px-4
-        sm:pt-12
-        sm:pb-16
-        md:px-6
-        md:py-16
-        lg:min-h-[calc(100dvh-7rem)]
-        lg:py-20
-      "
+  const errorOf = (field: RegisterField) =>
+    fieldError?.field === field ? fieldError.text : undefined;
+
+  const alertBox = formError && (
+    <p
+      role="alert"
+      className="flex items-start gap-2.5 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-300"
     >
-      {/* GLOW DE FUNDO */}
-      <div
-        className="
-          pointer-events-none
-          absolute
-          -top-40
-          left-1/2
-          h-[30rem]
-          w-[30rem]
-          -translate-x-1/2
-          rounded-full
-          bg-[var(--gold)]
-          opacity-10
-          blur-[140px]
-          sm:-top-48
-          sm:h-[38rem]
-          sm:w-[38rem]
-          md:h-[44rem]
-          md:w-[44rem]
-          md:blur-[180px]
-        "
-      />
+      <AlertCircle size={17} aria-hidden className="mt-0.5 shrink-0" />
+      {formError}
+    </p>
+  );
 
-      <div
-        className="
-          relative
-          z-10
-          mx-auto
-          grid
-          w-full
-          max-w-6xl
-          grid-cols-1
-          items-center
-          gap-8
-          sm:gap-10
-          lg:grid-cols-2
-          lg:gap-20
-        "
-      >
-        {/* CARD PRINCIPAL */}
-        <div className="mx-auto w-full min-w-0 max-w-md lg:mx-0">
-          <p
-            className="
-              text-[11px]
-              font-medium
-              uppercase
-              tracking-[0.28em]
-              text-white/60
-              sm:text-[11px]
-              sm:tracking-[0.18em]
-              md:text-xs
-            "
-          >
-            Blackstore
+  const passwordToggle = (
+    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((value) => !value)} />
+  );
+
+  const tabClass = (selected: boolean) =>
+    `relative min-h-12 flex-1 text-sm transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:origin-left after:bg-[var(--gold)] after:transition-transform after:duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
+      selected
+        ? "font-semibold text-white after:scale-x-100"
+        : "text-white/65 after:scale-x-0 hover:text-white"
+    }`;
+
+  return (
+    <section className="relative w-full lg:grid lg:min-h-[calc(100dvh-6rem)] lg:grid-cols-2">
+      {/* Fotografia da coleção: só em telas largas, para o formulário abrir a página no celular. */}
+      <div className="hidden bg-[#17171a] lg:block">
+        <div className="sticky top-24 h-[calc(100dvh-6rem)] overflow-hidden">
+          <Image
+            src="/images/product-6.jpg"
+            alt=""
+            fill
+            fetchPriority="high"
+            sizes="50vw"
+            className="object-cover object-top"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-gradient-to-t from-[#0b0b0d]/90 via-[#0b0b0d]/10 via-45% to-transparent"
+          />
+          <p className="bs-display absolute inset-x-10 bottom-10 max-w-md text-balance text-4xl leading-[1.1] text-white xl:inset-x-14 xl:bottom-14 xl:text-5xl">
+            Vista sua presença.
           </p>
+        </div>
+      </div>
 
-          <h1
-            className="
-              mt-3
-              bg-gradient-to-r
-              from-white
-              to-white/70
-              bg-clip-text
-              text-2xl
-              font-light
-              leading-tight
-              text-transparent
-              min-[360px]:text-3xl
-              sm:text-4xl
-              md:text-5xl
-            "
-          >
-            {isAdmin
-              ? "Acesso Restrito"
+      <div className="mx-auto flex w-full max-w-[30rem] flex-col justify-center px-5 pb-14 pt-3 sm:px-8 sm:pt-10 lg:py-14">
+        <h1 className="text-balance text-[2.1rem] text-white sm:text-5xl">
+          {isAdmin
+            ? "Acesso restrito"
+            : activeTab === "login"
+              ? "Bem-vinda de volta"
+              : "Crie sua conta"}
+        </h1>
+
+        <p className="mt-2 text-sm text-white/70">
+          {isAdmin
+            ? "Painel de controle do administrador Blackstore."
+            : buying
+              ? "Entre ou crie sua conta para finalizar a compra. Sua sacola continua guardada."
               : activeTab === "login"
-                ? "Bem-vinda de volta"
-                : "Criar sua Conta"}
-          </h1>
+                ? "Acompanhe seus pedidos e compre com mais rapidez."
+                : "Leva menos de um minuto."}
+        </p>
 
+        {!isAdmin && (
+          <div role="group" aria-label="Entrar ou criar conta" className="mt-5 flex border-b border-white/15 sm:mt-7">
+            <button
+              type="button"
+              disabled={loading}
+              aria-pressed={activeTab === "login"}
+              onClick={() => changeTab("login")}
+              className={tabClass(activeTab === "login")}
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              aria-pressed={activeTab === "register"}
+              onClick={() => changeTab("register")}
+              className={tabClass(activeTab === "register")}
+            >
+              Criar conta
+            </button>
+          </div>
+        )}
+
+        {expired && !isAdmin && (
           <p
-            className="
-              mt-3
-              max-w-md
-              text-xs
-              leading-relaxed
-              text-white/60
-              sm:text-sm
-            "
+            role="status"
+            className="mt-5 rounded-xl border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-4 py-3 text-sm text-white/85"
           >
-            {isAdmin
-              ? "Painel de controle do administrador Blackstore."
-              : activeTab === "login"
-                ? "Entre para acompanhar seus pedidos e acessar novidades em primeira mão."
-                : "Cadastre-se em instantes para ter um checkout agilizado."}
+            Sua sessão expirou. Entre novamente para continuar.
           </p>
+        )}
 
-          {/* SELETOR DE LOGIN / CADASTRO */}
-          {!isAdmin && (
-            <div
-              className="
-                mt-6
-                flex
-                w-full
-                min-w-0
-                rounded-full
-                border
-                border-white/10
-                bg-white/5
-                p-1
-                sm:mt-8
-              "
-            >
-              <button
-                type="button"
+        {activeTab === "login" || isAdmin ? (
+          <form
+            key="login"
+            onSubmit={handleLogin}
+            noValidate
+            aria-busy={loading}
+            className="bs-look-in mt-6 space-y-4"
+          >
+            <Field
+              id="login-email"
+              name="email"
+              label="E-mail"
+              type="email"
+              required
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
+              value={login.email}
+              placeholder="seu@email.com"
+              disabled={loading}
+              onChange={(event) =>
+                setLogin((current) => ({ ...current, email: event.target.value }))
+              }
+            />
+
+            <div>
+              <Field
+                id="login-password"
+                name="password"
+                label="Senha"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="current-password"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="go"
+                value={login.password}
                 disabled={loading}
-                onClick={() => {
-                  setActiveTab("login");
-                  setFormError(null);
-                }}
-                className={`
-                  min-w-0
-                  flex-1
-                  rounded-full
-                  px-2
-                  min-h-11
-                  py-2.5
-                  text-[11px]
-                  font-medium
-                  uppercase
-                  tracking-[0.12em]
-                  transition-all
-                  duration-300
-                  sm:px-4
-                  sm:text-[11px]
-                  sm:tracking-[0.2em]
-                  md:text-xs
-                  md:tracking-[0.25em]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-60
-                  ${
-                    activeTab === "login"
-                      ? "bg-[var(--gold)] text-black font-semibold shadow-lg"
-                      : "text-white/60 hover:text-white"
-                  }
-                `}
-              >
-                Entrar
-              </button>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setActiveTab("register");
-                  setFormError(null);
-                }}
-                className={`
-                  min-w-0
-                  flex-1
-                  rounded-full
-                  px-2
-                  min-h-11
-                  py-2.5
-                  text-[11px]
-                  font-medium
-                  uppercase
-                  tracking-[0.12em]
-                  transition-all
-                  duration-300
-                  sm:px-4
-                  sm:text-[11px]
-                  sm:tracking-[0.2em]
-                  md:text-xs
-                  md:tracking-[0.25em]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-60
-                  ${
-                    activeTab === "register"
-                      ? "bg-[var(--gold)] text-black font-semibold shadow-lg"
-                      : "text-white/60 hover:text-white"
-                  }
-                `}
-              >
-                Criar Conta
-              </button>
-            </div>
-          )}
-
-          {expired && !isAdmin && (
-            <p role="status" className="mt-5 rounded-2xl border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-4 text-sm text-white/80">
-              Sua sessão expirou. Entre novamente para continuar.
-            </p>
-          )}
-
-          {/* FORMULÁRIO DE LOGIN */}
-          {activeTab === "login" || isAdmin ? (
-            <form
-              onSubmit={handleLogin}
-              noValidate
-              aria-busy={loading}
-              className="
-                mt-5
-                w-full
-                min-w-0
-                rounded-2xl
-                border
-                border-white/10
-                bg-white/[0.02]
-                p-4
-                shadow-[0_20px_80px_rgba(0,0,0,0.6)]
-                backdrop-blur-xl
-                sm:mt-6
-                sm:p-6
-                md:p-8
-              "
-            >
-              <div className="mb-5 min-w-0">
-                <label
-                  htmlFor="login-email"
-                  className="
-                    mb-2
-                    block
-                    text-[11px]
-                    font-medium
-                    uppercase
-                    tracking-[0.22em]
-                    text-white/65
-                    sm:text-[11px]
-                    sm:tracking-[0.18em]
-                  "
-                >
-                  E-mail
-                </label>
-
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={login.email}
-                  placeholder="seu@email.com"
-                  disabled={loading}
-                  className="
-                    w-full
-                    min-w-0
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-black/60
-                    px-3.5
-                    py-3.5
-                    text-sm
-                    text-white
-                    outline-none
-                    transition-colors
-                    placeholder:text-white/45
-                    focus:border-[var(--gold)]
-                    disabled:cursor-not-allowed
-                    disabled:opacity-60
-                    sm:px-4
-                  "
-                  onChange={(event) =>
-                    setLogin((current) => ({
-                      ...current,
-                      email: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="mb-2 min-w-0">
-                <label
-                  htmlFor="login-password"
-                  className="
-                    mb-2
-                    block
-                    text-[11px]
-                    font-medium
-                    uppercase
-                    tracking-[0.22em]
-                    text-white/65
-                    sm:text-[11px]
-                    sm:tracking-[0.18em]
-                  "
-                >
-                  Senha
-                </label>
-
-                <input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  autoComplete="current-password"
-                  value={login.password}
-                  placeholder="••••••••"
-                  disabled={loading}
-                  className="
-                    w-full
-                    min-w-0
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-black/60
-                    px-3.5
-                    py-3.5
-                    text-sm
-                    text-white
-                    outline-none
-                    transition-colors
-                    placeholder:text-white/45
-                    focus:border-[var(--gold)]
-                    disabled:cursor-not-allowed
-                    disabled:opacity-60
-                    sm:px-4
-                  "
-                  onChange={(event) =>
-                    setLogin((current) => ({
-                      ...current,
-                      password: event.target.value,
-                    }))
-                  }
-                />
-
-                <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-white/70">
-                  <input
-                    type="checkbox"
-                    checked={showPassword}
-                    onChange={(event) => setShowPassword(event.target.checked)}
-                    className="h-4 w-4 accent-[var(--gold)]"
-                  />
-                  Mostrar senha
-                </label>
-              </div>
-
+                trailing={passwordToggle}
+                onChange={(event) =>
+                  setLogin((current) => ({ ...current, password: event.target.value }))
+                }
+              />
               {!isAdmin && (
                 <Link
                   href="/forgot-password"
                   prefetch={false}
-                  className="inline-flex min-h-11 items-center text-xs text-[var(--gold)] underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center text-[13px] text-white/80 underline decoration-[var(--gold)] underline-offset-4 hover:text-[var(--gold)]"
                 >
                   Esqueci minha senha
                 </Link>
               )}
+            </div>
 
-              {formError && (
-                <p role="alert" className="mt-4 text-sm text-red-400">
-                  {formError}
-                </p>
-              )}
+            {alertBox}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="
-                  mt-6
-                  w-full
-                  rounded-full
-                  bg-[var(--gold)]
-                  px-3
-                  py-4
-                  text-[11px]
-                  font-bold
-                  uppercase
-                  tracking-[0.2em]
-                  text-black
-                  transition-all
-                  duration-300
-                  hover:scale-[1.02]
-                  hover:shadow-[0_10px_40px_rgba(212,175,55,0.35)]
-                  active:scale-[0.98]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50
-                  disabled:hover:scale-100
-                  sm:px-5
-                  sm:text-xs
-                  sm:tracking-[0.18em]
-                  md:tracking-[0.18em]
-                "
-              >
-                {loading
-                  ? "Processando..."
-                  : isAdmin
-                    ? "Entrar no Painel"
-                    : "Entrar"}
-              </button>
-            </form>
-          ) : (
-            /* FORMULÁRIO DE CADASTRO */
-            <form
-              onSubmit={handleRegister}
-              noValidate
-              aria-busy={loading}
-              className="
-                mt-5
-                w-full
-                min-w-0
-                space-y-4
-                rounded-2xl
-                border
-                border-white/10
-                bg-white/[0.02]
-                p-4
-                shadow-[0_20px_80px_rgba(0,0,0,0.6)]
-                backdrop-blur-xl
-                sm:mt-6
-                sm:p-6
-                md:p-8
-              "
-            >
-              <div
-                className="
-                  grid
-                  min-w-0
-                  grid-cols-1
-                  gap-4
-                  sm:grid-cols-2
-                  sm:gap-3
-                "
-              >
-                <div className="min-w-0">
-                  <label
-                    htmlFor="register-name"
-                    className="
-                      mb-1.5
-                      block
-                      text-[11px]
-                      font-medium
-                      uppercase
-                      tracking-[0.2em]
-                      text-white/65
-                      sm:text-[11px]
-                      sm:tracking-[0.25em]
-                    "
-                  >
-                    Nome
-                  </label>
-
-                  <input
-                    id="register-name"
-                    type="text"
-                    required
-                    autoComplete="given-name"
-                    value={register.name}
-                    placeholder="Nome"
-                    disabled={loading}
-                    className="
-                      w-full
-                      min-w-0
-                      rounded-xl
-                      border
-                      border-white/10
-                      bg-black/60
-                      px-3.5
-                      py-3
-                      text-sm
-                      text-white
-                      outline-none
-                      transition-colors
-                      placeholder:text-white/45
-                      focus:border-[var(--gold)]
-                      disabled:cursor-not-allowed
-                      disabled:opacity-60
-                    "
-                    onChange={(event) =>
-                      setRegister((current) => ({
-                        ...current,
-                        name: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label
-                    htmlFor="register-surname"
-                    className="
-                      mb-1.5
-                      block
-                      text-[11px]
-                      font-medium
-                      uppercase
-                      tracking-[0.2em]
-                      text-white/65
-                      sm:text-[11px]
-                      sm:tracking-[0.25em]
-                    "
-                  >
-                    Sobrenome
-                  </label>
-
-                  <input
-                    id="register-surname"
-                    type="text"
-                    required
-                    autoComplete="family-name"
-                    value={register.surname}
-                    placeholder="Sobrenome"
-                    disabled={loading}
-                    className="
-                      w-full
-                      min-w-0
-                      rounded-xl
-                      border
-                      border-white/10
-                      bg-black/60
-                      px-3.5
-                      py-3
-                      text-sm
-                      text-white
-                      outline-none
-                      transition-colors
-                      placeholder:text-white/45
-                      focus:border-[var(--gold)]
-                      disabled:cursor-not-allowed
-                      disabled:opacity-60
-                    "
-                    onChange={(event) =>
-                      setRegister((current) => ({
-                        ...current,
-                        surname: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="min-w-0">
-                <label
-                  htmlFor="register-email"
-                  className="
-                    mb-1.5
-                    block
-                    text-[11px]
-                    font-medium
-                    uppercase
-                    tracking-[0.2em]
-                    text-white/65
-                    sm:text-[11px]
-                    sm:tracking-[0.25em]
-                  "
-                >
-                  E-mail
-                </label>
-
-                <input
-                  id="register-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={register.email}
-                  placeholder="seu@email.com"
-                  disabled={loading}
-                  className="
-                    w-full
-                    min-w-0
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-black/60
-                    px-3.5
-                    py-3
-                    text-sm
-                    text-white
-                    outline-none
-                    transition-colors
-                    placeholder:text-white/45
-                    focus:border-[var(--gold)]
-                    disabled:cursor-not-allowed
-                    disabled:opacity-60
-                  "
-                  onChange={(event) =>
-                    setRegister((current) => ({
-                      ...current,
-                      email: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label
-                  htmlFor="register-phone"
-                  className="
-                    mb-1.5
-                    block
-                    text-[11px]
-                    font-medium
-                    uppercase
-                    tracking-[0.2em]
-                    text-white/65
-                    sm:text-[11px]
-                    sm:tracking-[0.25em]
-                  "
-                >
-                  Telefone / WhatsApp
-                </label>
-
-                <input
-                  id="register-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={register.phone}
-                  placeholder="(62) 99999-9999"
-                  disabled={loading}
-                  className="
-                    w-full
-                    min-w-0
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-black/60
-                    px-3.5
-                    py-3
-                    text-sm
-                    text-white
-                    outline-none
-                    transition-colors
-                    placeholder:text-white/45
-                    focus:border-[var(--gold)]
-                    disabled:cursor-not-allowed
-                    disabled:opacity-60
-                  "
-                  onChange={(event) =>
-                    setRegister((current) => ({
-                      ...current,
-                      phone: formatPhone(event.target.value),
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label
-                  htmlFor="register-password"
-                  className="
-                    mb-1.5
-                    block
-                    text-[11px]
-                    font-medium
-                    uppercase
-                    tracking-[0.2em]
-                    text-white/65
-                    sm:text-[11px]
-                    sm:tracking-[0.25em]
-                  "
-                >
-                  Senha
-                </label>
-
-                <input
-                  id="register-password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  minLength={6}
-                  autoComplete="new-password"
-                  value={register.password}
-                  placeholder="Mínimo de 6 caracteres"
-                  disabled={loading}
-                  className="
-                    w-full
-                    min-w-0
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-black/60
-                    px-3.5
-                    py-3
-                    text-sm
-                    text-white
-                    outline-none
-                    transition-colors
-                    placeholder:text-white/45
-                    focus:border-[var(--gold)]
-                    disabled:cursor-not-allowed
-                    disabled:opacity-60
-                  "
-                  onChange={(event) =>
-                    setRegister((current) => ({
-                      ...current,
-                      password: event.target.value,
-                    }))
-                  }
-                />
-
-                <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-white/70">
-                  <input
-                    type="checkbox"
-                    checked={showPassword}
-                    onChange={(event) => setShowPassword(event.target.checked)}
-                    className="h-4 w-4 accent-[var(--gold)]"
-                  />
-                  Mostrar senha
-                </label>
-
-                <p className="mt-2 text-[11px] leading-relaxed text-white/60">
-                  Use pelo menos 6 caracteres.
-                </p>
-              </div>
-
-              {formError && (
-                <p role="alert" className="mt-4 text-sm text-red-400">
-                  {formError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="
-                  mt-6
-                  w-full
-                  rounded-full
-                  bg-[var(--gold)]
-                  px-3
-                  py-4
-                  text-[11px]
-                  font-bold
-                  uppercase
-                  tracking-[0.16em]
-                  text-black
-                  transition-all
-                  duration-300
-                  hover:scale-[1.02]
-                  hover:shadow-[0_10px_40px_rgba(212,175,55,0.35)]
-                  active:scale-[0.98]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50
-                  disabled:hover:scale-100
-                  sm:px-5
-                  sm:text-xs
-                  sm:tracking-[0.26em]
-                  md:tracking-[0.18em]
-                "
-              >
-                {loading ? "Criando Conta..." : "Criar Minha Conta"}
-              </button>
-            </form>
-          )}
-        </div>
-
-        {/* PAINEL LATERAL INFORMATIVO */}
-        <div className="hidden min-w-0 lg:block">
-          <div
-            className="
-              relative
-              overflow-hidden
-              rounded-3xl
-              border
-              border-white/10
-              bg-gradient-to-br
-              from-white/[0.03]
-              via-[#1a1408]/40
-              to-transparent
-              p-10
-              shadow-2xl
-              backdrop-blur-2xl
-              xl:p-12
-            "
+            <SubmitButton loading={loading} busy="Entrando...">
+              {isAdmin ? "Entrar no painel" : "Entrar"}
+            </SubmitButton>
+          </form>
+        ) : (
+          <form
+            key="register"
+            onSubmit={handleRegister}
+            noValidate
+            aria-busy={loading}
+            className="bs-look-in mt-6 space-y-4"
           >
-            <div
-              className="
-                pointer-events-none
-                absolute
-                right-0
-                top-0
-                h-32
-                w-32
-                rounded-full
-                bg-[var(--gold)]
-                opacity-10
-                blur-2xl
-              "
+            <div className="grid grid-cols-2 items-start gap-3">
+              <Field
+                id="register-name"
+                name="given-name"
+                label="Nome"
+                type="text"
+                required
+                autoComplete="given-name"
+                enterKeyHint="next"
+                value={register.name}
+                disabled={loading}
+                error={errorOf("name")}
+                done={register.name.trim() !== ""}
+                onChange={(event) => editRegister("name", event.target.value)}
+              />
+              <Field
+                id="register-surname"
+                name="family-name"
+                label="Sobrenome"
+                type="text"
+                required
+                autoComplete="family-name"
+                enterKeyHint="next"
+                value={register.surname}
+                disabled={loading}
+                error={errorOf("surname")}
+                done={register.surname.trim() !== ""}
+                onChange={(event) => editRegister("surname", event.target.value)}
+              />
+            </div>
+
+            <Field
+              id="register-email"
+              name="email"
+              label="E-mail"
+              type="email"
+              required
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
+              value={register.email}
+              placeholder="seu@email.com"
+              disabled={loading}
+              error={errorOf("email")}
+              done={isValidEmail(register.email)}
+              onChange={(event) => editRegister("email", event.target.value)}
             />
 
-            <span className="mb-4 block h-px w-10 bg-[var(--gold)]/60" />
+            <Field
+              id="register-phone"
+              name="tel"
+              label="Telefone / WhatsApp (opcional)"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              enterKeyHint="next"
+              value={register.phone}
+              placeholder="(62) 99999-9999"
+              disabled={loading}
+              error={errorOf("phone")}
+              done={onlyDigits(register.phone).length >= 10}
+              onChange={(event) => editRegister("phone", formatPhone(event.target.value))}
+            />
 
-            <h2 className="text-xl font-light uppercase leading-snug tracking-[0.18em] text-white">
-              Experiência <br />
-              <span className="bs-title font-normal">Blackstore</span>
-            </h2>
+            <Field
+              id="register-password"
+              name="new-password"
+              label="Senha"
+              type={showPassword ? "text" : "password"}
+              required
+              minLength={6}
+              autoComplete="new-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="go"
+              value={register.password}
+              disabled={loading}
+              error={errorOf("password")}
+              trailing={passwordToggle}
+              note={
+                <span
+                  className={`inline-flex items-center gap-1.5 transition-colors ${
+                    register.password.length >= 6 ? "text-[var(--gold)]" : ""
+                  }`}
+                >
+                  <Check
+                    size={13}
+                    aria-hidden
+                    className={register.password.length >= 6 ? "" : "opacity-40"}
+                  />
+                  Pelo menos 6 caracteres
+                </span>
+              }
+              onChange={(event) => editRegister("password", event.target.value)}
+            />
 
-            <p className="mt-4 text-sm leading-relaxed text-white/60">
-              Sua conta reúne seus pedidos, endereços e favoritos.
+            {alertBox}
+
+            <SubmitButton loading={loading} busy="Criando conta...">
+              Criar minha conta
+            </SubmitButton>
+
+            {/* Em outra aba, para não perder o que já foi digitado. */}
+            <p className="text-center text-xs leading-relaxed text-white/65">
+              Consulte os{" "}
+              <a
+                href="/termos"
+                target="_blank"
+                rel="noopener"
+                className="text-white/85 underline underline-offset-4 hover:text-[var(--gold)]"
+              >
+                Termos de Serviço<span className="sr-only"> (abre em nova aba)</span>
+              </a>{" "}
+              e a{" "}
+              <a
+                href="/privacidade"
+                target="_blank"
+                rel="noopener"
+                className="text-white/85 underline underline-offset-4 hover:text-[var(--gold)]"
+              >
+                Política de Privacidade<span className="sr-only"> (abre em nova aba)</span>
+              </a>
+              .
             </p>
-
-            <ul className="mt-8 space-y-4 text-xs uppercase tracking-widest text-white/70">
-              <li className="flex items-start gap-3">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gold)]" />
-                <span>Histórico e status dos pedidos</span>
-              </li>
-
-              <li className="flex items-start gap-3">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gold)]" />
-                <span>Checkout agilizado</span>
-              </li>
-
-              <li className="flex items-start gap-3">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gold)]" />
-                <span>Pagamento seguro via PagBank (Pix / Cartão)</span>
-              </li>
-            </ul>
-          </div>
-        </div>
+          </form>
+        )}
       </div>
     </section>
   );

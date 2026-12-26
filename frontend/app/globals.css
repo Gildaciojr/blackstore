@@ -283,3 +283,25 @@ body:has([data-minibag]) footer{ padding-bottom: calc(5.5rem + env(safe-area-ins
 @media (max-width: 639px){
   body:has(.bs-coupon) .bs-wa{ display: none; }
 }
+
+/* ===== looks da Home ===== */
+
+/* Largura de cada foto. A sobra no fim da faixa usa a mesma medida, para o último look
+   encaixar no começo em qualquer tela. */
+.bs-looks{ --look: min(80%, 22rem); }
+@media (min-width: 48rem){ .bs-looks{ --look: min(62%, 26rem); } }
+@media (min-width: 96rem){ .bs-looks{ --look: min(62%, 30rem); } }
+
+@keyframes bsLookProgress{ from{ transform: scaleX(0); } to{ transform: scaleX(1); } }
+.bs-look-progress{ transform-origin: left; animation: bsLookProgress linear both; }
+@keyframes bsLookIn{ from{ opacity: 0; transform: translateY(8px); } to{ opacity: 1; transform: none; } }
+.bs-look-in{ animation: bsLookIn .45s ease-out; }
+
+/* ===== entrar e criar conta ===== */
+
+/* O preenchimento automático mantém o fundo escuro da loja. */
+.bs-field:-webkit-autofill{
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+  box-shadow: 0 0 0 100px #17171a inset;
+}

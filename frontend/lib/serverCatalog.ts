@@ -3,6 +3,7 @@
 import { cache } from "react";
 import { parseProduct, type Product } from "@/lib/parseProduct";
 import { parseCategories, parseHome, type HomeResponse } from "@/lib/homeData";
+import { pickLooks } from "@/lib/looks";
 import { imageSize, readHead, uploadUrl } from "@/lib/imageSize";
 import { parseCommerceRules, type CommerceRules } from "@/lib/commerce";
 
@@ -113,8 +114,8 @@ export async function getHomePage() {
   const [home, categories, products] = await Promise.all([
     read("/home", true),
     read("/categories", true),
-    // Só para as fotos das categorias: pode vir do cache.
-    getProducts(),
+    // Fotos das categorias e looks, estes com preço: sem cache.
+    readProducts(true),
   ]);
 
   // Uma foto por categoria; só o endereço da imagem vai para o navegador.
@@ -128,6 +129,7 @@ export async function getHomePage() {
   const parsedHome = home.status === "ok" ? parseHome(home.data) : null;
 
   return {
+    looks: pickLooks(parsedHome, products.status === "ok" ? products.data : []),
     covers,
     heroShapes: await heroShapes(parsedHome),
     home: parsedHome,

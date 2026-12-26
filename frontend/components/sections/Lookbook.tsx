@@ -1,833 +1,364 @@
 "use client";
 
-import { brl } from "@/lib/format";
 import Image from "next/image";
-import { useMemo, useState, useCallback } from "react";
-import { Eye, ShoppingBag, Sparkles, Check, X } from "lucide-react";
-import { useCart } from "@/store/cart";
-import { availableUnits } from "@/lib/commerce";
-import { errorMessage, notify } from "@/store/toast";
-import ProductQuickView from "@/components/ui/ProductQuickView";
+import Link from "next/link";
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { brl } from "@/lib/format";
+import type { Look } from "@/lib/looks";
 
-type Media = {
-  id: string;
-  url: string;
-};
-
-type Category = {
-  id: string;
-  name: string;
-  slug: string;
-};
-
-type Product = {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string | null;
-  price: number;
-  oldPrice?: number | null;
-  image: string;
-  medias?: Media[];
-  stock: number;
-  maxQuantity?: number | null;
-  categoryId: string;
-  category: Category;
-  createdAt: string;
-  variants?: LookVariant[];
-};
-
-type LookVariant = {
-  id: string;
-  size: string;
-  stock: number;
-  price?: number;
-  available?: boolean;
-  maxQuantity?: number | null;
-};
-
-type LookbookItem = {
-  id: string;
-  position: number;
-  type: "TOP" | "BOTTOM";
-  label?: string | null;
-  top?: string | null;
-  left?: string | null;
-  fabric?: string | null;
-  active: boolean;
-  product: Product;
-};
-
-type LookItemType = "top" | "bottom";
-
-type LookItem = {
-  id: string;
-  type: LookItemType;
-  name: string;
-  price: number;
-  oldPrice?: number;
-  image: string;
-  images: string[];
-  slug: string;
-  fabric: string;
-  variants: LookVariant[];
-  stock: number;
-  maxQuantity?: number | null;
-  description?: string;
-  top: string;
-  left: string;
-  label?: string | null;
-};
-
-type QuickProduct = {
-  id: string;
-  name: string;
-  price: number;
-  image: string;
-  images: string[];
-  oldPrice?: number;
-  variants?: LookVariant[];
-  stock?: number;
-  description?: string;
-};
-
-type LookbookProps = {
-  items?: LookbookItem[];
-};
-
-type LookSuggestion = {
-  id: string;
-  label: string;
-  topId: string;
-  bottomId: string;
-};
+const SLIDE_MS = 6000;
+/** Duração do esmaecer ao voltar do último look para o primeiro. */
+const FADE_MS = 260;
+/** Sem rolagem por este tempo, a faixa parou. */
+const SETTLE_MS = 140;
 
 function resolveImage(url: string) {
-  if (!url) return "";
-  if (url.startsWith("/images")) return url;
-  if (url.startsWith("http")) return url;
-  return `${process.env.NEXT_PUBLIC_API_URL}${url}`;
+  if (url.startsWith("http") || url.startsWith("/images")) return url;
+  return `${process.env.NEXT_PUBLIC_API_URL}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
-function getImages(product: Product) {
-  const gallery = product.medias?.map((media) => resolveImage(media.url)) ?? [];
-  const cover = resolveImage(product.image);
-  if (!gallery.length) return [cover];
-  if (!gallery.includes(cover)) return [cover, ...gallery];
-  return gallery;
-}
+const priceText = (look: Look) => `${look.varies ? "A partir de " : ""}${brl(look.price)}`;
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function normalizeFromApi(item: LookbookItem): LookItem {
-  const product = item.product;
-  const type: LookItemType = item.type === "TOP" ? "top" : "bottom";
+/**
+ * Vitrine editorial. A faixa usa a rolagem nativa com encaixe, então o gesto no celular
+ * é o do próprio sistema; as setas e o avanço automático só rolam essa mesma faixa.
+ */
+export default function Lookbook({ looks }: { looks: Look[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const resume = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Look pedido por último: cliques rápidos somam a partir dele, não do que ainda rola. */
+  const target = useRef(0);
+  /** A rolagem em curso veio de move(), e não do dedo, da roda ou do foco. */
+  const guided = useRef(false);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fade = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  return {
-    id: product.id,
-    type,
-    name: product.name,
-    price: product.price,
-    oldPrice: product.oldPrice ?? undefined,
-    image: resolveImage(product.image),
-    images: getImages(product),
-    slug: product.slug,
-    fabric:
-      item.fabric ||
-      product.description?.trim() ||
-      "Tecido premium com ajuste confortável e toque macio.",
-    variants: product.variants ?? [],
-    stock: product.stock,
-    maxQuantity: product.maxQuantity,
-    description: product.description ?? undefined,
-    top: item.top ?? (type === "top" ? "30%" : "60%"),
-    left: item.left ?? (type === "top" ? "60%" : "52%"),
-    label: item.label,
-  };
-}
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [fading, setFading] = useState(false);
+  /** Recomeça a contagem do look depois de cada interação. */
+  const [cycle, setCycle] = useState(0);
+  const [failed, setFailed] = useState<string[]>([]);
+  /** Fotos já pedidas: a atual e a seguinte; as demais esperam a vez. */
+  const [reach, setReach] = useState(1);
 
-function toQuickProduct(item: LookItem): QuickProduct {
-  return {
-    id: item.id,
-    name: item.name,
-    price: item.price,
-    image: item.image,
-    images: item.images,
-    oldPrice: item.oldPrice,
-    variants: item.variants,
-    stock: item.stock,
-    description: item.description,
-  };
-}
+  const count = looks.length;
+  const active = Math.min(index, count - 1);
+  const playing = count > 1 && visible && !paused && !holding && !focused;
 
-function SizePicker({
-  item,
-  value,
-  missing,
-  onSelect,
-}: {
-  item: LookItem;
-  value?: string;
-  missing: boolean;
-  onSelect: (variantId: string) => void;
-}) {
-  if (item.variants.length === 0) {
-    return (
-      <p className="mt-3.5 text-xs text-white/60">
-        {item.stock > 0 ? "Tamanho único" : "Indisponível"}
-      </p>
-    );
-  }
+  const slideAt = (position: number) =>
+    track.current?.children[position] as HTMLElement | undefined;
 
-  return (
-    <div className="mt-3.5">
-      <div
-        role="group"
-        aria-label={`Tamanho de ${item.name}`}
-        className="flex flex-wrap gap-2"
-      >
-        {item.variants.map((variant) => (
-          <button
-            key={variant.id}
-            type="button"
-            disabled={variant.stock <= 0}
-            aria-pressed={value === variant.id}
-            onClick={() => onSelect(variant.id)}
-            className={`min-h-11 min-w-11 rounded-full border px-3 text-xs uppercase transition-colors disabled:cursor-not-allowed disabled:line-through disabled:opacity-35 ${
-              value === variant.id
-                ? "border-[var(--gold)] bg-[var(--gold)] font-bold text-black"
-                : "border-white/20 text-white/80 hover:border-white/60"
-            }`}
-          >
-            {variant.size}
-          </button>
-        ))}
-      </div>
-      {missing && (
-        <p role="alert" className="mt-2 text-xs text-red-400">
-          Escolha um tamanho para continuar.
-        </p>
-      )}
-    </div>
-  );
-}
+  const scrollToLook = useCallback((position: number, behavior: ScrollBehavior) => {
+    const left = (slideAt(position)?.offsetLeft ?? 0) - (slideAt(0)?.offsetLeft ?? 0);
+    track.current?.scrollTo({ left, behavior });
+  }, []);
 
-export default function Lookbook({ items }: LookbookProps) {
-  const addItem = useCart((s) => s.addItem);
+  const move = useCallback(
+    (step: 1 | -1) => {
+      if (count < 2) return;
+      const next = target.current + step;
+      const position = (next + count) % count;
+      target.current = position;
+      guided.current = true;
+      if (settle.current) clearTimeout(settle.current);
+      setReach((known) => Math.max(known, Math.min(position + 1, count - 1)));
 
-  const [manualTop, setManualTop] = useState<LookItem | null>(null);
-  const [manualBottom, setManualBottom] = useState<LookItem | null>(null);
-  const [quickProduct, setQuickProduct] = useState<QuickProduct | null>(null);
-  const [addedFeedback, setAddedFeedback] = useState(false);
-  const [adding, setAdding] = useState(false);
-  // Tamanho escolhido por produto e peças que ainda precisam de um.
-  const [chosen, setChosen] = useState<Record<string, string>>({});
-  const [missingSize, setMissingSize] = useState<string[]>([]);
-
-  // Estado para modal/drawer de troca de peça ao clicar nos hotspots
-  const [selectingType, setSelectingType] = useState<LookItemType | null>(null);
-
-  const tops = useMemo(() => {
-    if (!items) return [];
-    return items
-      .filter((i) => i.type === "TOP" && i.active)
-      .map(normalizeFromApi);
-  }, [items]);
-
-  const bottoms = useMemo(() => {
-    if (!items) return [];
-    return items
-      .filter((i) => i.type === "BOTTOM" && i.active)
-      .map(normalizeFromApi);
-  }, [items]);
-
-  const selectedTop = manualTop ?? tops.find((t) => t.type === "top") ?? null;
-  const selectedBottom =
-    manualBottom ?? bottoms.find((b) => b.type === "bottom") ?? null;
-
-  // GERAÇÃO DE EXATAMENTE 4 LOOKS DISTINTOS
-  const suggestions = useMemo<LookSuggestion[]>(() => {
-    const result: LookSuggestion[] = [];
-    if (tops.length === 0 || bottoms.length === 0) return result;
-
-    for (let i = 0; i < 4; i++) {
-      const top = tops[i % tops.length];
-      const bottom = bottoms[(i + 1) % bottoms.length];
-
-      if (!result.some((s) => s.topId === top.id && s.bottomId === bottom.id)) {
-        result.push({
-          id: `look-${i}-${top.id}-${bottom.id}`,
-          label: `Look 0${i + 1}`,
-          topId: top.id,
-          bottomId: bottom.id,
-        });
+      if (reducedMotion()) {
+        scrollToLook(position, "instant");
+        return;
       }
-    }
-
-    while (result.length < 4 && tops.length > 0 && bottoms.length > 0) {
-      const idx = result.length;
-      const top = tops[idx % tops.length];
-      const bottom = bottoms[idx % bottoms.length];
-      result.push({
-        id: `look-fallback-${idx}-${top.id}-${bottom.id}`,
-        label: `Look 0${result.length + 1}`,
-        topId: top.id,
-        bottomId: bottom.id,
-      });
-    }
-
-    return result.slice(0, 4);
-  }, [tops, bottoms]);
-
-  /** Com o tamanho escolhido, vale o preço dele. */
-  const priceOf = useCallback(
-    (item: LookItem) =>
-      item.variants.find((variant) => variant.id === chosen[item.id])?.price ?? item.price,
-    [chosen],
+      // Já esmaecendo: ao reaparecer, a faixa vai para o último look pedido.
+      if (fade.current) return;
+      if (next === position) {
+        scrollToLook(position, "smooth");
+        return;
+      }
+      // Dar a volta rolando tudo de novo cansaria: a faixa esmaece e recomeça.
+      // Antes, para a rolagem em curso, que senão deslocaria o encaixe do recomeço.
+      track.current?.scrollTo({ left: track.current.scrollLeft, behavior: "instant" });
+      setFading(true);
+      fade.current = setTimeout(() => {
+        fade.current = null;
+        scrollToLook(target.current, "instant");
+        setFading(false);
+      }, FADE_MS);
+    },
+    [count, scrollToLook],
   );
 
-  const total = useMemo(() => {
-    return (
-      (selectedTop ? priceOf(selectedTop) : 0) + (selectedBottom ? priceOf(selectedBottom) : 0)
-    );
-  }, [selectedTop, selectedBottom, priceOf]);
+  // O look em destaque é sempre o que está encaixado, venha do dedo, da seta ou do tempo.
+  useEffect(() => {
+    const element = track.current;
+    if (!element) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const step = (slideAt(1)?.offsetLeft ?? 0) - (slideAt(0)?.offsetLeft ?? 0);
+      if (step <= 0) return;
+      const position = Math.max(0, Math.min(count - 1, Math.round(element.scrollLeft / step)));
+      setIndex(position);
+      setReach((known) => Math.max(known, Math.min(position + 1, count - 1)));
+    };
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(read);
+      if (settle.current) clearTimeout(settle.current);
+      settle.current = setTimeout(() => {
+        const step = (slideAt(1)?.offsetLeft ?? 0) - (slideAt(0)?.offsetLeft ?? 0);
+        if (step <= 0 || fade.current) return;
+        if (guided.current) {
+          // Cliques muito seguidos podem parar a rolagem fora do encaixe: termina o caminho.
+          guided.current = false;
+          if (Math.abs(element.scrollLeft - target.current * step) > 1) {
+            scrollToLook(target.current, "smooth");
+          }
+          return;
+        }
+        // Parou onde o dedo deixou: as setas continuam daí.
+        target.current = Math.max(0, Math.min(count - 1, Math.round(element.scrollLeft / step)));
+      }, SETTLE_MS);
+    };
+    element.addEventListener("scroll", onScroll, { passive: true });
+    const byHand = () => {
+      guided.current = false;
+    };
+    const manual = ["pointerdown", "touchstart", "wheel", "focusin"] as const;
+    manual.forEach((name) => element.addEventListener(name, byHand, { passive: true }));
 
-  function handleApplySuggestion(topId: string, bottomId: string) {
-    const top = tops.find((item) => item.id === topId);
-    const bottom = bottoms.find((item) => item.id === bottomId);
-    if (!top || !bottom) return;
-
-    setManualTop(top);
-    setManualBottom(bottom);
-  }
-
-  function chosenVariant(item: LookItem) {
-    return item.variants.find((variant) => variant.id === chosen[item.id]);
-  }
-
-  function needsSize(item: LookItem) {
-    return item.variants.length > 0 && !chosenVariant(item);
-  }
-
-  async function addPiece(item: LookItem) {
-    const variant = chosenVariant(item);
-
-    await addItem({
-      id: item.id,
-      name: item.name,
-      price: variant?.price ?? item.price,
-      oldPrice: item.oldPrice,
-      image: item.image,
-      variantId: variant?.id,
-      size: variant?.size,
-      available: availableUnits(variant ?? item),
+    // Mudou a largura (janela, rotação), mudou o tamanho das fotos: mantém o mesmo look.
+    let width = element.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      scrollToLook(target.current, "instant");
     });
-  }
+    resize.observe(element);
+    return () => {
+      element.removeEventListener("scroll", onScroll);
+      manual.forEach((name) => element.removeEventListener(name, byHand));
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [count, scrollToLook]);
 
-  async function addPieces(pieces: LookItem[]) {
-    const missing = pieces.filter(needsSize);
-
-    if (missing.length > 0) {
-      setMissingSize(missing.map((item) => item.id));
-      notify.error(`Escolha o tamanho de ${missing.map((item) => item.name).join(" e ")}.`);
-      return false;
-    }
-
-    setAdding(true);
-    const added: string[] = [];
-
-    try {
-      for (const item of pieces) {
-        await addPiece(item);
-        added.push(item.name);
-      }
-    } catch (error) {
-      const reason = errorMessage(error, "Não foi possível adicionar à sacola.");
-      notify.error(
-        added.length > 0 ? `${added.join(", ")} foi para a sacola. ${reason}` : reason,
-      );
-      return false;
-    } finally {
-      setAdding(false);
-    }
-
-    notify.success(`${added.join(" e ")} na sacola.`, { label: "Ver sacola", href: "/cart" });
-    return true;
-  }
-
-  function selectSize(itemId: string, variantId: string) {
-    setChosen((current) => ({ ...current, [itemId]: variantId }));
-    setMissingSize((current) => current.filter((id) => id !== itemId));
-  }
-
-  async function handleAddSingle(item: LookItem) {
-    await addPieces([item]);
-  }
-
-  async function handleAddFullLook() {
-    if (!selectedTop || !selectedBottom) return;
-
-    if (await addPieces([selectedTop, selectedBottom])) {
-      setAddedFeedback(true);
-      setTimeout(() => setAddedFeedback(false), 2500);
-    }
-  }
-
-  if (!selectedTop || !selectedBottom) {
-    return (
-      <section className="relative py-10 md:py-16 bg-black">
-        <div className="max-w-7xl mx-auto px-6 md:px-8">
-          <div className="max-w-3xl">
-            <p className="uppercase text-[11px] tracking-[0.18em] text-[var(--gold)] font-semibold">
-              Experiência
-            </p>
-            <h2 className="bs-display mt-4 text-3xl md:text-5xl leading-tight">
-              <span className="block text-white">Explore e monte seu</span>
-              <span className="block bs-title">Look Blackstore</span>
-            </h2>
-            <p className="mt-6 text-white/65 text-sm tracking-wider animate-pulse">
-              Carregando combinações do look...
-            </p>
-          </div>
-        </div>
-      </section>
+  // Fora da tela ou com a aba oculta, nada avança.
+  useEffect(() => {
+    const element = section.current;
+    if (!element) return;
+    let inView = false;
+    const update = () => setVisible(inView && !document.hidden);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        update();
+      },
+      { threshold: 0.4 },
     );
+    observer.observe(element);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [count]);
+
+  useEffect(
+    () => () => {
+      for (const timer of [resume, settle, fade]) {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = null;
+      }
+    },
+    [],
+  );
+
+  if (count === 0) return null;
+
+  function hold() {
+    if (resume.current) clearTimeout(resume.current);
+    setHolding(true);
   }
+
+  /** Solta depois de um respiro, com a contagem do zero. */
+  function release(delay: number) {
+    if (resume.current) clearTimeout(resume.current);
+    resume.current = setTimeout(() => {
+      setHolding(false);
+      setCycle((value) => value + 1);
+    }, delay);
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    move(event.key === "ArrowRight" ? 1 : -1);
+  }
+
+  const look = looks[active];
+  const arrow =
+    "flex h-11 w-11 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:border-[var(--gold)] hover:text-[var(--gold)]";
 
   return (
-    <>
-      <section className="relative z-10 py-10 md:py-16 bg-black overflow-hidden">
-        {/* Glow de fundo sutil */}
-        <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-[var(--gold)] opacity-[0.03] blur-[160px] pointer-events-none" />
+    <section
+      ref={section}
+      id="looks"
+      aria-roledescription="carrossel"
+      aria-labelledby="looks-titulo"
+      onKeyDown={handleKey}
+      onPointerEnter={(event: PointerEvent) => event.pointerType === "mouse" && hold()}
+      onPointerLeave={(event: PointerEvent) => event.pointerType === "mouse" && release(0)}
+      onTouchStart={hold}
+      onTouchEnd={() => release(1500)}
+      onTouchCancel={() => release(1500)}
+      onFocus={(event: FocusEvent) => setFocused(event.target.matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+      className="relative overflow-hidden py-10 md:py-16"
+    >
+      <div className="mx-auto flex max-w-[1500px] flex-col md:grid md:grid-cols-[minmax(15rem,5fr)_minmax(0,8fr)] md:items-center md:gap-10 md:pl-8 lg:gap-16 lg:pl-10 2xl:pl-0">
+        <div className="contents md:flex md:flex-col">
+          <header className="mb-5 px-4 sm:px-6 md:mb-10 md:px-0">
+            <p className="text-[11px] font-semibold uppercase text-[var(--gold)]">Inspire-se</p>
+            <h2 id="looks-titulo" className="bs-heading mt-1 lg:!text-6xl">
+              Looks Blackstore
+            </h2>
+          </header>
 
-        <div className="max-w-7xl mx-auto px-6 md:px-8 relative z-10">
-          {/* CABEÇALHO DA SEÇÃO */}
-          <div className="mb-14 md:mb-16 max-w-3xl">
-            <div className="flex items-center gap-3 mb-3">
-              <span className="h-px w-8 bg-[var(--gold)]/60" />
-              <p className="text-[11px] tracking-[0.18em] uppercase text-[var(--gold)] font-semibold flex items-center gap-1.5">
-                <Sparkles size={12} /> Styling Interativo
+          {/* Mesmo bloco no celular (abaixo da foto) e em telas largas (ao lado). */}
+          <div className="order-2 px-4 pt-5 sm:px-6 md:order-none md:px-0 md:pt-0">
+            <div
+              // Lido em voz alta só quando é a pessoa quem troca de look.
+              aria-live={playing ? "off" : "polite"}
+              className="flex items-end justify-between gap-4 md:block"
+            >
+              <div key={look.id} className="bs-look-in min-w-0">
+                <p className="line-clamp-2 text-base text-white md:text-xl">{look.name}</p>
+                <p className="mt-1 text-sm text-white/75 md:mt-2 md:text-base" data-look-price>
+                  {look.varies && <span className="text-white/65">A partir de </span>}
+                  <span className="font-semibold text-[var(--gold)]">{brl(look.price)}</span>
+                </p>
+              </div>
+              <p className="shrink-0 pb-0.5 text-xs tabular-nums text-white/65 md:hidden">
+                <span className="sr-only">Look </span>
+                {active + 1} / {count}
               </p>
             </div>
 
-            <h2 className="bs-display text-3xl md:text-5xl leading-tight">
-              <span className="block text-white">Explore e monte seu</span>
-              <span className="block bs-title">Look Blackstore</span>
-            </h2>
+            <Link
+              href={`/product/${look.slug}`}
+              prefetch={false}
+              className="bs-btn bs-btn-primary mt-4 w-full md:mt-7 md:w-auto"
+            >
+              Comprar este look <ArrowRight size={15} aria-hidden />
+              <span className="sr-only">: {look.name}</span>
+            </Link>
 
-            <p className="mt-4 text-white/60 text-xs sm:text-sm md:text-base max-w-2xl leading-relaxed">
-              Toque nos pontos interativos na foto ou escolha um dos 4 looks exclusivos para alternar as peças em tempo real.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 xl:grid-cols-[0.88fr_1.12fr] gap-10 md:gap-14 items-start">
-            {/* IMAGEM DO LOOK COM PONTOS INTERATIVOS (HOTSPOTS) CLICÁVEIS */}
-            <div className="relative max-w-sm md:max-w-md xl:max-w-[460px] mx-auto xl:mx-0 w-full">
-              <div className="relative aspect-[4/5] rounded-[28px] overflow-hidden border border-white/10 bg-neutral-950 shadow-[0_20px_60px_rgba(0,0,0,0.8)]">
-                <Image
-                  src={selectedTop.image || "/images/placeholder"}
-                  alt="Look Blackstore"
-                  fill
-                  sizes="(max-width:768px) 100vw, 460px"
-                  className="object-cover object-center transition-all duration-700"
-                  onError={(e) => {
-                    e.currentTarget.src = "/images/placeholder";
-                  }}
-                />
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
-
-                {/* Badge informativa na imagem */}
-                <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-md border border-white/10 p-3 rounded-2xl flex items-center justify-between text-xs text-white/80">
-                  <span className="text-[11px] uppercase tracking-widest text-[var(--gold)]">
-                    Toque para trocar peça
-                  </span>
-                  <span className="font-mono text-[11px]">✨ Interativo</span>
+            {count > 1 && (
+              <div className="mt-4 flex items-center gap-2 md:mt-10 md:max-w-sm">
+                <div className="flex min-w-0 flex-1 gap-1.5" aria-hidden>
+                  {looks.map((item, position) => (
+                    <span
+                      key={item.id}
+                      className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/20"
+                    >
+                      {position < active && <span className="block h-full bg-white/60" />}
+                      {position === active && (
+                        <span
+                          key={`${cycle}-${active}`}
+                          data-look-progress
+                          className={`block h-full bg-[var(--gold)] ${paused ? "" : "bs-look-progress"}`}
+                          style={{
+                            animationDuration: `${SLIDE_MS}ms`,
+                            animationPlayState: playing ? "running" : "paused",
+                          }}
+                          // A própria barra marca o tempo: parou a barra, parou o avanço.
+                          onAnimationEnd={() => !reducedMotion() && move(1)}
+                        />
+                      )}
+                    </span>
+                  ))}
                 </div>
-              </div>
-
-              {/* HOTSPOTS INTERATIVOS REAIS (COM NOMES EM PORTUGUÊS) */}
-              {[
-                { item: selectedTop, type: "top" as LookItemType },
-                { item: selectedBottom, type: "bottom" as LookItemType },
-              ].map(({ item, type }) => (
                 <button
-                  key={`${type}-${item.id}`}
-                  onClick={() => setSelectingType(type)}
-                  className="
-                    absolute z-20
-                    px-3.5 py-2 rounded-full
-                    border-2 border-[var(--gold)]
-                    bg-black/85 backdrop-blur-xl
-                    shadow-[0_0_20px_rgba(212,175,55,0.4)]
-                    hover:scale-105 active:scale-95
-                    transition-all duration-300
-                    flex items-center gap-2
-                    group
-                  "
-                  style={{
-                    top: item.top,
-                    left: item.left,
-                    transform: "translate(-50%, -50%)",
-                  }}
-                  aria-label={`Trocar ${type === "top" ? "Parte Superior" : "Parte Inferior"}`}
+                  type="button"
+                  onClick={() => setPaused((value) => !value)}
+                  aria-label={paused ? "Reproduzir os looks" : "Pausar os looks"}
+                  className={`${arrow} ml-2 !border-transparent motion-reduce:hidden`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-[var(--gold)] animate-pulse" />
-                  <span className="text-[11px] uppercase tracking-widest text-white font-medium whitespace-nowrap">
-                    {item.label 
-                      ? item.label 
-                      : type === "top" 
-                        ? "Parte Superior ✦" 
-                        : "Parte Inferior ✦"}
-                  </span>
+                  {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
                 </button>
-              ))}
-            </div>
-
-            {/* PAINEL DE CONFIGURAÇÃO E DETALHES DAS PEÇAS */}
-            <div className="space-y-6 md:space-y-8">
-              {/* CARD DE 4 SUGESTÕES DE LOOKS */}
-              <div className="rounded-[24px] border border-white/10 bg-white/[0.02] backdrop-blur-xl p-5 md:p-6 shadow-xl">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.18em] text-white/60 font-medium">
-                    Sugestões de Looks Exclusivos (4 Opções)
-                  </p>
-
-                  <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {suggestions.map((look) => {
-                      const isActive =
-                        selectedTop.id === look.topId &&
-                        selectedBottom.id === look.bottomId;
-
-                      return (
-                        <button
-                          key={look.id}
-                          onClick={() =>
-                            handleApplySuggestion(look.topId, look.bottomId)
-                          }
-                          className={`
-                            py-2.5 px-3 rounded-xl text-[11px] uppercase tracking-[0.2em] transition-all duration-300 text-center
-                            ${
-                              isActive
-                                ? "bg-[var(--gold)] text-black font-bold shadow-lg scale-105"
-                                : "border border-white/15 text-white/70 hover:border-[var(--gold)] hover:text-white bg-black/40"
-                            }
-                          `}
-                        >
-                          {look.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <button type="button" onClick={() => move(-1)} aria-label="Look anterior" className={arrow}>
+                  <ChevronLeft size={18} aria-hidden />
+                </button>
+                <button type="button" onClick={() => move(1)} aria-label="Próximo look" className={arrow}>
+                  <ChevronRight size={18} aria-hidden />
+                </button>
               </div>
-
-              {/* GRID DOS DETALHES DE CADA PEÇA (PARTE SUPERIOR & PARTE INFERIOR) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* ITEM PARTE SUPERIOR */}
-                <div className="rounded-2xl border border-white/10 bg-black/40 backdrop-blur-xl p-4 md:p-5 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-start gap-4">
-                      <div
-                        onClick={() => setSelectingType("top")}
-                        className="relative w-20 h-24 rounded-xl overflow-hidden shrink-0 border border-white/10 cursor-pointer group"
-                      >
-                        <Image
-                          src={selectedTop.image || "/images/placeholder"}
-                          alt={selectedTop.name}
-                          fill
-                          sizes="80px"
-                          className="object-cover object-center group-hover:scale-105 transition-transform"
-                          onError={(e) => {
-                            e.currentTarget.src = "/images/placeholder";
-                          }}
-                        />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] uppercase tracking-wider text-[var(--gold)] font-bold">
-                          Trocar
-                        </div>
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)] font-medium">
-                            Parte Superior
-                          </p>
-                          <button
-                            onClick={() => setSelectingType("top")}
-                            className="text-[11px] uppercase tracking-wider text-[var(--gold)] underline underline-offset-2"
-                          >
-                            Mudar
-                          </button>
-                        </div>
-
-                        <h3 className="mt-1 text-xs md:text-sm font-medium leading-snug text-white truncate">
-                          {selectedTop.name}
-                        </h3>
-
-                        <p className="mt-1.5 text-[var(--gold)] text-sm font-bold">
-                          {brl(priceOf(selectedTop))}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="mt-3.5 text-xs text-white/60 leading-relaxed line-clamp-2">
-                      {selectedTop.fabric}
-                    </p>
-
-                    <SizePicker
-                      item={selectedTop}
-                      value={chosen[selectedTop.id]}
-                      missing={missingSize.includes(selectedTop.id)}
-                      onSelect={(variantId) => selectSize(selectedTop.id, variantId)}
-                    />
-                  </div>
-
-                  <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-2">
-                    <button
-                      onClick={() =>
-                        setQuickProduct(toQuickProduct(selectedTop))
-                      }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-white/15 text-[11px] uppercase tracking-[0.25em] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors"
-                    >
-                      <Eye size={13} /> Ver
-                    </button>
-
-                    <button
-                      onClick={() => handleAddSingle(selectedTop)}
-                      disabled={adding}
-                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[11px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
-                    >
-                      <ShoppingBag size={13} /> Adicionar
-                    </button>
-                  </div>
-                </div>
-
-                {/* ITEM PARTE INFERIOR */}
-                <div className="rounded-2xl border border-white/10 bg-black/40 backdrop-blur-xl p-4 md:p-5 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-start gap-4">
-                      <div
-                        onClick={() => setSelectingType("bottom")}
-                        className="relative w-20 h-24 rounded-xl overflow-hidden shrink-0 border border-white/10 cursor-pointer group"
-                      >
-                        <Image
-                          src={selectedBottom.image || "/images/placeholder"}
-                          alt={selectedBottom.name}
-                          fill
-                          sizes="80px"
-                          className="object-cover object-center group-hover:scale-105 transition-transform"
-                          onError={(e) => {
-                            e.currentTarget.src = "/images/placeholder";
-                          }}
-                        />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] uppercase tracking-wider text-[var(--gold)] font-bold">
-                          Trocar
-                        </div>
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)] font-medium">
-                            Parte Inferior
-                          </p>
-                          <button
-                            onClick={() => setSelectingType("bottom")}
-                            className="text-[11px] uppercase tracking-wider text-[var(--gold)] underline underline-offset-2"
-                          >
-                            Mudar
-                          </button>
-                        </div>
-
-                        <h3 className="mt-1 text-xs md:text-sm font-medium leading-snug text-white truncate">
-                          {selectedBottom.name}
-                        </h3>
-
-                        <p className="mt-1.5 text-[var(--gold)] text-sm font-bold">
-                          {brl(priceOf(selectedBottom))}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="mt-3.5 text-xs text-white/60 leading-relaxed line-clamp-2">
-                      {selectedBottom.fabric}
-                    </p>
-
-                    <SizePicker
-                      item={selectedBottom}
-                      value={chosen[selectedBottom.id]}
-                      missing={missingSize.includes(selectedBottom.id)}
-                      onSelect={(variantId) => selectSize(selectedBottom.id, variantId)}
-                    />
-                  </div>
-
-                  <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-2">
-                    <button
-                      onClick={() =>
-                        setQuickProduct(toQuickProduct(selectedBottom))
-                      }
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-white/15 text-[11px] uppercase tracking-[0.25em] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors"
-                    >
-                      <Eye size={13} /> Ver
-                    </button>
-
-                    <button
-                      onClick={() => handleAddSingle(selectedBottom)}
-                      disabled={adding}
-                      className="min-h-11 disabled:opacity-60 flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[var(--gold)] text-black text-[11px] uppercase tracking-[0.25em] font-bold hover:scale-[1.02] active:scale-98 transition-all"
-                    >
-                      <ShoppingBag size={13} /> Adicionar
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* CARD RESUMO FINAL DO LOOK COMPLETO */}
-              <div className="rounded-[24px] border border-[var(--gold)]/30 bg-gradient-to-br from-white/[0.03] via-[#1a1408]/30 to-black p-5 md:p-7 shadow-xl">
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)] font-medium">
-                      Look Completo Selecionado
-                    </p>
-
-                    <h3 className="mt-2 text-xl md:text-2xl font-light leading-tight text-white">
-                      <span>{selectedTop.name}</span>
-                      <span className="block text-[var(--gold)] font-normal text-lg">
-                        + {selectedBottom.name}
-                      </span>
-                    </h3>
-                  </div>
-
-                  <div className="md:text-right">
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/60">
-                      Valor do Conjunto
-                    </p>
-                    <p className="mt-1 text-2xl md:text-3xl text-[var(--gold)] font-bold">
-                      {brl(total)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-6 border-t border-white/10 flex flex-col sm:flex-row gap-3.5">
-                  <button
-                    onClick={handleAddFullLook}
-                    disabled={adding}
-                    className={`
-                      flex-1 inline-flex items-center justify-center gap-2.5
-                      py-3.5 rounded-full text-[11px] md:text-xs uppercase tracking-[0.18em] font-bold transition-all duration-300 shadow-xl
-                      ${
-                        addedFeedback
-                          ? "bg-emerald-500 text-black"
-                          : "bg-[var(--gold)] text-black hover:scale-[1.02] active:scale-95"
-                      }
-                    `}
-                  >
-                    {addedFeedback ? (
-                      <>
-                        <Check size={16} className="stroke-[3]" /> Look Adicionado com Sucesso!
-                      </>
-                    ) : (
-                      <>
-                        <ShoppingBag size={16} /> Comprar Look Completo
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    onClick={() => setQuickProduct(toQuickProduct(selectedTop))}
-                    className="
-                      inline-flex items-center justify-center gap-2
-                      px-6 py-3.5 rounded-full border border-white/20
-                      text-[11px] md:text-xs uppercase tracking-[0.18em] text-white/80
-                      hover:bg-white/10 hover:border-white/50 transition-all
-                    "
-                  >
-                    <Eye size={15} /> VISUALIZAÇÃO RÁPIDA
-                  </button>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
-      </section>
 
-      {/* MODAL / DRAWER INTERATIVO PARA ESCOLHER PEÇAS AO CLICAR NOS HOTSPOTS */}
-      {selectingType && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
-          <div className="relative w-full max-w-2xl bg-neutral-950 border border-white/15 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-[var(--gold)]">
-                  Seleção interativa
-                </p>
-                <h3 className="text-lg md:text-xl font-light text-white mt-1">
-                  Escolha {selectingType === "top" ? "a Parte Superior" : "a Parte Inferior"}
-                </h3>
-              </div>
-
-              <button
-                onClick={() => setSelectingType(null)}
-                className="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white/70 hover:text-white transition"
+        <div
+          ref={track}
+          className={`bs-looks scrollbar-hide relative flex w-full min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 transition-opacity duration-[260ms] sm:px-6 md:gap-5 md:px-0 ${
+            fading ? "opacity-0" : ""
+          } scroll-pl-4 sm:scroll-pl-6 md:scroll-pl-0`}
+        >
+          {looks.map((item, position) => (
+            <div
+              key={item.id}
+              role="group"
+              aria-roledescription="look"
+              aria-label={`${position + 1} de ${count}`}
+              data-look={position === active ? "active" : ""}
+              className={`relative aspect-[3/4] shrink-0 snap-start ${
+                count === 1 ? "w-full max-w-md" : "w-[var(--look)]"
+              }`}
+            >
+              <Link
+                href={`/product/${item.slug}`}
+                prefetch={false}
+                aria-label={`${item.name}, ${priceText(item)}`}
+                className={`relative block h-full overflow-hidden rounded-2xl bg-[#17171a] transition-[transform,opacity] duration-700 ease-out ${
+                  position === active ? "" : "origin-left scale-[.93] opacity-45"
+                }`}
               >
-                <X size={18} />
-              </button>
+                {failed.includes(item.id) ? (
+                  <span className="flex h-full items-center justify-center p-6 text-center text-sm text-white/65">
+                    Foto indisponível no momento
+                  </span>
+                ) : (
+                  position <= reach && (
+                    <Image
+                      src={resolveImage(item.image)}
+                      alt=""
+                      fill
+                      draggable={false}
+                      sizes="(max-width: 440px) 80vw, (max-width: 767px) 352px, (max-width: 1023px) 36vw, (max-width: 1535px) 416px, 480px"
+                      onError={() => setFailed((known) => [...known, item.id])}
+                      className="object-cover"
+                    />
+                  )
+                )}
+              </Link>
             </div>
-
-            <div className="mt-6 overflow-y-auto space-y-3 pr-2 scrollbar-thin">
-              {(selectingType === "top" ? tops : bottoms).map((piece) => {
-                const isSelected =
-                  (selectingType === "top" && selectedTop.id === piece.id) ||
-                  (selectingType === "bottom" && selectedBottom.id === piece.id);
-
-                return (
-                  <div
-                    key={piece.id}
-                    onClick={() => {
-                      if (selectingType === "top") setManualTop(piece);
-                      else setManualBottom(piece);
-                      setSelectingType(null);
-                    }}
-                    className={`
-                      flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all
-                      ${
-                        isSelected
-                          ? "border-[var(--gold)] bg-[var(--gold)]/10 shadow-[0_0_20px_rgba(212,175,55,0.15)]"
-                          : "border-white/10 bg-black/40 hover:border-white/30 hover:bg-black/70"
-                      }
-                    `}
-                  >
-                    <div className="relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border border-white/10">
-                      <Image
-                        src={piece.image}
-                        alt={piece.name}
-                        fill
-                        sizes="64px"
-                        className="object-cover"
-                      />
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-medium text-white truncate">{piece.name}</h4>
-                      <p className="text-[var(--gold)] font-bold text-sm mt-1">{brl(piece.price)}</p>
-                      <p className="text-xs text-white/65 truncate mt-1">{piece.fabric}</p>
-                    </div>
-
-                    {isSelected && (
-                      <span className="px-3 py-1 rounded-full bg-[var(--gold)] text-black text-[11px] uppercase tracking-widest font-bold">
-                        Selecionado
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          ))}
+          {/* Sobra no fim, para o último look também encaixar no começo da faixa. */}
+          {count > 1 && <span aria-hidden className="w-[calc(100%-var(--look))] shrink-0" />}
         </div>
-      )}
-
-      {quickProduct && (
-        <ProductQuickView
-          product={quickProduct}
-          onClose={() => setQuickProduct(null)}
-        />
-      )}
-    </>
+      </div>
+    </section>
   );
 }
