@@ -165,6 +165,8 @@ input:focus, button:focus, select:focus{
   transition: background-color .2s, border-color .2s, color .2s, transform .15s;
 }
 .bs-btn:active{ transform: scale(.98); }
+.bs-btn-primary:active:not(:disabled){ background: #c49f2c; }
+.bs-btn-secondary:active:not(:disabled){ border-color: var(--gold); }
 .bs-btn:disabled{ cursor: not-allowed; opacity: .55; }
 .bs-btn-primary{ background: var(--gold); color: #0b0b0d; }
 .bs-btn-primary:hover:not(:disabled){ background: #e2c15a; }
@@ -296,6 +298,35 @@ body:has([data-minibag]) footer{ padding-bottom: calc(5.5rem + env(safe-area-ins
 .bs-look-progress{ transform-origin: left; animation: bsLookProgress linear both; }
 @keyframes bsLookIn{ from{ opacity: 0; transform: translateY(8px); } to{ opacity: 1; transform: none; } }
 .bs-look-in{ animation: bsLookIn .45s ease-out; }
+
+/* Enquanto a foto baixa: superfície do tamanho exato da foto, com um brilho discreto. */
+.bs-photo-wait{ position: absolute; inset: 0; overflow: hidden; background: linear-gradient(160deg, #202024, #141416 70%); }
+.bs-photo-wait::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(245,230,168,.07) 50%, transparent 70%);
+  animation: bsPhotoWait 1.6s ease-in-out infinite;
+}
+@keyframes bsPhotoWait{ from{ transform: translateX(-100%); } to{ transform: translateX(100%); } }
+
+/* ===== respostas ao toque ===== */
+
+/* Botões e links já têm resposta própria: o clarão cinza do sistema sobra. */
+a, button{ -webkit-tap-highlight-color: transparent; }
+
+@keyframes bsPop{ 0%{ transform: scale(.7); } 55%{ transform: scale(1.18); } 100%{ transform: none; } }
+.bs-pop{ animation: bsPop .32s ease-out; }
+@keyframes bsToast{ from{ opacity: 0; transform: translateY(-10px); } to{ opacity: 1; transform: none; } }
+.bs-toast{ animation: bsToast .28s ease-out; }
+
+/* Os painéis entram pelo lado em que moram. */
+@keyframes bsPanel{ from{ transform: var(--from); } to{ transform: none; } }
+@keyframes bsBackdrop{ from{ opacity: 0; } to{ opacity: 1; } }
+.bs-panel-right[open]{ --from: translateX(2.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
+.bs-panel-left[open]{ --from: translateX(-2.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
+.bs-panel-top[open]{ --from: translateY(-1.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
+.bs-panel::backdrop{ animation: bsBackdrop .24s ease-out; }
 
 /* ===== entrar e criar conta ===== */
 

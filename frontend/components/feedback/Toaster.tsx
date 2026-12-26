@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useToast } from "@/store/toast";
 
 const STYLE = {
-  success: "border-emerald-400/50",
+  success: "border-[var(--gold)]/50",
   error: "border-red-400/60",
   info: "border-[var(--gold)]/50",
 } as const;
@@ -23,8 +23,16 @@ export default function Toaster() {
         <div
           key={toast.id}
           role={toast.kind === "error" ? "alert" : "status"}
-          className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-[#141416] p-4 text-sm text-white shadow-2xl ${STYLE[toast.kind]}`}
+          className={`bs-toast pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-[#141416] p-4 text-sm text-white shadow-2xl ${STYLE[toast.kind]}`}
         >
+          {toast.kind === "success" && (
+            <span
+              aria-hidden
+              className="bs-pop flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-black"
+            >
+              <Check size={14} strokeWidth={3} />
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <p className="break-words leading-relaxed">{toast.message}</p>
             {toast.action && (

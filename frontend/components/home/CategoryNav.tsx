@@ -44,7 +44,7 @@ export default function CategoryNav({
                       src={resolveImage(cover)}
                       alt=""
                       fill
-                      sizes="(max-width: 768px) 45vw, 33vw"
+                      sizes="(max-width: 639px) 42vw, (max-width: 767px) 192px, 33vw"
                       className="object-cover object-[center_20%] transition-transform duration-700 group-hover:scale-105"
                     />
                   )}

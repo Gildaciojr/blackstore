@@ -9,6 +9,7 @@ import { useFavorites } from "@/store/favorites";
 import { useUi } from "@/store/ui";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { STORE_IMAGES } from "@/lib/storeImages";
 
 const ICON =
   "relative flex h-11 w-11 items-center justify-center rounded-full text-white/90 transition-colors hover:text-[var(--gold)]";
@@ -67,7 +68,7 @@ export default function Header() {
 
         <Link href="/" className="flex shrink-0 items-center py-2" aria-label="Blackstore Home">
           <Image
-            src="/images/logo-v2.png"
+            src={STORE_IMAGES.logo}
             alt="Blackstore"
             width={130}
             height={44}
@@ -134,7 +135,8 @@ export default function Header() {
             {/* O nome do link é o texto oculto mais a quantidade visível. */}
             <span className="sr-only">Carrinho de Compras </span>
             {count > 0 && (
-              <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--gold)] px-1 text-[11px] font-bold text-black">
+              // A chave muda com a quantidade: o número dá um pulo a cada peça.
+              <span key={count} className="bs-pop absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--gold)] px-1 text-[11px] font-bold text-black">
                 {count}
               </span>
             )}

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
+import { STORE_IMAGES } from "@/lib/storeImages";
 
 type SlideType = "collection" | "product" | "promo";
 
@@ -24,7 +25,7 @@ type Slide = {
 const fallbackSlides: Slide[] = [
   {
     type: "collection",
-    image: "/images/hero.jpg",
+    image: STORE_IMAGES.hero,
     focus: "center 20%",
     focusDesktop: "center 10%", // 🔥 Ancorado no topo para nunca cortar a cabeça da modelo no notebook
     title1: "Moda que",
@@ -36,7 +37,7 @@ const fallbackSlides: Slide[] = [
   },
   {
     type: "product",
-    image: "/images/product-3.jpg",
+    image: STORE_IMAGES.product3,
     focus: "center 20%",
     focusDesktop: "center 10%", // 🔥 Ancorado no topo para nunca cortar a cabeça da modelo no notebook
     title1: "Elegância em",

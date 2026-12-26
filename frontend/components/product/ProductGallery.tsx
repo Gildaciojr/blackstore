@@ -14,6 +14,8 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
   const [current, setCurrent] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [enlarged, setEnlarged] = useState(false);
+  /** Primeira foto pronta: só então a vizinha é adiantada, sem disputar a rede com ela. */
+  const [primed, setPrimed] = useState(false);
   const active = Math.min(current, images.length - 1);
 
   function show(index: number) {
@@ -28,7 +30,7 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
         role="group"
         aria-roledescription="galeria"
         aria-label={`Fotos de ${name}`}
-        className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]"
+        className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#17171a]"
       >
         <div
           ref={track}
@@ -63,6 +65,9 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
                 sizes="(max-width: 1023px) 100vw, 50vw"
                 className="object-cover [@media(orientation:landscape)_and_(max-height:500px)]:object-contain"
                 priority={index === 0}
+                // As demais ficam adiadas até a vez: a próxima já espera pronta o deslize.
+                {...(index > 0 && primed && index <= active + 1 ? { loading: "eager" as const } : {})}
+                onLoad={() => index === 0 && setPrimed(true)}
                 fetchPriority={index === 0 ? "high" : "auto"}
               />
             </button>

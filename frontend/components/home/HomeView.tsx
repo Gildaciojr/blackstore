@@ -32,6 +32,7 @@ import {
 import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from "lucide-react";
 import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 import WholesaleBanner from "@/components/commerce/WholesaleBanner";
+import { STORE_IMAGES } from "@/lib/storeImages";
 
 type QuickProduct = {
   id: string;
@@ -264,7 +265,7 @@ export default function HomeView({
               </div>
             </div>
 
-            <div className="relative -mx-4 sm:-mx-6 md:-mx-8 lg:-mx-10 px-4 sm:px-6 md:px-8 lg:px-10">
+            <div className="relative -mx-4 sm:-mx-6 md:mx-0">
               <div
                 ref={scrollRef}
                 className="
@@ -275,6 +276,7 @@ export default function HomeView({
                   scroll-smooth
                   snap-x snap-mandatory
                   py-2
+                  px-4 scroll-pl-4 sm:px-6 sm:scroll-pl-6 md:px-0 md:scroll-pl-0
                 "
                 style={{ WebkitOverflowScrolling: "touch" }}
               >
@@ -376,7 +378,7 @@ export default function HomeView({
 
       {/* PROMOÇÃO DA SEMANA */}
       <section id="promocao" className="relative overflow-hidden py-10 md:py-16">
-        <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-6 md:px-8 lg:grid-cols-2 lg:gap-16">
+        <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 sm:px-6 md:px-8 lg:grid-cols-2 lg:gap-16">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--gold)]">Oferta especial</p>
             <h2 className="bs-heading mt-1">Promoção da semana</h2>
@@ -405,7 +407,7 @@ export default function HomeView({
           {/* No celular o cartão já mostra a foto; o quadro ampliado fica para telas largas. */}
           <div className="relative hidden lg:block lg:h-[600px] overflow-hidden rounded-2xl border border-white/5">
             <Image
-              src={featuredPromotionBanner || "/images/product-3.jpg"}
+              src={featuredPromotionBanner || STORE_IMAGES.product3}
               alt="Promoção"
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"

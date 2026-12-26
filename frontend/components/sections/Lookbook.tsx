@@ -1,17 +1,19 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import LookPhoto, { type PhotoState } from "@/components/sections/LookPhoto";
 import { brl } from "@/lib/format";
 import type { Look } from "@/lib/looks";
 
@@ -21,13 +23,25 @@ const FADE_MS = 260;
 /** Sem rolagem por este tempo, a faixa parou. */
 const SETTLE_MS = 140;
 
-function resolveImage(url: string) {
-  if (url.startsWith("http") || url.startsWith("/images")) return url;
-  return `${process.env.NEXT_PUBLIC_API_URL}${url.startsWith("/") ? url : `/${url}`}`;
+const priceText = (look: Look) => `${look.varies ? "A partir de " : ""}${brl(look.price)}`;
+const REDUCED = "(prefers-reduced-motion: reduce)";
+const reducedMotion = () => window.matchMedia(REDUCED).matches;
+function watchReducedMotion(notify: () => void) {
+  const query = window.matchMedia(REDUCED);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
 }
 
-const priceText = (look: Look) => `${look.varies ? "A partir de " : ""}${brl(look.price)}`;
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Produto e foto: se a foto do mesmo produto muda, o que se sabia da antiga não vale. */
+const photoKey = (look: Look) => `${look.id}|${look.image}`;
+
+/** Economia de dados ligada ou rede muito lenta: antecipa só o próximo look. */
+function savesData() {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  return connection?.saveData === true || /2g/.test(connection?.effectiveType ?? "");
+}
 
 /**
  * Vitrine editorial. A faixa usa a rolagem nativa com encaixe, então o gesto no celular
@@ -52,13 +66,94 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
   const [fading, setFading] = useState(false);
   /** Recomeça a contagem do look depois de cada interação. */
   const [cycle, setCycle] = useState(0);
-  const [failed, setFailed] = useState<string[]>([]);
-  /** Fotos já pedidas: a atual e a seguinte; as demais esperam a vez. */
-  const [reach, setReach] = useState(1);
+  /** Look pedido: muda no toque, antes de a faixa chegar lá. */
+  const [goal, setGoal] = useState(0);
+  const [near, setNear] = useState(false);
+  const [frugal, setFrugal] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, PhotoState>>({});
+  /** Fotos já pedidas. Uma vez na página, a foto fica: voltar a ela não baixa de novo. */
+  const [requested, setRequested] = useState<string[]>(() =>
+    looks.slice(0, 2).map(photoKey),
+  );
+  /** Contagem que terminou à espera da próxima foto. */
+  const [finished, setFinished] = useState("");
+  const advanced = useRef("");
+
+  const still = useSyncExternalStore(watchReducedMotion, reducedMotion, () => false);
+  /** Ordem dos looks na tela e onde a faixa fica quando essa ordem muda. */
+  const [layout, setLayout] = useState(() => ({ ids: looks.map((look) => look.id), position: 0 }));
+
+  // O catálogo foi atualizado e a lista mudou: segue no mesmo look, ou no lugar mais próximo.
+  if (
+    layout.ids.length !== looks.length ||
+    layout.ids.some((id, position) => id !== looks[position].id)
+  ) {
+    const shown = layout.ids[Math.min(index, layout.ids.length - 1)];
+    const kept = looks.findIndex((look) => look.id === shown);
+    const position = kept >= 0 ? kept : Math.max(0, Math.min(index, looks.length - 1));
+    setLayout({ ids: looks.map((look) => look.id), position });
+    setIndex(position);
+    setGoal(position);
+    setFading(false);
+    setCycle((value) => value + 1);
+  }
 
   const count = looks.length;
   const active = Math.min(index, count - 1);
-  const playing = count > 1 && visible && !paused && !holding && !focused;
+  const playing = count > 1 && visible && !still && !paused && !holding && !focused;
+  const turn = `${cycle}-${active}`;
+
+  const stateOf = (position: number): PhotoState =>
+    photos[photoKey(looks[(position + count) % count])] ?? "loading";
+
+  // Primeiro a foto pedida e a seguinte; com a pedida resolvida, mais uma à frente; com
+  // todas resolvidas, a anterior. As demais esperam a vez. Foto que falhou cede o lugar à
+  // próxima da fila: sem isso, a reprodução esperaria por uma foto que ninguém pediu.
+  const wanted: number[] = [];
+  if (near && count > 0) {
+    wanted.push(goal);
+    const reach = frugal || stateOf(goal) === "loading" ? 2 : 3;
+    for (let step = 1; step < count && wanted.length < reach; step += 1) {
+      if (stateOf(goal + step) !== "failed") wanted.push(goal + step);
+    }
+    if (!frugal && wanted.every((position) => stateOf(position) !== "loading")) {
+      wanted.push(goal - 1);
+    }
+  }
+  const missing = wanted
+    .map((position) => photoKey(looks[(position + count) % count]))
+    .filter((key, place, all) => !requested.includes(key) && all.indexOf(key) === place);
+  if (missing.length > 0) setRequested([...requested, ...missing]);
+
+  // Reprodução automática: a próxima foto pronta, pulando as que falharam; 0 = esperar.
+  let ahead = 0;
+  for (let step = 1; step < count && ahead === 0; step += 1) {
+    const state = stateOf(active + step);
+    if (state === "loading") break;
+    if (state === "ready") ahead = step;
+  }
+
+  const notePhoto = useCallback((key: string, state: PhotoState) => {
+    setPhotos((known) => (known[key] === state ? known : { ...known, [key]: state }));
+  }, []);
+
+  // A conexão voltou: as que falharam saem da lista e são pedidas de novo, cada uma na sua vez.
+  useEffect(() => {
+    const retryFailed = () => {
+      const failed = Object.keys(photos).filter((key) => photos[key] === "failed");
+      setFrugal(savesData());
+      if (failed.length === 0) return;
+      setRequested((known) => known.filter((key) => !failed.includes(key)));
+      setPhotos((known) =>
+        Object.fromEntries(Object.entries(known).filter(([key]) => !failed.includes(key))),
+      );
+    };
+    window.addEventListener("online", retryFailed);
+    return () => window.removeEventListener("online", retryFailed);
+  }, [photos]);
+
+  // Movimento reduzido ligado ou desligado: a contagem em curso não vale mais.
+  useEffect(() => watchReducedMotion(() => setCycle((value) => value + 1)), []);
 
   const slideAt = (position: number) =>
     track.current?.children[position] as HTMLElement | undefined;
@@ -69,14 +164,14 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
   }, []);
 
   const move = useCallback(
-    (step: 1 | -1) => {
+    (step: number) => {
       if (count < 2) return;
       const next = target.current + step;
       const position = (next + count) % count;
       target.current = position;
       guided.current = true;
       if (settle.current) clearTimeout(settle.current);
-      setReach((known) => Math.max(known, Math.min(position + 1, count - 1)));
+      setGoal(position);
 
       if (reducedMotion()) {
         scrollToLook(position, "instant");
@@ -101,6 +196,18 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
     [count, scrollToLook],
   );
 
+  // Depois de uma mudança na lista, a faixa e as setas partem do look mantido.
+  const placed = useRef(layout);
+  useLayoutEffect(() => {
+    if (placed.current === layout) return;
+    placed.current = layout;
+    if (fade.current) clearTimeout(fade.current);
+    fade.current = null;
+    guided.current = true;
+    target.current = layout.position;
+    scrollToLook(layout.position, "instant");
+  }, [layout, scrollToLook]);
+
   // O look em destaque é sempre o que está encaixado, venha do dedo, da seta ou do tempo.
   useEffect(() => {
     const element = track.current;
@@ -112,7 +219,8 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
       if (step <= 0) return;
       const position = Math.max(0, Math.min(count - 1, Math.round(element.scrollLeft / step)));
       setIndex(position);
-      setReach((known) => Math.max(known, Math.min(position + 1, count - 1)));
+      // No gesto, a foto pedida é a que está chegando; na seta, é a do destino.
+      if (!guided.current) setGoal(position);
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(read);
@@ -154,6 +262,31 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
       cancelAnimationFrame(frame);
     };
   }, [count, scrollToLook]);
+
+  // A contagem terminou e a próxima foto está pronta: agora sim, troca.
+  useEffect(() => {
+    if (!playing || ahead === 0 || finished !== turn || advanced.current === turn) return;
+    advanced.current = turn;
+    move(ahead);
+  }, [playing, ahead, finished, turn, move]);
+
+  // Uma tela e meia antes de a seção aparecer as fotos começam a ser preparadas. Antes disso
+  // elas não disputam a rede com o começo da Home.
+  useEffect(() => {
+    const element = section.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setFrugal(savesData());
+        setNear(true);
+        observer.disconnect();
+      },
+      { rootMargin: "150% 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [count]);
 
   // Fora da tela ou com a aba oculta, nada avança.
   useEffect(() => {
@@ -207,6 +340,19 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
     event.preventDefault();
     move(event.key === "ArrowRight" ? 1 : -1);
   }
+
+  const photo = (item: Look) => (
+    <LookPhoto
+      key={photoKey(item)}
+      id={photoKey(item)}
+      src={item.image}
+      name={item.name}
+      requested={requested.includes(photoKey(item))}
+      eager={near}
+      state={photos[photoKey(item)] ?? "loading"}
+      onState={notePhoto}
+    />
+  );
 
   const look = looks[active];
   const arrow =
@@ -277,7 +423,7 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
                       {position < active && <span className="block h-full bg-white/60" />}
                       {position === active && (
                         <span
-                          key={`${cycle}-${active}`}
+                          key={turn}
                           data-look-progress
                           className={`block h-full bg-[var(--gold)] ${paused ? "" : "bs-look-progress"}`}
                           style={{
@@ -285,7 +431,8 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
                             animationPlayState: playing ? "running" : "paused",
                           }}
                           // A própria barra marca o tempo: parou a barra, parou o avanço.
-                          onAnimationEnd={() => !reducedMotion() && move(1)}
+                          // Cheia, ela espera a próxima foto ficar pronta.
+                          onAnimationEnd={() => !reducedMotion() && setFinished(turn)}
                         />
                       )}
                     </span>
@@ -293,7 +440,10 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setPaused((value) => !value)}
+                  onClick={() => {
+                    setPaused((value) => !value);
+                    setCycle((value) => value + 1);
+                  }}
                   aria-label={paused ? "Reproduzir os looks" : "Pausar os looks"}
                   className={`${arrow} ml-2 !border-transparent motion-reduce:hidden`}
                 >
@@ -335,24 +485,10 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
                   position === active ? "" : "origin-left scale-[.93] opacity-45"
                 }`}
               >
-                {failed.includes(item.id) ? (
-                  <span className="flex h-full items-center justify-center p-6 text-center text-sm text-white/65">
-                    Foto indisponível no momento
-                  </span>
-                ) : (
-                  position <= reach && (
-                    <Image
-                      src={resolveImage(item.image)}
-                      alt=""
-                      fill
-                      draggable={false}
-                      sizes="(max-width: 440px) 80vw, (max-width: 767px) 352px, (max-width: 1023px) 36vw, (max-width: 1535px) 416px, 480px"
-                      onError={() => setFailed((known) => [...known, item.id])}
-                      className="object-cover"
-                    />
-                  )
-                )}
+                {photos[photoKey(item)] !== "failed" && photo(item)}
               </Link>
+              {/* Fora do link: o aviso de falha tem o próprio botão. */}
+              {photos[photoKey(item)] === "failed" && photo(item)}
             </div>
           ))}
           {/* Sobra no fim, para o último look também encaixar no começo da faixa. */}

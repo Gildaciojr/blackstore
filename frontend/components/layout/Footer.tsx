@@ -4,6 +4,7 @@ import { Mail, ArrowRight, ShieldCheck, CreditCard } from "lucide-react";
 import { notify } from "@/store/toast";
 import { STORE_CNPJ, STORE_EMAIL, STORE_WHATSAPP_DISPLAY } from "@/lib/contact";
 import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
+import { STORE_IMAGES } from "@/lib/storeImages";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -64,7 +65,7 @@ export default function Footer() {
               aria-label="Blackstore Home"
             >
               <Image
-                src="/images/logo-v2.png"
+                src={STORE_IMAGES.logo}
                 alt="Blackstore"
                 width={130}
                 height={44}

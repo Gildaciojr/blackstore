@@ -13,6 +13,7 @@ import { useCart } from "@/store/cart";
 import { errorMessage, notify } from "@/store/toast";
 import { safeRedirect } from "@/lib/session";
 import { formatPhone, isValidEmail, onlyDigits } from "@/lib/validation";
+import { STORE_IMAGES } from "@/lib/storeImages";
 
 type RegisterField = "name" | "surname" | "email" | "phone" | "password";
 
@@ -432,7 +433,7 @@ export default function LoginPage() {
       <div className="hidden bg-[#17171a] lg:block">
         <div className="sticky top-24 h-[calc(100dvh-6rem)] overflow-hidden">
           <Image
-            src="/images/product-6.jpg"
+            src={STORE_IMAGES.product6}
             alt=""
             fill
             fetchPriority="high"

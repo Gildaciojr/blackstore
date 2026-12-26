@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import ProductCard from "@/components/ui/ProductCard";
 import Reveal from "@/components/ui/Reveal";
@@ -92,15 +92,15 @@ export default function CatalogView({
   renderedAt: number;
   mode?: Mode;
 }) {
+  // Sem <Suspense>: as duas páginas são montadas a cada visita, então a lista vai inteira
+  // no HTML. Dentro dele, o React a enviava oculta e só a revelava 300 ms depois.
   return (
-    <Suspense>
-      <CatalogPage
-        initial={initial}
-        initialRules={initialRules}
-        renderedAt={renderedAt}
-        mode={mode}
-      />
-    </Suspense>
+    <CatalogPage
+      initial={initial}
+      initialRules={initialRules}
+      renderedAt={renderedAt}
+      mode={mode}
+    />
   );
 }
 

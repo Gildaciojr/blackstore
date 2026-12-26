@@ -22,11 +22,14 @@ export default function MiniBag() {
     >
       <Link
         href="/cart"
-        className="pointer-events-auto flex min-h-12 w-full max-w-sm items-center justify-between gap-3 rounded-full border border-[var(--gold)]/60 bg-black/95 px-5 text-sm shadow-[0_10px_30px_rgba(0,0,0,0.7)]"
+        className="pointer-events-auto flex min-h-12 w-full max-w-sm items-center justify-between gap-3 rounded-full border border-[var(--gold)]/60 bg-black/95 px-5 text-sm transition-transform duration-150 active:scale-[0.98] shadow-[0_10px_30px_rgba(0,0,0,0.7)]"
       >
         <span className="flex items-center gap-2">
           <ShoppingBag size={16} aria-hidden className="text-[var(--gold)]" />
-          {pieces} {pieces === 1 ? "peça" : "peças"}
+          <span key={pieces} className="bs-pop inline-block">
+            {pieces}
+          </span>{" "}
+          {pieces === 1 ? "peça" : "peças"}
           <span aria-hidden className="text-white/40">
             |
           </span>

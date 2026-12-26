@@ -3,43 +3,38 @@
 import Image from "next/image";
 import { Instagram, ArrowRight } from "lucide-react";
 import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
+import { STORE_IMAGES } from "@/lib/storeImages";
 
 const posts = [
-  { id: 1, image: "/images/product-3.jpg", handle: "@cliente.um" },
-  { id: 2, image: "/images/product-4.jpg", handle: "@cliente.dois" },
-  { id: 3, image: "/images/product-5.jpg", handle: "@cliente.tres" },
-  { id: 4, image: "/images/product-3.jpg", handle: "@cliente.quatro" },
-  { id: 5, image: "/images/product-4.jpg", handle: "@cliente.cinco" },
-  { id: 6, image: "/images/product-5.jpg", handle: "@cliente.seis" },
+  { id: 1, image: STORE_IMAGES.product3, handle: "@cliente.um" },
+  { id: 2, image: STORE_IMAGES.product4, handle: "@cliente.dois" },
+  { id: 3, image: STORE_IMAGES.product5, handle: "@cliente.tres" },
+  { id: 4, image: STORE_IMAGES.product3, handle: "@cliente.quatro" },
+  { id: 5, image: STORE_IMAGES.product4, handle: "@cliente.cinco" },
+  { id: 6, image: STORE_IMAGES.product5, handle: "@cliente.seis" },
 ];
 
 export default function InstagramShowcase() {
   return (
-    <section className="py-10 md:py-16 bg-black overflow-hidden">
-      <div className="max-w-7xl mx-auto px-6 md:px-8">
+    <section className="py-10 md:py-16 overflow-hidden">
+      <div className="max-w-[1500px] mx-auto px-4 sm:px-6 md:px-8 lg:px-10">
 
         {/* HEADER */}
-        <div className="mb-16 md:mb-20 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6">
-            <Instagram size={14} className="text-[var(--gold)]" />
-            <span className="uppercase text-[11px] md:text-xs tracking-[0.18em] text-white/80 font-medium">
-              Comunidade
-            </span>
-          </div>
-
-          <h2 className="bs-display text-3xl sm:text-4xl md:text-5xl leading-tight">
-            <span className="block text-white">Quem veste Blackstore,</span>
-            <span className="block bs-title mt-1">vive o estilo</span>
+        <div className="mb-8 text-center md:mb-12">
+          <p className="text-[11px] font-semibold uppercase text-[var(--gold)]">Comunidade</p>
+          <h2 className="bs-heading mt-1">
+            <span className="block">Quem veste Blackstore,</span>
+            <span className="block text-[var(--gold)]">vive o estilo</span>
           </h2>
 
-          <p className="mt-6 text-white/60 max-w-xl mx-auto text-sm md:text-base leading-relaxed">
+          <p className="mt-3 text-white/70 max-w-xl mx-auto text-sm md:text-base leading-relaxed">
             Junte-se à nossa comunidade e mostre seu look.
             Marque <span className="text-white font-medium">@blackstoreloja1</span> e apareça aqui.
           </p>
         </div>
 
         {/* GRID DE POSTS */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 md:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-5">
           {posts.map((post) => (
             <a
               key={post.id}
@@ -52,7 +47,7 @@ export default function InstagramShowcase() {
                 aspect-square
                 overflow-hidden
                 rounded-2xl
-                bg-neutral-900
+                bg-[#17171a]
                 group
                 block
                 border border-white/5
@@ -64,13 +59,13 @@ export default function InstagramShowcase() {
                 src={post.image}
                 alt="Look de cliente Blackstore"
                 fill
-                sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 16vw"
+                sizes="(max-width: 767px) calc(50vw - 22px), (max-width: 1023px) 31vw, 230px"
                 className="
                   object-cover
                   transition-transform
                   duration-700
                   ease-out
-                  group-hover:scale-110
+                  group-hover:scale-105
                 "
               />
 
@@ -100,24 +95,12 @@ export default function InstagramShowcase() {
         </div>
 
         {/* CTAS / BOTÕES */}
-        <div className="mt-16 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row md:mt-10">
           <a
             href="https://instagram.com/blackstoreloja1"
             target="_blank"
             rel="noopener noreferrer"
-            className="
-              w-full sm:w-auto
-              inline-flex items-center justify-center gap-3
-              px-8 md:px-10 py-4
-              rounded-full
-              border border-white/20
-              text-xs tracking-[0.18em]
-              uppercase font-medium
-              text-white/90
-              hover:border-[var(--gold)]
-              hover:text-[var(--gold)]
-              transition-all duration-300
-            "
+            className="bs-btn bs-btn-secondary w-full sm:w-auto"
           >
             <Instagram size={16} />
             Marcar no Instagram
@@ -127,21 +110,7 @@ export default function InstagramShowcase() {
             href={STORE_WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="
-              w-full sm:w-auto
-              inline-flex items-center justify-center gap-3
-              px-8 md:px-10 py-4
-              rounded-full
-              bg-[var(--gold)]
-              text-black
-              text-xs tracking-[0.18em]
-              uppercase
-              font-semibold
-              hover:scale-[1.03]
-              active:scale-[0.98]
-              shadow-[0_0_20px_rgba(212,175,55,0.4)]
-              transition-all duration-300
-            "
+            className="bs-btn bs-btn-primary w-full sm:w-auto"
           >
             Montar meu look
             <ArrowRight size={16} />
@@ -149,7 +118,7 @@ export default function InstagramShowcase() {
         </div>
 
         {/* MICRO COPY FINAL */}
-        <p className="mt-8 text-center text-white/60 text-xs tracking-wider">
+        <p className="mt-6 text-center text-white/60 text-xs tracking-wider">
           Inspire-se em quem já vive o estilo Blackstore.
         </p>
 

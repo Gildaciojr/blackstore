@@ -68,7 +68,7 @@ export default function ProductCard({
   variants,
   onQuickView,
   priority = false,
-  sizes = "(max-width:767px) 64vw, (max-width:1200px) 30vw, 20vw",
+  sizes = "(max-width:639px) calc(64vw - 20px), (max-width:767px) 46vw, (max-width:1023px) 31vw, (max-width:1279px) 23vw, 280px",
 }: Props) {
   const addItem = useCart((s) => s.addItem);
   const [imgIndex, setImgIndex] = useState(0);
@@ -173,7 +173,7 @@ export default function ProductCard({
     >
       {/* CARD CONTAINER */}
       <div
-        className="relative overflow-hidden rounded-xl bg-white/[0.02] border border-white/10 transition-colors duration-300 group-hover:border-white/25"
+        className="relative overflow-hidden rounded-2xl bg-[#17171a]"
       >
         {/* IMAGE AREA */}
         {onQuickView ? (
@@ -195,9 +195,9 @@ export default function ProductCard({
                   sizes={sizes}
                   loading={priority ? "eager" : "lazy"}
                   fetchPriority={priority && imgIndex === 0 ? "high" : "auto"}
-                  decoding="async"
+                  decoding={priority ? "sync" : "async"}
                   draggable={false}
-                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] group-active:scale-[1.015]"
                 />
               </div>
               <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/35 via-transparent via-30% to-transparent" />
@@ -214,9 +214,9 @@ export default function ProductCard({
                   sizes={sizes}
                   loading={priority ? "eager" : "lazy"}
                   fetchPriority={priority && imgIndex === 0 ? "high" : "auto"}
-                  decoding="async"
+                  decoding={priority ? "sync" : "async"}
                   draggable={false}
-                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                  className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] group-active:scale-[1.015]"
                 />
               </div>
               <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/35 via-transparent via-30% to-transparent" />
@@ -258,12 +258,12 @@ export default function ProductCard({
         {(badge || discount) && (
           <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1 z-20 pointer-events-none">
             {discount && (
-              <span className="px-2 py-0.5 text-[11px] uppercase tracking-[0.2em] bg-[var(--gold)] text-black rounded-full font-bold shadow-md whitespace-nowrap">
+              <span className="px-2 py-0.5 text-[11px] uppercase !tracking-[0.08em] bg-[var(--gold)] text-black rounded-full font-bold whitespace-nowrap">
                 {discount}% OFF
               </span>
             )}
             {badge && (
-              <span className="px-2 py-0.5 text-[11px] uppercase tracking-[0.2em] bg-black/60 text-white/90 border border-white/20 rounded-full font-medium backdrop-blur-md whitespace-nowrap">
+              <span className="px-2 py-0.5 text-[11px] uppercase !tracking-[0.08em] bg-black/60 text-white/90 border border-white/20 rounded-full font-medium backdrop-blur-md whitespace-nowrap">
                 {badge}
               </span>
             )}
@@ -345,7 +345,7 @@ export default function ProductCard({
           onClick={handleAddToCart}
           disabled={soldOut || adding}
           aria-label={`${soldOut ? "Indisponível:" : hasVariants ? "Ver opções de" : "Comprar"} ${name}`}
-          className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/20 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:border-[var(--gold)] hover:bg-[var(--gold)] hover:text-black active:scale-[0.98] disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/60 disabled:hover:bg-transparent"
+          className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/20 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-[color,background-color,border-color,transform] duration-200 hover:border-[var(--gold)] hover:bg-[var(--gold)] hover:text-black active:scale-[0.98] active:border-[var(--gold)] disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/60 disabled:hover:bg-transparent"
         >
           <ShoppingBag size={14} />
           {soldOut ? "Indisponível" : adding ? "Adicionando..." : hasVariants ? "Ver opções" : "Comprar"}
