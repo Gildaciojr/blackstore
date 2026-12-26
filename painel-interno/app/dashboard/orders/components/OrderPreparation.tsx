@@ -60,23 +60,23 @@ export default function OrderPreparation({
   }
 
   return (
-    <div data-preparation className="mb-8 rounded-xl border border-white/10 p-4 sm:mb-10 sm:p-6">
+    <div data-preparation className="card p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="mr-auto text-base sm:text-lg">Preparação</h3>
-        <span className="rounded-full border border-white/20 px-3 py-1 text-xs">{channel}</span>
-        <span className={`rounded-full border px-3 py-1 text-xs ${style.classes}`}>
+        <h3 className="section-title mr-auto">Preparação</h3>
+        <span className="badge text-[var(--muted)]">{channel}</span>
+        <span className={`badge ${style.classes}`}>
           {style.label}
         </span>
       </div>
 
       {order.dueAt && allocation !== "complete" && (
-        <p className={`mt-2 text-xs ${order.overdue ? "text-red-300" : "text-white/55"}`}>
+        <p className={`mt-2 text-[13px] ${order.overdue ? "text-red-300" : "text-[var(--muted2)]"}`}>
           {order.overdue ? "Atrasado: o prazo de preparação venceu em " : "Preparar até "}
           {dueDate(order.dueAt)}
         </p>
       )}
 
-      <ul className="mt-4 space-y-4">
+      <ul className="mt-4 divide-y divide-[var(--line)] border-y border-[var(--line)]">
         {order.items.map((item) => {
           const pending = pendingUnits(item);
           const dot =
@@ -86,7 +86,7 @@ export default function OrderPreparation({
                 ? "bg-amber-400"
                 : "bg-red-400";
           return (
-            <li key={item.id} className="border-b border-white/10 pb-4 text-sm">
+            <li key={item.id} className="py-3.5 text-sm">
               <p className="flex items-start gap-2">
                 <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
                 <span className="break-words">
@@ -95,16 +95,16 @@ export default function OrderPreparation({
                   {CHANNEL_LABELS[item.channel ?? "RETAIL"]}
                 </span>
               </p>
-              <p className="mt-1 text-white/65">
+              <p className="mt-1 text-[var(--muted)]">
                 Quantidade {item.quantity} · separadas {allocatedUnits(item)} · pendentes {pending}
               </p>
-              <p className="text-white/65">
+              <p className="text-[var(--muted)]">
                 Unitário {money(item.price)}
                 {item.discountCents ? ` · desconto ${money(item.discountCents / 100)} por peça` : ""}
                 {" · "}subtotal {money(item.price * item.quantity)}
               </p>
               {item.supplyEvents && item.supplyEvents.length > 0 && (
-                <ul className="mt-2 space-y-1 text-xs text-white/50">
+                <ul className="mt-2 space-y-1 text-xs text-[var(--muted2)]">
                   {item.supplyEvents.map((event) => (
                     <li key={event.id}>
                       {new Date(event.createdAt).toLocaleString("pt-BR")} ·{" "}
@@ -139,7 +139,7 @@ export default function OrderPreparation({
             type="button"
             onClick={() => void allocate()}
             disabled={busy}
-            className="rounded-full bg-[var(--gold)] px-4 py-2 text-sm font-medium text-black disabled:opacity-50"
+            className="btn btn-primary"
           >
             {busy ? "Separando..." : "Separar pendentes"}
           </button>
@@ -147,7 +147,7 @@ export default function OrderPreparation({
         <button
           type="button"
           onClick={() => setPrinting(true)}
-          className="rounded-full border border-white/25 px-4 py-2 text-sm"
+          className="btn"
         >
           Folha de conferência
         </button>
@@ -156,14 +156,14 @@ export default function OrderPreparation({
             href={link}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-full border border-white/25 px-4 py-2 text-sm"
+            className="btn"
           >
             Chamar no WhatsApp
           </a>
         )}
       </div>
       {!paid && allocation !== "complete" && (
-        <p className="mt-2 text-xs text-white/50">
+        <p className="mt-2 text-xs text-[var(--muted2)]">
           Peças pendentes só entram na lista de compras depois do pagamento.
         </p>
       )}

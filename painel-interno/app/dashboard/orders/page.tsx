@@ -1,21 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  CalendarDays,
-  Clock3,
-  Download,
-  Search,
-  ShoppingBag,
-  Wallet,
-} from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ClipboardList, Download } from "lucide-react";
 
-import { apiFetch } from "@/lib/api";
+import PageHeader from "@/components/ui/PageHeader";
+import Pagination from "@/components/ui/Pagination";
+import SearchInput from "@/components/ui/SearchInput";
+import { EmptyState, LoadError, RowsSkeleton } from "@/components/ui/states";
+import { useResource } from "@/lib/resource";
 import OrderTable from "./components/OrderTable";
 import OrderDetails from "./components/OrderDetails";
 import PaymentReviews from "./components/PaymentReviews";
 import { Order } from "./types/types";
 import { csvText, describeOrderItem } from "./items";
+import { waitingSupply } from "../metrics";
 import {
   ALLOCATION_STYLES,
   allocationOf,
@@ -32,9 +31,39 @@ type StatusFilter =
   | "delivered"
   | "canceled";
 
-type QuickFilter = "all" | "today" | "pending";
+/** Recortes que não são um status do pedido. */
+type Queue = "all" | "today" | "supply" | "overdue";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 20;
+
+const STATUS_OPTIONS: [StatusFilter, string][] = [
+  ["all", "Todos"],
+  ["pending", "Aguardando pagamento"],
+  ["paid", "Pagos"],
+  ["processing", "Em preparação"],
+  ["shipped", "Enviados"],
+  ["delivered", "Entregues"],
+  ["canceled", "Cancelados"],
+];
+
+const QUEUES: [Queue, string][] = [
+  ["all", "Tudo"],
+  ["today", "Hoje"],
+  ["supply", "Aguardando fornecimento"],
+  ["overdue", "Atrasados"],
+];
+
+const QUEUE_PARAM: Record<Queue, string> = {
+  all: "",
+  today: "hoje",
+  supply: "fornecimento",
+  overdue: "atrasados",
+};
+
+const CHANNELS: (OrderChannel | "all")[] = ["all", "RETAIL", "WHOLESALE", "MIXED"];
+
+const sameStatus = (order: Order, status: StatusFilter) =>
+  order.status === status || (status === "canceled" && order.status === "cancelled");
 
 function formatCurrency(value: number): string {
   return value.toLocaleString("pt-BR", {
@@ -55,91 +84,89 @@ function isToday(dateString: string): boolean {
 }
 
 export default function OrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  return (
+    <Suspense fallback={<RowsSkeleton rows={6} height={84} />}>
+      <OrdersCenter />
+    </Suspense>
+  );
+}
+
+function OrdersCenter() {
+  const params = useSearchParams();
+  const { data, error, refresh } = useResource<Order[]>("/admin/orders");
+  const orders = useMemo(() => data ?? [], [data]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
-  const [channelFilter, setChannelFilter] = useState<OrderChannel | "all">("all");
-  const [overdueOnly, setOverdueOnly] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
+    () => STATUS_OPTIONS.find(([value]) => value === params.get("status"))?.[0] ?? "all",
+  );
+  const [queue, setQueue] = useState<Queue>(
+    () => QUEUES.find(([value]) => value !== "all" && QUEUE_PARAM[value] === params.get("fila"))?.[0] ?? "all",
+  );
+  const [channelFilter, setChannelFilter] = useState<OrderChannel | "all">(
+    () => CHANNELS.find((value) => value === params.get("canal")) ?? "all",
+  );
   const [page, setPage] = useState(1);
+  /** Tudo aparece junto: a revisão de pagamentos não empurra a lista já lida. */
+  const [reviewsReady, setReviewsReady] = useState(false);
+  const onReviewsReady = useCallback(() => setReviewsReady(true), []);
+  const ready = reviewsReady && (data !== undefined || error !== null);
 
-  async function loadOrders(): Promise<void> {
-    setLoading(true);
+  /** Atalho vindo do início ou do fornecimento: abre o pedido indicado no endereço. */
+  const [wanted, setWanted] = useState(() => params.get("pedido"));
+  if (wanted && data) {
+    if (data.some((order) => order.id === wanted)) setSelectedId(wanted);
+    setWanted(null);
+  }
 
-    try {
-      const data = await apiFetch<Order[]>("/admin/orders");
-      setOrders(data);
-    } finally {
-      setLoading(false);
+  // Os filtros ficam no endereço para recarregar e voltar; a busca não, porque traz nomes.
+  useEffect(() => {
+    if (wanted) return;
+    const next = new URLSearchParams();
+    if (statusFilter !== "all") next.set("status", statusFilter);
+    if (queue !== "all") next.set("fila", QUEUE_PARAM[queue]);
+    if (channelFilter !== "all") next.set("canal", channelFilter);
+    const text = next.toString();
+    if (window.location.search !== (text ? `?${text}` : "")) {
+      window.history.replaceState(null, "", `${window.location.pathname}${text ? `?${text}` : ""}`);
     }
-  }
+  }, [statusFilter, queue, channelFilter, wanted]);
 
-  /** Atualiza a lista sem o estado de carregamento, que desmontaria a tela. */
-  async function refreshOrders(): Promise<void> {
-    setOrders(await apiFetch<Order[]>("/admin/orders"));
-  }
-
-  useEffect(() => {
-    void loadOrders();
-  }, []);
-
-  /** Atalho vindo da central de fornecimento: abre o pedido indicado no endereço. */
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("pedido");
-    if (!wanted) return;
-    const found = orders.find((order) => order.id === wanted);
-    if (!found) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    queueMicrotask(() => setSelectedOrder(found));
+  const today = useMemo(() => {
+    const list = orders.filter((order) => isToday(order.createdAt));
+    return { count: list.length, total: list.reduce((acc, order) => acc + order.total, 0) };
   }, [orders]);
 
-  const metrics = useMemo(() => {
-    const todayOrders = orders.filter((order) => isToday(order.createdAt));
+  /** Contagens consideram o canal escolhido. */
+  const inChannel = useMemo(
+    () =>
+      channelFilter === "all"
+        ? orders
+        : orders.filter((order) => (order.channel ?? "RETAIL") === channelFilter),
+    [orders, channelFilter],
+  );
 
-    const pending = orders.filter((order) => order.status === "pending").length;
-
-    const todayRevenue = todayOrders.reduce((acc, order) => acc + order.total, 0);
-
-    return {
-      totalOrders: orders.length,
-      todayOrders: todayOrders.length,
-      todayRevenue,
-      pending,
-    };
-  }, [orders]);
+  const inQueue = useMemo(
+    () =>
+      inChannel.filter(
+        (order) =>
+          queue === "all" ||
+          (queue === "today" && isToday(order.createdAt)) ||
+          (queue === "supply" && waitingSupply(order)) ||
+          (queue === "overdue" && order.overdue),
+      ),
+    [inChannel, queue],
+  );
 
   const filteredOrders = useMemo(() => {
-    let result = [...orders];
+    const byStatus =
+      statusFilter === "all"
+        ? inQueue
+        : inQueue.filter((order) => sameStatus(order, statusFilter));
+    const normalizedSearch = search.trim().replace(/^#/, "").toLowerCase();
+    if (!normalizedSearch) return byStatus;
 
-    if (quickFilter === "today") {
-      result = result.filter((order) => isToday(order.createdAt));
-    }
-
-    if (quickFilter === "pending") {
-      result = result.filter((order) => order.status === "pending");
-    }
-
-    if (statusFilter !== "all") {
-      result = result.filter((order) => order.status === statusFilter);
-    }
-
-    if (channelFilter !== "all") {
-      result = result.filter((order) => (order.channel ?? "RETAIL") === channelFilter);
-    }
-
-    if (overdueOnly) {
-      result = result.filter((order) => order.overdue);
-    }
-
-    const normalizedSearch = search.trim().toLowerCase();
-
-    if (!normalizedSearch) {
-      return result;
-    }
-
-    return result.filter((order) => {
+    return byStatus.filter((order) => {
       const fullName =
         `${order.customer.name} ${order.customer.surname}`.toLowerCase();
 
@@ -149,11 +176,17 @@ export default function OrdersPage() {
         order.id.toLowerCase().includes(normalizedSearch)
       );
     });
-  }, [orders, quickFilter, search, statusFilter, channelFilter, overdueOnly]);
+  }, [inQueue, search, statusFilter]);
 
-  useEffect(() => {
+  /** Trocar o recorte volta para a primeira página. */
+  const [view, setView] = useState("");
+  const currentView = `${search}|${queue}|${statusFilter}|${channelFilter}`;
+  if (view !== currentView) {
+    setView(currentView);
     setPage(1);
-  }, [search, quickFilter, statusFilter, channelFilter, overdueOnly]);
+  }
+
+  const closeDetails = useCallback(() => setSelectedId(null), []);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
 
@@ -208,305 +241,115 @@ export default function OrdersPage() {
     URL.revokeObjectURL(url);
   }
 
-  function handleQuickFilter(filter: QuickFilter): void {
-    setQuickFilter(filter);
-
-    if (filter === "pending") {
-      setStatusFilter("pending");
-      return;
-    }
-
-    if (filter === "all" && statusFilter === "pending") {
-      setStatusFilter("all");
-    }
-  }
-
-  const metricCards = [
-    {
-      id: "all" as QuickFilter,
-      title: "Pedidos",
-      value: metrics.totalOrders.toString(),
-      subtitle: "Todos os pedidos da operação",
-      icon: ShoppingBag,
-      highlight: false,
-    },
-    {
-      id: "today" as QuickFilter,
-      title: "Hoje",
-      value: metrics.todayOrders.toString(),
-      subtitle: "Pedidos realizados na data atual",
-      icon: CalendarDays,
-      highlight: false,
-    },
-    {
-      id: "today-revenue" as const,
-      title: "Receita Hoje",
-      value: formatCurrency(metrics.todayRevenue),
-      subtitle: "Faturamento dos pedidos do dia",
-      icon: Wallet,
-      highlight: true,
-    },
-    {
-      id: "pending" as QuickFilter,
-      title: "Pendentes",
-      value: metrics.pending.toString(),
-      subtitle: "Pedidos aguardando andamento",
-      icon: Clock3,
-      highlight: false,
-    },
-  ];
-
   return (
-    <section className="space-y-10 px-4 sm:px-6 lg:px-0">
-
-      {/* HEADER */}
-      <div className="relative overflow-hidden rounded-[24px] sm:rounded-[30px] border border-white/10 bg-[rgba(0,0,0,0.28)] p-5 sm:p-8 lg:p-10 backdrop-blur-xl">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(228,163,181,0.10),transparent_28%),radial-gradient(circle_at_right_center,rgba(212,175,55,0.12),transparent_30%)] pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-
-          <div className="min-w-0">
-            <p className="text-[10px] sm:text-xs tracking-[0.3em] uppercase text-white/40">
-              Gestão
-            </p>
-
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-light mt-2 leading-tight break-words">
-              Pedidos da <span className="bs-title">Loja</span>
-            </h1>
-
-            <p className="text-white/50 mt-3 max-w-xl leading-relaxed text-sm sm:text-base">
-              Visualize, filtre, acompanhe e gerencie todos os pedidos realizados
-              na Blackstore com uma visão estratégica da operação.
-            </p>
-          </div>
-
-          <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row">
-
-            {/* SEARCH */}
-            <div className="relative w-full md:w-80">
-              <Search
-                size={16}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-white/35"
-              />
-
-              <input
-                placeholder="Buscar pedido ou cliente..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="
-                  w-full
-                  bg-white/5
-                  border border-white/10
-                  rounded-xl
-                  pl-11 pr-4 py-3
-                  outline-none
-                  focus:border-[var(--gold)]
-                  transition
-                "
-              />
-            </div>
-
-            {/* EXPORT */}
-            <button
-              onClick={exportOrdersCsv}
-              className="
-                inline-flex items-center justify-center gap-2
-                px-5 py-3
-                rounded-xl
-                border border-white/15
-                bg-white/[0.03]
-                text-xs uppercase tracking-[0.28em]
-                hover:border-[var(--gold)]
-                hover:text-[var(--gold)]
-                hover:bg-white/[0.05]
-                transition
-              "
-            >
-              <Download size={14} />
-              Exportar CSV
-            </button>
-
-          </div>
-        </div>
-      </div>
-
-      <PaymentReviews onChanged={() => void refreshOrders()} />
-
-      {/* MÉTRICAS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
-        {metricCards.map((card) => {
-          const Icon = card.icon;
-
-          const isActive =
-            (card.id === "all" && quickFilter === "all") ||
-            (card.id === "today" && quickFilter === "today") ||
-            (card.id === "pending" && quickFilter === "pending");
-
-          const onClick =
-            card.id === "today-revenue"
-              ? () => handleQuickFilter("today")
-              : () => handleQuickFilter(card.id);
-
-          return (
-            <button
-              key={card.title}
-              onClick={onClick}
-              className={`
-                relative overflow-hidden text-left
-                rounded-[24px] sm:rounded-[26px] border p-5 sm:p-6 transition duration-300
-                ${
-                  isActive
-                    ? "border-[var(--gold)] bg-[rgba(212,175,55,0.06)] shadow-[0_0_35px_rgba(212,175,55,0.12)]"
-                    : "border-white/10 bg-[rgba(255,255,255,0.03)] hover:border-[var(--gold)] hover:shadow-[0_0_25px_rgba(212,175,55,0.12)] hover:scale-[1.015]"
-                }
-              `}
-            >
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.10),transparent_38%),radial-gradient(circle_at_left_center,rgba(228,163,181,0.08),transparent_32%)] pointer-events-none" />
-
-              <div className="relative z-10">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.3em] text-white/45">
-                      {card.title}
-                    </p>
-
-                    <p className={`mt-4 text-3xl font-light ${card.highlight ? "text-[var(--gold)]" : "text-white"}`}>
-                      {card.value}
-                    </p>
-                  </div>
-
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[var(--gold)]">
-                    <Icon size={18} />
-                  </div>
-                </div>
-
-                <p className="mt-4 text-sm leading-relaxed text-white/45">
-                  {card.subtitle}
-                </p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* FILTROS */}
-      <div className="flex flex-wrap gap-2 sm:gap-3">
-        {[
-          ["all", "Todos"],
-          ["pending", "Pendentes"],
-          ["processing", "Processando"],
-          ["paid", "Pagos"],
-          ["shipped", "Enviados"],
-          ["delivered", "Entregues"],
-          ["canceled", "Cancelados"],
-        ].map(([value, label]) => {
-          const active = statusFilter === value;
-
-          return (
-            <button
-              key={value}
-              onClick={() => setStatusFilter(value as StatusFilter)}
-              className={`
-                px-3 sm:px-4 py-2 rounded-full border text-xs sm:text-sm transition
-                ${
-                  active
-                    ? "border-[var(--gold)] text-[var(--gold)] bg-[rgba(212,175,55,0.06)]"
-                    : "border-white/20 hover:border-white/40 hover:bg-white/[0.03]"
-                }
-              `}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div role="group" aria-label="Canal de venda" className="flex flex-wrap gap-2 sm:gap-3">
-        <button
-          type="button"
-          aria-pressed={overdueOnly}
-          onClick={() => setOverdueOnly((value) => !value)}
-          className={`px-3 sm:px-4 py-2 rounded-full border text-xs sm:text-sm transition ${
-            overdueOnly
-              ? "border-red-400 text-red-300 bg-red-400/10"
-              : "border-white/20 hover:border-white/40"
-          }`}
-        >
-          Atrasados ({orders.filter((order) => order.overdue).length})
-        </button>
-        {(["all", "RETAIL", "WHOLESALE", "MIXED"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={channelFilter === value}
-            onClick={() => setChannelFilter(value)}
-            className={`px-3 sm:px-4 py-2 rounded-full border text-xs sm:text-sm transition ${
-              channelFilter === value
-                ? "border-[var(--gold)] text-[var(--gold)] bg-[rgba(212,175,55,0.06)]"
-                : "border-white/20 hover:border-white/40"
-            }`}
-          >
-            {value === "all" ? "Todos os canais" : CHANNEL_LABELS[value]}
+    <section className="space-y-5">
+      <PageHeader
+        title="Pedidos"
+        description={
+          data
+            ? `Hoje: ${today.count} ${today.count === 1 ? "pedido" : "pedidos"}, ${formatCurrency(today.total)} em compras.`
+            : "Lendo os pedidos."
+        }
+        actions={
+          <button type="button" onClick={exportOrdersCsv} disabled={!data} className="btn">
+            <Download size={16} aria-hidden />
+            Exportar CSV
           </button>
-        ))}
-      </div>
+        }
+      />
 
-      {/* TABELA */}
-      {loading ? (
-        <div className="bs-glass border border-white/10 rounded-2xl p-10 text-white/50">
-          Carregando pedidos...
-        </div>
-      ) : (
-        <>
-          <OrderTable orders={paginatedOrders} onSelect={setSelectedOrder} />
+      {!ready && <RowsSkeleton rows={6} height={84} />}
+      <div hidden={!ready} className="space-y-5">
+        <PaymentReviews onChanged={() => void refresh()} onReady={onReviewsReady} />
 
-          {/* PAGINAÇÃO */}
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <p className="text-sm text-white/45">
-              Exibindo {paginatedOrders.length} de {filteredOrders.length} pedido
-              {filteredOrders.length !== 1 ? "s" : ""}
-            </p>
-
-            <div className="flex items-center gap-3 flex-wrap">
-              <button
-                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                disabled={page === 1}
-                className="
-                  px-4 py-2 rounded-full border border-white/15 text-sm
-                  disabled:opacity-40 disabled:cursor-not-allowed
-                  hover:border-[var(--gold)] hover:text-[var(--gold)]
-                  transition
-                "
-              >
-                Anterior
-              </button>
-
-              <span className="text-sm text-white/60">
-                Página {page} de {totalPages}
-              </span>
-
-              <button
-                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                disabled={page === totalPages}
-                className="
-                  px-4 py-2 rounded-full border border-white/15 text-sm
-                  disabled:opacity-40 disabled:cursor-not-allowed
-                  hover:border-[var(--gold)] hover:text-[var(--gold)]
-                  transition
-                "
-              >
-                Próxima
-              </button>
+        <div className="space-y-3">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Cliente, e-mail ou número"
+              className="lg:max-w-md"
+            />
+            <div role="group" aria-label="Fila" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:ml-auto">
+              {QUEUES.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="chip"
+                  aria-pressed={queue === value}
+                  onClick={() => setQueue(value)}
+                >
+                  {label}
+                  {value === "overdue" && (
+                    <span className="tabular-nums">
+                      {inChannel.filter((order) => order.overdue).length}
+                    </span>
+                  )}
+                </button>
+              ))}
             </div>
           </div>
-        </>
-      )}
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+            <div role="group" aria-label="Situação" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+              {STATUS_OPTIONS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="chip"
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label}
+                  <span className="tabular-nums opacity-70">
+                    {value === "all"
+                      ? inQueue.length
+                      : inQueue.filter((order) => sameStatus(order, value)).length}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="Canal de venda"
+              className="input sm:!w-auto"
+              value={channelFilter}
+              onChange={(event) =>
+                setChannelFilter(CHANNELS.find((value) => value === event.target.value) ?? "all")
+              }
+            >
+              {CHANNELS.map((value) => (
+                <option key={value} value={value}>
+                  {value === "all" ? "Todos os canais" : CHANNEL_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {error && <LoadError message={error} stale={data !== undefined} onRetry={() => void refresh()} />}
+        {data && filteredOrders.length === 0 && (
+          <EmptyState icon={ClipboardList} title="Nenhum pedido encontrado">
+            Mude a busca ou os filtros.
+          </EmptyState>
+        )}
+        {paginatedOrders.length > 0 && (
+          <OrderTable orders={paginatedOrders} onSelect={(order) => setSelectedId(order.id)} />
+        )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          setPage={(next) => {
+            setPage(next);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+
+      </div>
 
       <OrderDetails
         // A janela aberta acompanha a lista depois de separar ou registrar.
-        order={orders.find((order) => order.id === selectedOrder?.id) ?? selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        onUpdated={refreshOrders}
+        order={orders.find((order) => order.id === selectedId) ?? null}
+        onClose={closeDetails}
+        onUpdated={refresh}
       />
     </section>
   );

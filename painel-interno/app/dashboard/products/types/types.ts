@@ -26,7 +26,9 @@ export type Product = {
   active?: boolean;
   wholesaleEnabled?: boolean;
 
-  // 🔥 NOVO (OBRIGATÓRIO)
+  createdAt?: string;
+  category?: Category | null;
+
   medias?: ProductMedia[];
   variants?: ProductVariant[];
 };

@@ -1,11 +1,17 @@
 "use client";
 
+import { useId } from "react";
+import { createPortal } from "react-dom";
+import { useModal } from "./modal";
+
 type Props = {
   open: boolean;
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   confirmText?: string;
   cancelText?: string;
+  /** Vermelho para o que apaga ou descarta; dourado para seguir em frente. */
+  tone?: "danger" | "primary";
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -16,68 +22,51 @@ export default function ConfirmModal({
   description,
   confirmText = "Confirmar",
   cancelText = "Cancelar",
+  tone = "danger",
   onConfirm,
   onCancel,
 }: Props) {
-  if (!open) return null;
+  const ref = useModal<HTMLDivElement>(open, onCancel);
+  const id = useId();
 
-  return (
-    <div className="fixed inset-0 z-[999] flex items-center justify-center">
-      {/* overlay */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onCancel}
-      />
+  if (!open || typeof document === "undefined") return null;
 
-      {/* modal */}
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 p-4 sm:items-center"
+      onMouseDown={(event) => event.target === event.currentTarget && onCancel()}
+    >
       <div
-        className="
-          relative
-          bs-glass
-          border border-white/10
-          rounded-3xl
-          p-6
-          w-full
-          max-w-md
-          mx-4
-        "
+        ref={ref}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        aria-describedby={description ? `${id}-d` : undefined}
+        tabIndex={-1}
+        className="bs-in w-full max-w-md rounded-2xl border border-[var(--line-2)] bg-[var(--surface)] p-5 outline-none sm:p-6"
       >
-        <h2 className="text-lg font-medium text-white mb-2">{title}</h2>
-
+        <h2 id={id} className="text-lg font-semibold">
+          {title}
+        </h2>
         {description && (
-          <p className="text-sm text-white/60 mb-6">{description}</p>
+          <div id={`${id}-d`} className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+            {description}
+          </div>
         )}
-
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onCancel}
-            className="
-              px-4 py-2
-              rounded-lg
-              border border-white/20
-              text-white/70
-              hover:border-white/40
-              transition
-            "
-          >
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onCancel} data-autofocus className="btn">
             {cancelText}
           </button>
-
           <button
+            type="button"
             onClick={onConfirm}
-            className="
-              px-4 py-2
-              rounded-lg
-              bg-red-500
-              text-white
-              hover:bg-red-600
-              transition
-            "
+            className={`btn ${tone === "danger" ? "!border-red-600 !bg-red-600 hover:!bg-red-500" : "btn-primary"}`}
           >
             {confirmText}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

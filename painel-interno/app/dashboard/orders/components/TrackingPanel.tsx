@@ -10,8 +10,7 @@ type Props = {
   onSaved: () => Promise<void>;
 };
 
-const inputClass =
-  "mt-1 w-full rounded-lg border border-white/20 bg-black px-3 py-2 text-base outline-none focus:border-[var(--gold)]";
+const inputClass = "input mt-1.5";
 
 /** Dados informados pela loja; nenhuma transportadora é consultada. */
 export default function TrackingPanel({ order, onSaved }: Props) {
@@ -42,8 +41,8 @@ export default function TrackingPanel({ order, onSaved }: Props) {
   }
 
   return (
-    <div className="mb-8 rounded-xl border border-white/10 p-4 sm:mb-10 sm:p-6">
-      <h3 className="mb-4 text-base sm:text-lg">Transporte e histórico</h3>
+    <div className="card p-4 sm:p-5">
+      <h3 className="section-title mb-3">Transporte e histórico</h3>
 
       {paid ? (
         <form onSubmit={handleSubmit} noValidate className="grid gap-4 md:grid-cols-2">
@@ -67,30 +66,30 @@ export default function TrackingPanel({ order, onSaved }: Props) {
           <button
             type="submit"
             disabled={saving}
-            className="min-h-11 rounded-full border border-white/20 px-4 text-sm hover:border-white disabled:opacity-50 md:justify-self-start"
+            className="btn md:justify-self-start"
           >
             {saving ? "Salvando..." : "Salvar rastreio"}
           </button>
         </form>
       ) : (
-        <p className="text-sm text-white/60">
+        <p className="text-sm text-[var(--muted2)]">
           Pagamento não confirmado: não há dados de envio a registrar.
         </p>
       )}
 
-      <h4 className="mb-2 mt-6 text-sm text-white/60">Histórico de atualizações</h4>
+      <h4 className="mb-2 mt-6 text-sm text-[var(--muted2)]">Histórico de atualizações</h4>
       {events.length === 0 ? (
-        <p className="text-sm text-white/60">Nenhuma atualização registrada.</p>
+        <p className="text-sm text-[var(--muted2)]">Nenhuma atualização registrada.</p>
       ) : (
         <ul className="space-y-2 text-sm">
           {events.map((item) => (
-            <li key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-white/10 pb-2">
+            <li key={item.id} className="flex flex-wrap justify-between gap-2 border-b border-[var(--line)] pb-2 last:border-0">
               <span className="break-all">
                 {item.status === "tracking"
                   ? `Rastreio: ${[item.carrier, item.trackingCode].filter(Boolean).join(" · ") || "removido"}`
                   : orderStatusLabel(item.status)}
               </span>
-              <span className="text-white/60">{new Date(item.createdAt).toLocaleString("pt-BR")}</span>
+              <span className="text-[var(--muted2)]">{new Date(item.createdAt).toLocaleString("pt-BR")}</span>
             </li>
           ))}
         </ul>

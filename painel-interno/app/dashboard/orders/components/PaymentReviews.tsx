@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ChevronDown, CircleAlert } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { orderStatusLabel } from "../status";
 
@@ -83,8 +84,11 @@ const label = (status: string) => PAYMENT_STATUS[status] ?? status;
 
 export default function PaymentReviews({
   onChanged,
+  onReady,
 }: {
   onChanged: () => void;
+  /** Primeira leitura concluída, com ou sem falha. */
+  onReady: () => void;
 }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -113,8 +117,8 @@ export default function PaymentReviews({
   );
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load().then(onReady);
+  }, [load, onReady]);
 
   async function reconcile(orderId: string) {
     if (busy) return;
@@ -161,37 +165,58 @@ export default function PaymentReviews({
     setBusy(null);
   }
 
+  // Sem nada a conferir, a tela fica só com os pedidos. Falha de leitura sempre aparece.
+  if (error) {
+    return (
+      <p role="alert" className="rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-sm text-red-200">
+        {error}
+      </p>
+    );
+  }
+  if (reviews.length === 0 && releases.length === 0) return null;
+
   return (
-    <section
+    <details
       aria-label="Revisão de pagamentos"
-      className="bs-glass border border-white/10 rounded-[30px] p-4 sm:p-6"
+      data-reviews
+      className={`card group ${reviews.length > 0 ? "!border-yellow-400/35" : ""}`}
     >
-      <h3 className="text-xl sm:text-2xl font-light">
-        Revisão de pagamentos ({reviews.length})
-      </h3>
+      <summary className="flex min-h-13 list-none items-center gap-3 px-4 py-3 text-sm sm:px-5 [&::-webkit-details-marker]:hidden">
+        <CircleAlert
+          size={18}
+          aria-hidden
+          className={reviews.length > 0 ? "shrink-0 text-yellow-300" : "shrink-0 text-[var(--muted2)]"}
+        />
+        <span className="flex-1 font-medium">
+          {reviews.length === 1
+            ? "1 pagamento para conferir"
+            : `${reviews.length} pagamentos para conferir`}
+        </span>
+        <ChevronDown
+          size={18}
+          aria-hidden
+          className="shrink-0 text-[var(--muted2)] transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="border-t border-[var(--line)] p-4 sm:p-5">
 
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-400">
-          {error}
-        </p>
-      )}
-      {!error && reviews.length === 0 && (
-        <p className="mt-3 text-sm text-white/50">Nada para conferir.</p>
+      {reviews.length === 0 && (
+        <p className="text-sm text-[var(--muted2)]">Nada para conferir.</p>
       )}
 
-      <div className="mt-4 space-y-4 max-h-[32rem] overflow-y-auto">
+      <div className="grid gap-3 xl:grid-cols-2">
         {reviews.map((review) => (
           <article
             key={review.id}
             data-order={review.id}
-            className="border border-yellow-400/20 rounded-2xl p-4 space-y-2 text-sm"
+            className="space-y-2 rounded-xl border border-[var(--line)] p-4 text-sm"
           >
             <p className="break-words">
               <span className="font-mono">#{review.id.slice(0, 8)}</span> ·{" "}
               {review.customer.name} {review.customer.surname} ·{" "}
               <strong>{money(review.total)}</strong>
             </p>
-            <p className="text-white/50">
+            <p className="text-[var(--muted2)]">
               Pedido {orderStatusLabel(review.status).toLowerCase()} de{" "}
               {when(review.createdAt)} · em revisão desde{" "}
               {when(review.reviewSince)} ·{" "}
@@ -210,7 +235,7 @@ export default function PaymentReviews({
                   Pagamento atual: {review.payment.method} ·{" "}
                   {label(review.payment.status)}
                 </p>
-                <ul className="text-white/60 space-y-1">
+                <ul className="text-[var(--muted2)] space-y-1">
                   {review.payment.attempts.map((attempt) => (
                     <li key={attempt.number} className="break-all">
                       Tentativa {attempt.number}: {attempt.method},{" "}
@@ -223,7 +248,7 @@ export default function PaymentReviews({
                 <button
                   onClick={() => void reconcile(review.id)}
                   disabled={busy !== null}
-                  className="px-4 py-2 border border-white/20 rounded-full text-xs hover:border-white disabled:opacity-50"
+                  className="btn mr-2"
                 >
                   {busy === review.id ? "Consultando..." : "Reconciliar com PagBank"}
                 </button>
@@ -231,20 +256,21 @@ export default function PaymentReviews({
                   <button
                     onClick={() => openRelease(review.id)}
                     disabled={busy !== null}
-                    className="ml-2 px-4 py-2 border border-red-400/40 text-red-300 rounded-full text-xs hover:border-red-400 disabled:opacity-50"
+                    className="btn btn-danger"
                   >
                     Liberar reserva
                   </button>
                 )}
                 {review.canRelease && releasing === review.id && (
-                  <div className="border border-red-400/30 rounded-2xl p-3 space-y-2">
+                  <div className="mt-2 space-y-3 rounded-xl border border-red-400/30 p-3">
                     <p>
                       O pedido será cancelado e o estoque e o cupom voltam à
                       venda. Não há como desfazer.
                     </p>
-                    <label className="flex gap-2 items-start">
+                    <label className="flex items-start gap-3">
                       <input
                         type="checkbox"
+                        className="h-5 w-5 shrink-0 accent-[var(--gold)]"
                         checked={confirmed}
                         onChange={(e) => setConfirmed(e.target.checked)}
                       />
@@ -258,7 +284,7 @@ export default function PaymentReviews({
                       maxLength={80}
                       value={responsible}
                       onChange={(e) => setResponsible(e.target.value)}
-                      className="w-full bg-black border border-white/20 rounded-md p-2"
+                      className="input"
                     />
                     <div className="flex gap-2">
                       <button
@@ -268,13 +294,13 @@ export default function PaymentReviews({
                           !confirmed ||
                           responsible.trim().length < 3
                         }
-                        className="px-4 py-2 bg-red-500 text-black rounded-full text-xs disabled:opacity-40"
+                        className="btn !border-red-600 !bg-red-600"
                       >
                         Confirmar liberação
                       </button>
                       <button
                         onClick={() => openRelease(null)}
-                        className="px-4 py-2 border border-white/20 rounded-full text-xs"
+                        className="btn"
                       >
                         Cancelar
                       </button>
@@ -293,7 +319,7 @@ export default function PaymentReviews({
       </div>
 
       {releases.length > 0 && (
-        <details className="mt-4 text-sm text-white/60">
+        <details className="mt-4 text-sm text-[var(--muted2)]">
           <summary>Liberações manuais recentes ({releases.length})</summary>
           <ul className="mt-2 space-y-1">
             {releases.map((item) => (
@@ -305,6 +331,7 @@ export default function PaymentReviews({
           </ul>
         </details>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

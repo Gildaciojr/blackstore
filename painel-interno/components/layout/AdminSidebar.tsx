@@ -1,192 +1,162 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { Suspense, useSyncExternalStore } from "react";
 import Image from "next/image";
-import {
-  LayoutDashboard,
-  Package,
-  ShoppingCart,
-  Layers,
-  Star,
-  Truck,
-  Boxes,
-  Menu,
-  X,
-} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ExternalLink, LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { useModal } from "@/components/ui/modal";
+import { useAuth } from "@/store/auth";
+import { currentHref, NAVIGATION } from "./navigation";
 
-export default function AdminSidebar() {
-  const [open, setOpen] = useState(false);
+const STORE_URL = process.env.NEXT_PUBLIC_STORE_URL || "https://blackstore.cloud";
+const EVENT = "bs-sidebar";
 
+const isCollapsed = () => document.documentElement.dataset.sidebar === "collapsed";
+
+function subscribe(listener: () => void) {
+  window.addEventListener(EVENT, listener);
+  return () => window.removeEventListener(EVENT, listener);
+}
+
+function toggleSidebar() {
+  const next = isCollapsed() ? "expanded" : "collapsed";
+  document.documentElement.dataset.sidebar = next;
+  try {
+    localStorage.setItem("bs_sidebar", next);
+  } catch {
+    // Sem armazenamento, a escolha vale só para esta visita.
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
+function NavList({ current, onNavigate }: { current?: string; onNavigate?: () => void }) {
   return (
-    <>
-      {/* 🔥 MOBILE HEADER */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-4 border-b border-white/10 bg-black/80 backdrop-blur z-50">
-
-        <Image
-          src="/logo-saray.png"
-          alt="Blackstore"
-          width={120}
-          height={40}
-        />
-
-        <button onClick={() => setOpen(true)}>
-          <Menu />
-        </button>
-      </div>
-
-      {/* 🔥 OVERLAY */}
-      {open && (
-        <div
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 bg-black/70 z-40 lg:hidden"
-        />
-      )}
-
-      {/* 🔥 DRAWER MOBILE */}
-      <aside
-        className={`
-        fixed top-0 left-0 h-full w-72 bg-black z-50
-        transform transition-transform duration-300
-        ${open ? "translate-x-0" : "-translate-x-full"}
-        lg:hidden
-        `}
-      >
-        <div className="flex items-center justify-between px-6 py-6 border-b border-white/10">
-          <Image
-            src="/logo-saray.png"
-            alt="Blackstore"
-            width={120}
-            height={40}
-          />
-
-          <button onClick={() => setOpen(false)}>
-            <X />
-          </button>
+    <nav aria-label="Módulos do painel" className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+      {NAVIGATION.map((group) => (
+        <div key={group.title ?? "inicio"} className="mb-3">
+          {group.title && (
+            <p className="side-label px-3 pb-1 text-xs font-medium text-white/50">{group.title}</p>
+          )}
+          <ul className="space-y-0.5">
+            {group.items.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  onClick={onNavigate}
+                  title={label}
+                  aria-label={label}
+                  aria-current={current === href ? "page" : undefined}
+                  className="nav-item side-center"
+                >
+                  <Icon size={18} aria-hidden strokeWidth={1.75} className="shrink-0" />
+                  <span className="side-label truncate">{label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-
-        <nav className="flex flex-col gap-2 px-4 py-6">
-
-          <NavItem href="/dashboard" icon={<LayoutDashboard size={18}/>}>
-            Dashboard
-          </NavItem>
-
-          <NavItem href="/dashboard/products" icon={<Package size={18}/>}>
-            Produtos
-          </NavItem>
-
-          <NavItem href="/dashboard/orders" icon={<ShoppingCart size={18}/>}>
-            Pedidos
-          </NavItem>
-
-          <NavItem href="/dashboard/categories" icon={<Layers size={18}/>}>
-            Categorias
-          </NavItem>
-
-          <NavItem href="/dashboard/supply" icon={<Truck size={18}/>}>
-            Compras ao fornecedor
-          </NavItem>
-
-          <NavItem href="/dashboard/commerce" icon={<Boxes size={18}/>}>
-            Atacado e encomenda
-          </NavItem>
-
-          <NavItem href="/dashboard/reviews" icon={<Star size={18}/>}>
-            Avaliações
-          </NavItem>
-
-        </nav>
-      </aside>
-
-      {/* 🔥 SIDEBAR DESKTOP (SEU ORIGINAL MELHORADO) */}
-      <aside
-        className="
-        hidden lg:flex
-        w-72
-        flex-col
-        border-r border-white/10
-        bg-black/60
-        backdrop-blur-xl
-        min-h-screen
-        "
-      >
-
-        <div className="px-8 py-10 flex flex-col items-center gap-3">
-
-          <Image
-            src="/logo-saray.png"
-            alt="Blackstore"
-            width={160}
-            height={60}
-            className="
-            opacity-90
-            drop-shadow-[0_0_20px_rgba(212,175,55,0.15)]
-            "
-          />
-
-          <p className="text-xs text-white/40 tracking-[0.35em] uppercase">
-            Admin
-          </p>
-
-        </div>
-
-        <nav className="flex flex-col gap-2 px-4">
-
-          <NavItem href="/dashboard" icon={<LayoutDashboard size={18}/>}>
-            Dashboard
-          </NavItem>
-
-          <NavItem href="/dashboard/products" icon={<Package size={18}/>}>
-            Produtos
-          </NavItem>
-
-          <NavItem href="/dashboard/orders" icon={<ShoppingCart size={18}/>}>
-            Pedidos
-          </NavItem>
-
-          <NavItem href="/dashboard/categories" icon={<Layers size={18}/>}>
-            Categorias
-          </NavItem>
-
-          <NavItem href="/dashboard/supply" icon={<Truck size={18}/>}>
-            Compras ao fornecedor
-          </NavItem>
-
-          <NavItem href="/dashboard/commerce" icon={<Boxes size={18}/>}>
-            Atacado e encomenda
-          </NavItem>
-
-          <NavItem href="/dashboard/reviews" icon={<Star size={18}/>}>
-            Avaliações
-          </NavItem>
-
-        </nav>
-
-      </aside>
-    </>
+      ))}
+    </nav>
   );
 }
 
-function NavItem({
-  href,
-  icon,
-  children,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function CurrentNavList({ onNavigate }: { onNavigate?: () => void }) {
+  const search = useSearchParams().toString();
+  return <NavList current={currentHref(usePathname(), search ? `?${search}` : "")} onNavigate={onNavigate} />;
+}
+
+/** O endereço com filtros só é conhecido no navegador; até lá vale o caminho. */
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
   return (
-    <Link
-      href={href}
-      className="
-      flex items-center gap-3 px-4 py-3 rounded-xl 
-      hover:bg-white/5 transition
-      text-sm
-      "
-    >
-      {icon}
-      {children}
-    </Link>
+    <Suspense fallback={<NavList current={currentHref(pathname, "")} />}>
+      <CurrentNavList onNavigate={onNavigate} />
+    </Suspense>
+  );
+}
+
+function Footer() {
+  const logout = useAuth((s) => s.logout);
+  return (
+    <div className="side-foot safe-bottom flex gap-1 border-t border-[var(--line)] px-3 pt-3">
+      <a
+        href={STORE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Abrir a loja"
+        aria-label="Abrir a loja em outra aba"
+        className="nav-item side-center flex-1"
+      >
+        <ExternalLink size={18} aria-hidden strokeWidth={1.75} className="shrink-0" />
+        <span className="side-label">Abrir a loja</span>
+      </a>
+      <button
+        type="button"
+        onClick={logout}
+        title="Sair"
+        aria-label="Sair do painel"
+        className="nav-item side-center"
+      >
+        <LogOut size={18} aria-hidden strokeWidth={1.75} className="shrink-0" />
+        <span className="side-label">Sair</span>
+      </button>
+    </div>
+  );
+}
+
+export default function AdminSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const collapsed = useSyncExternalStore(subscribe, isCollapsed, () => false);
+  const drawer = useModal<HTMLElement>(open, onClose);
+
+  return (
+    <>
+      {/* COMPUTADOR E NOTEBOOK */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--side)] flex-col border-r border-[var(--line)] bg-[var(--bg-2)] lg:flex">
+        <div className="side-center flex h-16 items-center gap-2 border-b border-[var(--line)] px-4">
+          <Link href="/dashboard" className="side-label flex min-w-0 flex-1 items-center" aria-label="Visão geral">
+            <Image src="/logo-saray.png" alt="BLACKSTORE" width={57} height={40} loading="eager" />
+          </Link>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            title={collapsed ? "Expandir menu" : "Recolher menu"}
+            className="icon-btn"
+          >
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+          </button>
+        </div>
+        <Navigation />
+        <Footer />
+      </aside>
+
+      {/* CELULAR E TABLET */}
+      {open && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 lg:hidden"
+          onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+        >
+          <aside
+            ref={drawer}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            tabIndex={-1}
+            className="bs-in flex h-dvh w-[min(20rem,86vw)] flex-col border-r border-[var(--line)] bg-[var(--bg-2)] outline-none"
+          >
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--line)] pl-5 pr-2">
+              <Image src="/logo-saray.png" alt="BLACKSTORE" width={57} height={40} />
+              <button type="button" onClick={onClose} aria-label="Fechar menu" className="icon-btn">
+                <X size={20} aria-hidden />
+              </button>
+            </div>
+            <Navigation onNavigate={onClose} />
+            <Footer />
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

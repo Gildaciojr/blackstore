@@ -1,7 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  ChevronDown,
+  Download,
+  Loader2,
+  MessageCircle,
+  PackageCheck,
+  Printer,
+  SlidersHorizontal,
+} from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import { EmptyState, LoadError, RowsSkeleton } from "@/components/ui/states";
+import Thumb from "@/components/ui/Thumb";
 import PrintView from "@/components/ui/PrintView";
 import { apiFetch } from "@/lib/api";
 import {
@@ -13,7 +25,10 @@ import {
   type SalesChannel,
   type SupplyEvent,
 } from "@/lib/commerce";
+import { useResource } from "@/lib/resource";
 import { customerWhatsAppLink } from "@/lib/whatsapp";
+import { freeStock } from "../products/catalog";
+import type { Product } from "../products/types/types";
 import { csvText } from "../orders/items";
 import SupplyStatusForm from "../orders/components/SupplyStatusForm";
 
@@ -69,32 +84,23 @@ function localDay(value: string) {
 }
 
 export default function SupplyPage() {
-  const [items, setItems] = useState<SupplyItem[] | null>(null);
-  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const supply = useResource<SupplyItem[]>("/admin/supply");
+  const products = useResource<Product[]>("/admin/products");
+  const items = supply.data ?? null;
   /** Falha de leitura não é lista vazia. */
-  const [failure, setFailure] = useState<string | null>(null);
+  const failure = supply.error;
+  const load = supply.refresh;
+  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [showFilters, setShowFilters] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setItems(await apiFetch<SupplyItem[]>("/admin/supply"));
-      setFailure(null);
-    } catch (error) {
-      setFailure(error instanceof Error ? error.message : "Não foi possível carregar a lista.");
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
-  }, [load]);
-
   const unique = (values: string[]) =>
     [...new Set(values)].filter(Boolean).sort((a, b) => a.localeCompare(b, "pt-BR"));
 
-  const all = useMemo(() => items ?? [], [items]);
+  const all = useMemo(() => supply.data ?? [], [supply.data]);
 
   const groups = useMemo(() => {
     const filtered = all.filter(
@@ -120,6 +126,10 @@ export default function SupplyPage() {
         category: list[0].product.category?.name ?? "",
         size: list[0].size ?? "",
         total: list.reduce((sum, item) => sum + item.pending, 0),
+        wholesale: list
+          .filter((item) => item.channel === "WHOLESALE")
+          .reduce((sum, item) => sum + item.pending, 0),
+        orders: new Set(list.map((item) => item.order.id)).size,
         overdue: list.some((item) => item.overdue),
         list,
       }))
@@ -130,6 +140,19 @@ export default function SupplyPage() {
       );
   }, [all, filters]);
 
+  /** Unidades físicas sem reserva: dá para separar agora, sem comprar. */
+  const freeOf = useMemo(() => {
+    const free = new Map<string, number>();
+    for (const product of products.data ?? []) {
+      if ((product.variants ?? []).length === 0) free.set(`${product.id}|`, freeStock(product));
+      for (const variant of product.variants ?? []) {
+        free.set(`${product.id}|${variant.size}`, freeStock(variant));
+      }
+    }
+    return free;
+  }, [products.data]);
+
+  const active = Object.values(filters).filter(Boolean).length;
   const pieces = groups.reduce((sum, group) => sum + group.total, 0);
 
   async function allocate() {
@@ -146,7 +169,7 @@ export default function SupplyPage() {
           ? `${result.allocated} ${result.allocated === 1 ? "peça separada" : "peças separadas"} para os pedidos mais antigos.`
           : "Não há estoque livre para separar. Lance o estoque recebido em Produtos.",
       );
-      await load();
+      await Promise.all([load(), products.refresh()]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Não foi possível separar.");
     } finally {
@@ -177,18 +200,16 @@ export default function SupplyPage() {
   }
 
   const select = (label: string, key: keyof Filters, options: [string, string][]) => (
-    <label className="text-xs text-white/60">
+    <label className="text-[13px] text-[var(--muted)]">
       {label}
       <select
         className="input mt-1"
         value={filters[key]}
         onChange={(event) => setFilters({ ...filters, [key]: event.target.value })}
       >
-        <option value="" className="text-black">
-          Todos
-        </option>
+        <option value="">Todos</option>
         {options.map(([value, text]) => (
-          <option key={value} value={value} className="text-black">
+          <option key={value} value={value}>
             {text}
           </option>
         ))}
@@ -197,212 +218,263 @@ export default function SupplyPage() {
   );
 
   return (
-    <section className="mx-auto w-full max-w-6xl space-y-6 py-6">
-      <div>
-        <h1 className="text-3xl font-light">Mercadorias a encomendar</h1>
-        <p className="mt-2 text-sm text-white/55">
-          Somente pedidos pagos. Depois de receber, lance o estoque em Produtos e separe os
-          pendentes.
-        </p>
-      </div>
+    <section className="space-y-5">
+      <PageHeader
+        title="Fornecimento"
+        description="Peças de pedidos pagos que ainda precisam ser compradas ou separadas."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={groups.length === 0}
+              className="btn"
+            >
+              <Download size={16} aria-hidden />
+              Exportar CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrinting(true)}
+              disabled={groups.length === 0}
+              className="btn"
+            >
+              <Printer size={16} aria-hidden />
+              Imprimir lista
+            </button>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {select("Produto", "product", unique(all.map((i) => i.product.name)).map((v) => [v, v]))}
-        {select(
-          "Categoria",
-          "category",
-          unique(all.map((i) => i.product.category?.name ?? "")).map((v) => [v, v]),
-        )}
-        {select("Tamanho", "size", SIZE_ORDER.map((v) => [v, v]))}
-        {select("Canal", "channel", [
-          ["RETAIL", CHANNEL_LABELS.RETAIL],
-          ["WHOLESALE", CHANNEL_LABELS.WHOLESALE],
-        ])}
-        {select(
-          "Situação",
-          "status",
-          SUPPLY_STATUS_OPTIONS.map((v) => [
-            v,
-            SUPPLY_STATUS_LABELS[v],
-          ]),
-        )}
-        <label className="text-xs text-white/60">
-          Pedidos desde
-          <input
-            type="date"
-            className="input mt-1"
-            value={filters.from}
-            onChange={(event) => setFilters({ ...filters, from: event.target.value })}
-          />
-        </label>
-        <label className="text-xs text-white/60">
-          Pedidos até
-          <input
-            type="date"
-            className="input mt-1"
-            value={filters.to}
-            onChange={(event) => setFilters({ ...filters, to: event.target.value })}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => setFilters(EMPTY)}
-          className="self-end rounded-full border border-white/20 px-4 py-3 text-sm"
-        >
-          Limpar filtros
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="mr-auto text-sm" aria-live="polite">
-          <strong className="text-[var(--gold)]">{items === null ? "—" : pieces}</strong>{" "}
-          {pieces === 1 ? "peça pendente" : "peças pendentes"}
+      <div className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+        <p className="mr-auto" aria-live="polite">
+          <strong className="text-2xl font-semibold tabular-nums">
+            {items === null ? "—" : pieces}
+          </strong>{" "}
+          <span className="text-sm text-[var(--muted)]">
+            {pieces === 1 ? "peça pendente" : "peças pendentes"}
+          </span>
         </p>
         <button
           type="button"
           onClick={() => void allocate()}
           disabled={busy || all.length === 0}
-          className="rounded-full bg-[var(--gold)] px-5 py-3 text-sm font-medium text-black disabled:opacity-50"
+          className="btn btn-primary"
         >
+          {busy ? (
+            <Loader2 size={16} aria-hidden className="animate-spin" />
+          ) : (
+            <PackageCheck size={17} aria-hidden />
+          )}
           {busy ? "Separando..." : "Separar pendentes com o estoque"}
-        </button>
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={groups.length === 0}
-          className="rounded-full border border-white/20 px-5 py-3 text-sm disabled:opacity-50"
-        >
-          Exportar CSV
-        </button>
-        <button
-          type="button"
-          onClick={() => setPrinting(true)}
-          disabled={groups.length === 0}
-          className="rounded-full border border-white/20 px-5 py-3 text-sm disabled:opacity-50"
-        >
-          Imprimir lista
         </button>
       </div>
 
       {message && (
-        <p role="status" className="text-sm text-[var(--gold)]">
+        <p role="status" className="text-sm text-[var(--gold-2)]">
           {message}
         </p>
       )}
 
-      {failure && (
-        <div role="alert" className="rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-sm">
-          <p className="text-red-300">
-            A lista não pôde ser carregada ({failure}). Isso não significa que não há peças
-            pendentes.
-            {items !== null && " O que aparece abaixo é a última leitura."}
-          </p>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="mt-2 rounded-full border border-white/25 px-4 py-2"
-          >
-            Tentar de novo
-          </button>
-        </div>
-      )}
-      {items === null && !failure && <p>Carregando...</p>}
-      {items !== null && !failure && groups.length === 0 && (
-        <p className="text-sm text-white/55">Nenhuma peça pendente com estes filtros.</p>
-      )}
-
-      <ul className="space-y-3">
-        {groups.map((group) => (
-          <li key={group.key} className="bs-glass rounded-2xl p-4">
-            <button
-              type="button"
-              aria-expanded={open === group.key}
-              onClick={() => setOpen(open === group.key ? null : group.key)}
-              className="flex w-full items-center gap-3 text-left"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={
-                  group.image.startsWith("/uploads")
-                    ? `${process.env.NEXT_PUBLIC_API_URL}${group.image}`
-                    : group.image
-                }
-                alt=""
-                className="h-14 w-14 shrink-0 rounded-lg object-cover"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block break-words">{group.name}</span>
-                <span className="block text-xs text-white/55">
-                  {group.category} · Tamanho {group.size || "único"}
-                </span>
-                {group.overdue && (
-                  <span data-overdue className="block text-xs text-red-300">
-                    Há pedido com preparação atrasada
-                  </span>
-                )}
-              </span>
-              <span className="shrink-0 rounded-full border border-red-400/30 bg-red-400/10 px-3 py-1 text-sm text-red-300">
-                {group.total}
-              </span>
-            </button>
-
-            {open === group.key && (
-              <ul className="mt-4 space-y-4 border-t border-white/10 pt-4">
-                {group.list.map((item) => {
-                  const link = customerWhatsAppLink(item.order.customer, item.order.id);
-                  return (
-                    <li key={item.id} className="text-sm">
-                      <p>
-                        <Link
-                          href={`/dashboard/orders?pedido=${item.order.id}`}
-                          className="text-[var(--gold)] underline underline-offset-4"
-                        >
-                          Pedido #{item.order.id.slice(0, 8)}
-                        </Link>{" "}
-                        · {item.order.customer.name}{" "}
-                        {item.order.customer.surname} · {CHANNEL_LABELS[item.channel]} ·{" "}
-                        {new Date(item.order.createdAt).toLocaleDateString("pt-BR")}
-                      </p>
-                      <p className="text-white/60">
-                        Pendentes {item.pending} de {item.quantity} ·{" "}
-                        {SUPPLY_STATUS_LABELS[statusOf(item)]}
-                        {item.dueAt &&
-                          ` · ${item.overdue ? "atrasado desde" : "preparar até"} ${dueDate(item.dueAt)}`}
-                      </p>
-                      {item.supplyEvents && item.supplyEvents.length > 0 && (
-                        <ul aria-label="Histórico" className="mt-1 space-y-0.5 text-xs text-white/50">
-                          {item.supplyEvents.map((event) => (
-                            <li key={event.id}>
-                              {new Date(event.createdAt).toLocaleString("pt-BR")} ·{" "}
-                              {SUPPLY_STATUS_LABELS[event.status] ?? event.status}
-                              {event.quantity ? ` (${event.quantity})` : ""}
-                              {event.note ? ` · ${event.note}` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <p className="mt-1">
-                        {item.order.customer.phone || "Sem telefone"}{" "}
-                        {link && (
-                          <a
-                            href={link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="ml-2 text-[var(--gold)] underline underline-offset-4"
-                          >
-                            Chamar no WhatsApp
-                          </a>
-                        )}
-                      </p>
-                      <SupplyStatusForm itemId={item.id} status={statusOf(item)} onSaved={load} />
-                    </li>
-                  );
-                })}
-              </ul>
+      <div>
+        <button
+          type="button"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters((value) => !value)}
+          className="btn"
+        >
+          <SlidersHorizontal size={16} aria-hidden />
+          Filtros
+          {active > 0 && (
+            <span className="rounded bg-[var(--gold)] px-1.5 text-xs font-semibold text-black">
+              {active}
+            </span>
+          )}
+        </button>
+        {showFilters && (
+          <div className="card bs-in mt-3 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {select("Produto", "product", unique(all.map((i) => i.product.name)).map((v) => [v, v]))}
+            {select(
+              "Categoria",
+              "category",
+              unique(all.map((i) => i.product.category?.name ?? "")).map((v) => [v, v]),
             )}
-          </li>
-        ))}
-      </ul>
+            {select("Tamanho", "size", SIZE_ORDER.map((v) => [v, v]))}
+            {select("Canal", "channel", [
+              ["RETAIL", CHANNEL_LABELS.RETAIL],
+              ["WHOLESALE", CHANNEL_LABELS.WHOLESALE],
+            ])}
+            {select(
+              "Situação",
+              "status",
+              SUPPLY_STATUS_OPTIONS.map((v) => [v, SUPPLY_STATUS_LABELS[v]]),
+            )}
+            <label className="text-[13px] text-[var(--muted)]">
+              Pedidos desde
+              <input
+                type="date"
+                className="input mt-1"
+                value={filters.from}
+                onChange={(event) => setFilters({ ...filters, from: event.target.value })}
+              />
+            </label>
+            <label className="text-[13px] text-[var(--muted)]">
+              Pedidos até
+              <input
+                type="date"
+                className="input mt-1"
+                value={filters.to}
+                onChange={(event) => setFilters({ ...filters, to: event.target.value })}
+              />
+            </label>
+            <button type="button" onClick={() => setFilters(EMPTY)} className="btn self-end">
+              Limpar filtros
+            </button>
+          </div>
+        )}
+      </div>
+
+      {failure && (
+        <LoadError message={failure} stale={items !== null} onRetry={() => void load()} />
+      )}
+      {items === null && !failure && <RowsSkeleton rows={5} height={76} />}
+      {items !== null && !failure && groups.length === 0 && (
+        <EmptyState icon={PackageCheck} title="Nenhuma peça pendente">
+          {active > 0 ? "Nenhum resultado com estes filtros." : "Todos os pedidos pagos estão separados."}
+        </EmptyState>
+      )}
+
+      {groups.length > 0 && (
+        <ul className="card divide-y divide-[var(--line)] overflow-hidden">
+          {groups.map((group) => {
+            const free = freeOf.get(group.key);
+            return (
+              <li key={group.key}>
+                <button
+                  type="button"
+                  aria-expanded={open === group.key}
+                  onClick={() => setOpen(open === group.key ? null : group.key)}
+                  className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-white/[.03] sm:gap-4 sm:px-5"
+                >
+                  <Thumb src={group.image} size={96} className="h-16 w-14" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[15px] font-medium">{group.name}</span>
+                    <span className="mt-0.5 block text-[13px] text-[var(--muted2)]">
+                      Tamanho {group.size || "único"}
+                      {group.category && ` · ${group.category}`} · {group.orders}{" "}
+                      {group.orders === 1 ? "pedido" : "pedidos"}
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {group.wholesale > 0 && (
+                        <span className="badge border-[var(--gold)]/40 bg-[var(--gold-soft)] text-[var(--gold-2)]">
+                          {group.wholesale} no atacado
+                        </span>
+                      )}
+                      {free !== undefined && free > 0 && (
+                        <span className="badge border-emerald-400/30 bg-emerald-400/10 text-emerald-300">
+                          {free} {free === 1 ? "livre" : "livres"} no estoque
+                        </span>
+                      )}
+                      {group.overdue && (
+                        <span
+                          data-overdue
+                          className="badge border-red-400/60 bg-red-400/15 text-red-300"
+                        >
+                          Há pedido atrasado
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-xl font-semibold tabular-nums text-amber-300">
+                      {group.total}
+                    </span>
+                    <span className="block text-xs text-[var(--muted2)]">
+                      {group.total === 1 ? "pendente" : "pendentes"}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    aria-hidden
+                    className={`shrink-0 text-white/50 transition-transform ${open === group.key ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {open === group.key && (
+                  <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)] bg-[var(--bg-2)] px-4 sm:px-5">
+                    {group.list.map((item) => {
+                      const link = customerWhatsAppLink(item.order.customer, item.order.id);
+                      return (
+                        <li key={item.id} className="py-4 text-sm">
+                          <div className="flex items-start gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="break-words">
+                                <Link
+                                  href={`/dashboard/orders?pedido=${item.order.id}`}
+                                  className="font-medium text-[var(--gold)] underline underline-offset-4"
+                                >
+                                  Pedido #{item.order.id.slice(0, 8)}
+                                </Link>{" "}
+                                · {item.order.customer.name} {item.order.customer.surname} ·{" "}
+                                {CHANNEL_LABELS[item.channel]} ·{" "}
+                                {new Date(item.order.createdAt).toLocaleDateString("pt-BR")}
+                              </p>
+                              <p className="mt-1 text-[var(--muted)]">
+                                Pendentes {item.pending} de {item.quantity} ·{" "}
+                                {SUPPLY_STATUS_LABELS[statusOf(item)]}
+                                {item.dueAt &&
+                                  ` · ${item.overdue ? "atrasado desde" : "preparar até"} ${dueDate(item.dueAt)}`}
+                              </p>
+                              {!link && (
+                                <p className="mt-1 text-[var(--muted2)]">
+                                  {item.order.customer.phone || "Sem telefone"}
+                                </p>
+                              )}
+                            </div>
+                            {link && (
+                              <a
+                                href={link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Chamar ${item.order.customer.name} no WhatsApp`}
+                                title={item.order.customer.phone ?? undefined}
+                                className="btn"
+                              >
+                                <MessageCircle size={16} aria-hidden />
+                                WhatsApp
+                              </a>
+                            )}
+                          </div>
+                          {item.supplyEvents && item.supplyEvents.length > 0 && (
+                            <ul
+                              aria-label="Histórico"
+                              className="mt-2 space-y-0.5 text-[13px] text-[var(--muted2)]"
+                            >
+                              {item.supplyEvents.map((event) => (
+                                <li key={event.id}>
+                                  {new Date(event.createdAt).toLocaleString("pt-BR")} ·{" "}
+                                  {SUPPLY_STATUS_LABELS[event.status] ?? event.status}
+                                  {event.quantity ? ` (${event.quantity})` : ""}
+                                  {event.note ? ` · ${event.note}` : ""}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <SupplyStatusForm
+                            itemId={item.id}
+                            status={statusOf(item)}
+                            onSaved={load}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {printing && (
         <PrintView title="Lista de compras · BLACKSTORE" onClose={() => setPrinting(false)}>

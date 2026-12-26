@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { ask, notify } from "@/components/ui/feedback";
+import PageHeader from "@/components/ui/PageHeader";
+import { RowsSkeleton } from "@/components/ui/states";
+import Switch from "@/components/ui/Switch";
 import { apiFetch } from "@/lib/api";
 import { money, type CommerceRules } from "@/lib/commerce";
 import { moneyInput, parseMoney } from "@/lib/money";
+import { refreshResource } from "@/lib/resource";
 
 /** A leitura guarda a versão, devolvida ao salvar. */
 type Saved = CommerceRules & { updatedAt: string };
@@ -84,9 +90,13 @@ export default function CommercePage() {
     }
     if (
       changed.enabled === true &&
-      !window.confirm(
-        "Ligar o atacado e a venda sob encomenda? A loja passa a aceitar pedidos de peças sem estoque. Depois disso, o sistema não deve voltar para a versão anterior.",
-      )
+      !(await ask({
+        tone: "primary",
+        title: "Ligar o atacado e a venda sob encomenda?",
+        description:
+          "A loja passa a aceitar pedidos de peças sem estoque. Depois disso, o sistema não deve voltar para a versão anterior.",
+        confirmText: "Ligar",
+      }))
     ) {
       return;
     }
@@ -99,7 +109,9 @@ export default function CommercePage() {
       });
       setSaved(rules);
       setForm(toForm(rules));
-      setMessage({ ok: true, text: "Configurações salvas." });
+      void refreshResource("/commerce");
+      setMessage(null);
+      notify("Configurações salvas.");
     } catch (error) {
       setMessage({
         ok: false,
@@ -111,73 +123,86 @@ export default function CommercePage() {
     }
   }
 
-  const field = (label: string, key: Exclude<keyof Form, "enabled">, help?: string) => (
-    <label className="block text-sm">
-      <span className="mb-1 block text-xs uppercase tracking-[0.2em] text-white/60">{label}</span>
+  const dirty =
+    form !== null && saved !== null && JSON.stringify(form) !== JSON.stringify(toForm(saved));
+
+  const field = (
+    label: string,
+    key: Exclude<keyof Form, "enabled">,
+    mode: "decimal" | "numeric",
+    help?: string,
+  ) => (
+    <label className="block">
+      <span className="label">{label}</span>
       <input
-        className="input"
-        inputMode="decimal"
+        className="input tabular-nums"
+        inputMode={mode}
+        autoComplete="off"
         value={form?.[key] ?? ""}
         onChange={(event) => setForm((current) => current && { ...current, [key]: event.target.value })}
       />
-      {help && <span className="mt-1 block text-xs text-white/50">{help}</span>}
+      {help && <span className="hint block">{help}</span>}
     </label>
   );
 
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-6 py-6">
-      <h1 className="text-3xl font-light">Atacado e encomenda</h1>
+    <section className="max-w-3xl space-y-5">
+      <PageHeader
+        title="Atacado e encomenda"
+        description="Valem para novos pedidos. Pedidos feitos guardam o preço e o prazo da compra."
+      />
 
-      {!form && !message && <p>Carregando...</p>}
-      {message && (
-        <p
-          role={message.ok ? "status" : "alert"}
-          className={message.ok ? "text-sm text-emerald-300" : "text-sm text-red-400"}
-        >
-          {message.text}
-        </p>
-      )}
+      {!form && !message && <RowsSkeleton rows={1} height={320} />}
 
       {form && (
-        <form onSubmit={save} className="bs-glass space-y-5 rounded-3xl p-5 sm:p-8">
-          <label className="flex items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1 h-5 w-5 accent-[var(--gold)]"
+        <form onSubmit={save} className="card">
+          <div className="border-b border-[var(--line)] p-4 sm:p-6">
+            <Switch
+              label="Atacado e venda sob encomenda"
               checked={form.enabled}
-              onChange={(event) => setForm({ ...form, enabled: event.target.checked })}
-            />
-            <span>
-              Atacado e venda sob encomenda ligados
-              <span className="block text-xs text-white/55">
-                Desligado, a loja vende somente o que há em estoque, como antes.
+              onChange={(enabled) => setForm({ ...form, enabled })}
+            >
+              <span className="font-medium">Atacado e venda sob encomenda</span>
+              <span className="block text-[13px] text-[var(--muted2)]">
+                Desligado, a loja vende somente o que há em estoque.
               </span>
-            </span>
-          </label>
+            </Switch>
+          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {field("Mínimo de peças no atacado", "minPieces")}
+          <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-6">
+            {field("Mínimo de peças no atacado", "minPieces", "numeric")}
             {field(
               "Desconto por peça (R$)",
               "discount",
+              "decimal",
               saved ? `Em vigor: ${money(saved.wholesaleDiscountCents / 100)}` : undefined,
             )}
-            {field("Preparação: mínimo (dias úteis)", "minDays")}
-            {field("Preparação: máximo (dias úteis)", "maxDays")}
+            {field("Preparação mínima (dias úteis)", "minDays", "numeric")}
+            {field("Preparação máxima (dias úteis)", "maxDays", "numeric")}
           </div>
 
-          <p className="text-xs text-white/55">
-            Mudanças valem para novos pedidos. Pedidos feitos guardam o preço e o prazo da compra.
-          </p>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-full bg-[var(--gold)] px-8 py-3 text-sm font-medium text-black disabled:opacity-50"
-          >
-            {saving ? "Salvando..." : "Salvar"}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--line)] p-4 sm:px-6">
+            {dirty && (
+              <p className="mr-auto flex items-center gap-2 text-sm text-[var(--muted)]">
+                <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--gold)]" />
+                Alterações não salvas
+              </p>
+            )}
+            <button type="submit" disabled={saving} className="btn btn-primary min-w-28">
+              {saving && <Loader2 size={16} aria-hidden className="animate-spin" />}
+              {saving ? "Salvando..." : "Salvar"}
+            </button>
+          </div>
         </form>
+      )}
+
+      {message && (
+        <p
+          role={message.ok ? "status" : "alert"}
+          className={message.ok ? "text-sm text-emerald-300" : "text-sm text-red-300"}
+        >
+          {message.text}
+        </p>
       )}
     </section>
   );

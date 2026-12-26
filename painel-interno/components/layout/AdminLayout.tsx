@@ -1,45 +1,38 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import FeedbackHost from "@/components/ui/feedback";
+import AdminHeader from "./AdminHeader";
+import AdminSidebar from "./AdminSidebar";
+
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const [menu, setMenu] = useState(false);
+  const closeMenu = useCallback(() => setMenu(false), []);
+
   return (
-    <div className="min-h-screen bg-[#0b0b0d] text-white overflow-x-hidden">
-
-      {/* ambient light */}
-      <div
-        className="
-        fixed
-        w-[800px]
-        h-[800px]
-        bg-[var(--gold)]
-        opacity-[0.04]
-        blur-[220px]
-        rounded-full
-        top-[-350px]
-        left-1/2
-        -translate-x-1/2
-        pointer-events-none
-        z-0
-        "
-      />
-
-      <main
-        className="
-        relative
-        w-full
-        max-w-7xl
-        mx-auto
-        px-4 sm:px-6 md:px-10
-        py-6 sm:py-8 md:py-12
-        z-10
-        "
+    <div className="min-h-dvh">
+      <a
+        href="#conteudo"
+        className="btn btn-primary sr-only !fixed left-4 top-3 z-[60] focus:not-sr-only"
       >
-        {children}
-      </main>
-
+        Pular para o conteúdo
+      </a>
+      <AdminSidebar open={menu} onClose={closeMenu} />
+      <div className="lg:pl-[var(--side)]">
+        <AdminHeader onMenu={() => setMenu(true)} />
+        <main
+          id="conteudo"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1640px] px-4 py-5 outline-none sm:px-6 sm:py-7 lg:px-8"
+        >
+          {children}
+        </main>
+      </div>
+      <FeedbackHost />
     </div>
   );
 }

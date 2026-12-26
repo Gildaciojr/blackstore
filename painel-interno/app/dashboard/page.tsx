@@ -1,138 +1,99 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
-import { useAuth } from "@/store/auth";
-
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ClipboardList, Plus } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import { LoadError, RowsSkeleton } from "@/components/ui/states";
+import { useResource } from "@/lib/resource";
 import DashboardCards from "./components/DashboardCards";
-import RevenueChart from "./components/RevenueChart";
 import RecentOrdersPanel from "./components/RecentOrdersPanel";
-import StockOverviewPanel from "./components/StockOverviewPanel";
-
-import { DashboardStats } from "./types/types";
-
-type DashboardOrder = {
-  id: string;
-  total: number;
-  status: string;
-  createdAt: string;
-  customer?: {
-    name: string;
-    surname: string;
-  } | null;
-};
-
-type DashboardProduct = {
-  id: string;
-  name: string;
-  slug: string;
-  stock: number;
-  image: string;
-};
+import RevenueChart from "./components/RevenueChart";
+import StockOverviewPanel, { type PendingItem } from "./components/StockOverviewPanel";
+import { queueOf, salesOf } from "./metrics";
+import type { Order } from "./orders/types/types";
+import type { Product } from "./products/types/types";
+import type { DashboardStats } from "./types/types";
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [recentOrders, setRecentOrders] = useState<DashboardOrder[]>([]);
-  const [products, setProducts] = useState<DashboardProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  const orders = useResource<Order[]>("/admin/orders");
+  const products = useResource<Product[]>("/admin/products");
+  const supply = useResource<PendingItem[]>("/admin/supply");
+  const stats = useResource<DashboardStats>("/admin/dashboard");
+  const [period, setPeriod] = useState(30);
 
-  const logout = useAuth((s) => s.logout);
+  const sales = useMemo(() => salesOf(orders.data ?? [], period), [orders.data, period]);
+  const queue = useMemo(() => queueOf(orders.data ?? []), [orders.data]);
+  const active = (products.data ?? []).filter((product) => product.active !== false).length;
+  const failure = orders.error ?? products.error;
 
-  async function loadDashboard(): Promise<void> {
-    setLoading(true);
-
-    try {
-      const [statsData, ordersData, productsData] = await Promise.all([
-        apiFetch<DashboardStats>("/admin/dashboard"),
-        apiFetch<DashboardOrder[]>("/admin/orders"),
-        apiFetch<DashboardProduct[]>("/admin/products"),
-      ]);
-
-      setStats(statsData);
-      setRecentOrders(ordersData.slice(0, 5));
-      setProducts(productsData);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void loadDashboard();
-  }, []);
-
-  if (loading || !stats) {
-    return (
-      <section className="space-y-10">
-        <div className="space-y-3">
-          <div className="h-4 w-40 rounded-full bg-white/5 animate-pulse" />
-          <div className="h-10 w-72 rounded-full bg-white/5 animate-pulse" />
-          <div className="h-4 w-[420px] max-w-full rounded-full bg-white/5 animate-pulse" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-6">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-[132px] rounded-2xl border border-white/10 bg-white/[0.03] animate-pulse"
-            />
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr] gap-6">
-          <div className="h-[380px] rounded-3xl border border-white/10 bg-white/[0.03] animate-pulse" />
-          <div className="h-[380px] rounded-3xl border border-white/10 bg-white/[0.03] animate-pulse" />
-        </div>
-      </section>
-    );
-  }
+  const totals: [string, number | undefined, string][] = [
+    ["Produtos ativos", products.data && active, "/dashboard/products?situacao=ativo"],
+    ["Categorias", stats.data?.categories, "/dashboard/categories"],
+    ["Clientes", stats.data?.customers, "/dashboard/customers"],
+    ["Cupons", stats.data?.coupons, "/dashboard/coupons"],
+  ];
 
   return (
-    <section className="space-y-14">
-      <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-        <div>
-          <p className="text-xs tracking-[0.4em] uppercase text-white/40">
-            Painel Blackstore
-          </p>
+    <section className="space-y-5">
+      <PageHeader
+        title="Visão geral"
+        actions={
+          <>
+            <Link href="/dashboard/orders" className="btn">
+              <ClipboardList size={17} aria-hidden />
+              Pedidos
+            </Link>
+            <Link href="/dashboard/products/new" className="btn btn-primary">
+              <Plus size={17} aria-hidden />
+              Novo produto
+            </Link>
+          </>
+        }
+      />
 
-          <h1 className="text-4xl md:text-5xl font-light mt-3 leading-tight">
-            Olá
-            <span className="text-[var(--gold)] ml-2">Saray</span>
-          </h1>
+      {failure && (
+        <LoadError
+          message={failure}
+          stale={orders.data !== undefined && products.data !== undefined}
+          onRetry={() => {
+            void orders.refresh();
+            void products.refresh();
+          }}
+        />
+      )}
 
-          <p className="text-white/50 mt-3 text-sm md:text-base max-w-xl leading-relaxed">
-            Bem-vinda ao centro de controle da sua loja. Acompanhe desempenho,
-            pedidos e estoque com uma visão mais clara, elegante e estratégica.
-          </p>
-        </div>
+      {!orders.data && !orders.error && <RowsSkeleton rows={3} height={150} />}
 
-        <button
-          onClick={logout}
-          className="
-            w-full md:w-auto
-            px-6 py-3
-            rounded-full
-            border border-white/20
-            text-xs
-            tracking-[0.3em]
-            uppercase
-            hover:border-[var(--gold)]
-            hover:text-[var(--gold)]
-            hover:bg-white/[0.03]
-            transition
-          "
-        >
-          Sair
-        </button>
-      </div>
+      {orders.data && (
+        <>
+          <DashboardCards queue={queue} />
+          <RevenueChart sales={sales} period={period} onPeriod={setPeriod} />
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <RecentOrdersPanel orders={orders.data.slice(0, 6)} />
+            {products.data ? (
+              <StockOverviewPanel products={products.data} pending={supply.data} />
+            ) : (
+              <div className="skeleton h-80" />
+            )}
+          </div>
+        </>
+      )}
 
-      <DashboardCards stats={stats} />
-
-      <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-6">
-        <RevenueChart />
-        <StockOverviewPanel products={products} />
-      </div>
-
-      <RecentOrdersPanel orders={recentOrders} />
+      {(orders.data || orders.error) && (
+        <nav aria-label="Totais da loja" className="card grid grid-cols-2 sm:grid-cols-4">
+          {totals.map(([label, value, href]) => (
+            <Link
+              key={label}
+              href={href}
+              className="flex items-baseline justify-between gap-2 px-4 py-3.5 text-sm transition-colors hover:bg-white/[.03] sm:px-5"
+            >
+              <span className="text-[var(--muted)]">{label}</span>
+              <span className="font-semibold tabular-nums">{value ?? "—"}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Switch from "@/components/ui/Switch";
 import { Coupon } from "../types/types";
 
 type Props = {
@@ -36,6 +37,7 @@ export default function CouponForm({ editing, onSave, onCancel }: Props) {
   }));
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function updateField<K extends keyof FormState>(
     key: K,
@@ -47,14 +49,23 @@ export default function CouponForm({ editing, onSave, onCancel }: Props) {
     }));
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (loading) return;
+    setError(null);
+
     if (!form.code) {
-      alert("Código obrigatório");
+      setError("Código obrigatório");
+      return;
+    }
+
+    if (!form.expiresAt) {
+      setError("Informe a validade");
       return;
     }
 
     if (form.discount < 1 || form.discount > 90) {
-      alert("Desconto deve estar entre 1% e 90%");
+      setError("Desconto deve estar entre 1% e 90%");
       return;
     }
 
@@ -78,171 +89,102 @@ export default function CouponForm({ editing, onSave, onCancel }: Props) {
         isFeatured: false,
         active: true,
       });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível salvar o cupom.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div
-      className="
-        bs-glass
-        border border-white/10
-        rounded-3xl
-        p-5 sm:p-6 md:p-8
-        mb-10 md:mb-12
-      "
-    >
-      {/* HEADER */}
-      <div className="mb-6 md:mb-8">
-        <p className="text-[11px] tracking-[0.4em] uppercase text-white/40">
-          Configuração
-        </p>
+    <form onSubmit={handleSubmit} noValidate className="card p-4 sm:p-5">
+      <h2 className="section-title mb-4">{editing ? `Editar ${editing.code}` : "Novo cupom"}</h2>
 
-        <h2 className="mt-2 text-lg md:text-xl tracking-[0.3em] uppercase text-white/80">
-          {editing ? "Editar cupom" : "Novo cupom"}
-        </h2>
-      </div>
-
-      {/* GRID PRINCIPAL */}
-      <div
-        className="
-          grid
-          grid-cols-1
-          sm:grid-cols-2
-          xl:grid-cols-4
-          gap-4
-        "
-      >
-        <input
-          value={form.code}
-          onChange={(e) =>
-            updateField("code", e.target.value.toUpperCase())
-          }
-          placeholder="Código"
-          className="input"
-        />
-
-        <input
-          type="number"
-          value={form.discount}
-          onChange={(e) =>
-            updateField("discount", Number(e.target.value))
-          }
-          placeholder="Desconto (%)"
-          className="input"
-        />
-
-        <input
-          type="number"
-          value={form.maxUses}
-          onChange={(e) =>
-            updateField("maxUses", Number(e.target.value))
-          }
-          placeholder="Limite de uso"
-          className="input"
-        />
-
-        <input
-          type="date"
-          value={form.expiresAt}
-          onChange={(e) =>
-            updateField("expiresAt", e.target.value)
-          }
-          className="input"
-        />
-      </div>
-
-      {/* CONFIGURAÇÕES */}
-      <div
-        className="
-          mt-6 md:mt-8
-          flex
-          flex-col
-          sm:flex-row
-          sm:items-center
-          gap-4 sm:gap-8
-        "
-      >
-        <label
-          className="
-            flex items-center gap-3
-            text-sm text-white/70
-            cursor-pointer
-          "
-        >
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <label>
+          <span className="label">Código</span>
           <input
-            type="checkbox"
-            checked={form.isFeatured}
-            onChange={(e) =>
-              updateField("isFeatured", e.target.checked)
-            }
+            value={form.code}
+            onChange={(e) => updateField("code", e.target.value.toUpperCase())}
+            placeholder="Código"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            className="input"
           />
+        </label>
+
+        <label>
+          <span className="label">Desconto (%)</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={90}
+            value={form.discount || ""}
+            onChange={(e) => updateField("discount", Number(e.target.value))}
+            placeholder="Desconto (%)"
+            className="input"
+          />
+        </label>
+
+        <label>
+          <span className="label">Limite de uso</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={form.maxUses || ""}
+            onChange={(e) => updateField("maxUses", Number(e.target.value))}
+            placeholder="Limite de uso"
+            className="input"
+          />
+        </label>
+
+        <label>
+          <span className="label">Validade</span>
+          <input
+            type="date"
+            value={form.expiresAt}
+            onChange={(e) => updateField("expiresAt", e.target.value)}
+            className="input"
+          />
+        </label>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-x-8 sm:flex-row">
+        <Switch
+          label="Destacar no Hero"
+          checked={form.isFeatured}
+          onChange={(isFeatured) => updateField("isFeatured", isFeatured)}
+        >
           Destacar no Hero
-        </label>
-
-        <label
-          className="
-            flex items-center gap-3
-            text-sm text-white/70
-            cursor-pointer
-          "
+        </Switch>
+        <Switch
+          label="Cupom ativo"
+          checked={form.active}
+          onChange={(active) => updateField("active", active)}
         >
-          <input
-            type="checkbox"
-            checked={form.active}
-            onChange={(e) =>
-              updateField("active", e.target.checked)
-            }
-          />
           Cupom ativo
-        </label>
+        </Switch>
       </div>
 
-      {/* AÇÕES */}
-      <div
-        className="
-          mt-6 md:mt-8
-          flex
-          flex-col sm:flex-row
-          gap-3 sm:gap-4
-        "
-      >
-        <button
-          onClick={handleSubmit}
-          disabled={loading}
-          className="
-            px-6 py-3
-            rounded-xl
-            bg-[var(--gold)]
-            text-black
-            text-sm md:text-base
-            font-medium
-            transition
-            hover:scale-[1.03]
-            hover:shadow-[0_0_30px_rgba(212,175,55,0.25)]
-            disabled:opacity-50
-          "
-        >
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="submit" disabled={loading} className="btn btn-primary min-w-28">
           {loading ? "Salvando..." : editing ? "Atualizar" : "Criar"}
         </button>
-
         {editing && (
-          <button
-            onClick={onCancel}
-            className="
-              px-6 py-3
-              rounded-xl
-              border border-white/20
-              text-sm md:text-base
-              hover:border-white/40
-              transition
-            "
-          >
+          <button type="button" onClick={onCancel} className="btn">
             Cancelar
           </button>
         )}
       </div>
-    </div>
+    </form>
   );
 }

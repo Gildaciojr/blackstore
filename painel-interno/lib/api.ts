@@ -4,6 +4,41 @@ if (!API_URL) {
   throw new Error("NEXT_PUBLIC_API_URL não definida");
 }
 
+/** Envio de foto de produto. A API confere tipo e tamanho e devolve o endereço gravado. */
+export async function uploadProductImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const token = localStorage.getItem("admin_token");
+  const response = await fetch(`${API_URL}/upload/product`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+  if (!response.ok) {
+    if (response.status === 401) window.location.href = "/login";
+    const failure = (await response.json().catch(() => null)) as { message?: unknown } | null;
+    throw new Error(
+      response.status === 413
+        ? "O arquivo passa do limite de 5 MB."
+        : typeof failure?.message === "string"
+          ? failure.message
+          : "A foto não foi enviada. Tente de novo.",
+    );
+  }
+  const data = (await response.json()) as { filename: string; url: string };
+  return data.url;
+}
+
+/** Resposta de erro da API. Falha de rede ou tempo esgotado chegam como outro tipo. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   options?: RequestInit,
@@ -45,7 +80,12 @@ export async function apiFetch<T>(
   });
 
   if (!response.ok) {
-    if (response.status === 401 && typeof window !== "undefined") {
+    // Na própria tela de entrada, recarregar esconderia o aviso de senha incorreta.
+    if (
+      response.status === 401 &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/login"
+    ) {
       window.location.href = "/login";
     }
 
@@ -65,7 +105,7 @@ export async function apiFetch<T>(
       // fallback silencioso
     }
 
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   const data = (await response.json()) as T;

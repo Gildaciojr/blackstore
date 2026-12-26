@@ -1,117 +1,53 @@
 "use client";
 
+import { Pencil, Trash2 } from "lucide-react";
+import { money } from "@/lib/commerce";
 import { ShippingRate } from "../types/types";
 
 type Props = {
   data: ShippingRate[];
   onEdit: (item: ShippingRate) => void;
-  onDelete: (id: string) => void;
+  onDelete: (item: ShippingRate) => void;
 };
 
 export default function ShippingTable({ data, onEdit, onDelete }: Props) {
   return (
-    <div
-      className="
-      border border-white/10
-      rounded-2xl
-      overflow-hidden
-      bg-white/[0.02]
-    "
-    >
-      <table className="w-full text-sm">
-        {/* HEADER */}
-        <thead className="bg-white/[0.04] text-white/60 text-[11px] uppercase tracking-[0.25em]">
-          <tr>
-            <th className="px-6 py-4 text-left">Nome</th>
-            <th className="px-6 py-4 text-left">Método</th>
-            <th className="px-6 py-4 text-left">Preço</th>
-            <th className="px-6 py-4 text-left">Prazo</th>
-            <th className="px-6 py-4 text-left">CEP</th>
-            <th className="px-6 py-4 text-right">Ações</th>
-          </tr>
-        </thead>
-
-        {/* BODY */}
-        <tbody>
-          {data.map((s) => (
-            <tr
-              key={s.id}
-              className="
-                border-t border-white/5
-                hover:bg-white/[0.03]
-                transition
-              "
-            >
-              {/* NOME */}
-              <td className="px-6 py-5">
-                <p className="text-white text-sm font-medium">{s.name}</p>
-              </td>
-
-              {/* MÉTODO */}
-              <td className="px-6 py-5">
-                <span className="text-white/60 text-xs uppercase tracking-widest">
-                  {s.method}
-                </span>
-              </td>
-
-              {/* PREÇO */}
-              <td className="px-6 py-5">
-                <span className="text-[var(--gold)] font-medium">
-                  R$ {s.price.toFixed(2)}
-                </span>
-              </td>
-
-              {/* PRAZO */}
-              <td className="px-6 py-5 text-white/70 text-xs">
-                {s.minDays}-{s.maxDays} dias
-              </td>
-
-              {/* CEP */}
-              <td className="px-6 py-5 text-white/50 text-xs">
-                {s.cepPrefix || "Todos os CEPs"}
-              </td>
-
-              {/* AÇÕES */}
-              <td className="px-6 py-5">
-                <div className="flex justify-end gap-2">
-                  <button
-                    onClick={() => onEdit(s)}
-                    className="
-                      px-4 py-2
-                      text-[10px]
-                      uppercase tracking-[0.25em]
-                      border border-white/15
-                      rounded-full
-                      hover:border-[var(--gold)]
-                      hover:text-[var(--gold)]
-                      transition
-                    "
-                  >
-                    Editar
-                  </button>
-
-                  <button
-                    onClick={() => onDelete(s.id)}
-                    className="
-                      px-4 py-2
-                      text-[10px]
-                      uppercase tracking-[0.25em]
-                      border border-white/15
-                      rounded-full
-                      text-red-400
-                      hover:border-red-400
-                      hover:bg-red-400/10
-                      transition
-                    "
-                  >
-                    Excluir
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="card divide-y divide-[var(--line)]">
+      {data.map((s) => (
+        <li key={s.id} className="flex items-center gap-2 py-2.5 pl-4 pr-2 sm:pl-5">
+          <div className="grid min-w-0 flex-1 gap-x-6 gap-y-0.5 text-sm md:grid-cols-[1.4fr_1fr_1fr_1fr] md:items-center">
+            <p className="break-words font-medium">
+              {s.name}
+              <span className="block text-[13px] font-normal text-[var(--muted2)]">{s.method}</span>
+            </p>
+            <p className="font-medium tabular-nums">{money(s.price)}</p>
+            <p className="text-[var(--muted)]">
+              {s.minDays} a {s.maxDays} dias
+            </p>
+            <p className="text-[var(--muted2)]">
+              {s.cepPrefix ? `CEP começando em ${s.cepPrefix}` : "Todos os CEPs"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onEdit(s)}
+            aria-label={`Editar ${s.name}`}
+            title="Editar"
+            className="icon-btn"
+          >
+            <Pencil size={17} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(s)}
+            aria-label={`Excluir ${s.name}`}
+            title="Excluir"
+            className="icon-btn hover:!text-red-300"
+          >
+            <Trash2 size={17} aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

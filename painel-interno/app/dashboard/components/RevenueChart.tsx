@@ -1,127 +1,107 @@
 "use client";
 
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useState } from "react";
+import { money } from "@/lib/commerce";
+import { type Day, PERIODS, type Sales } from "../metrics";
 
-type RevenuePoint = {
-  name: string;
-  value: number;
-};
+const short = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
 
-const data: RevenuePoint[] = [
-  { name: "Jan", value: 400 },
-  { name: "Fev", value: 800 },
-  { name: "Mar", value: 600 },
-  { name: "Abr", value: 1200 },
-  { name: "Mai", value: 900 },
-  { name: "Jun", value: 1500 },
-];
-
-type TooltipProps = {
-  active?: boolean;
-  payload?: Array<{
-    value: number;
-  }>;
-  label?: string;
-};
-
-function CustomTooltip({ active, payload, label }: TooltipProps) {
-  if (!active || !payload?.length) {
-    return null;
-  }
-
+/** Vendas confirmadas do período e o valor de cada dia. */
+export default function RevenueChart({
+  sales,
+  period,
+  onPeriod,
+}: {
+  sales: Sales;
+  period: number;
+  onPeriod: (days: number) => void;
+}) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#111114]/95 px-4 py-3 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-      <p className="text-xs uppercase tracking-[0.25em] text-white/45">{label}</p>
-      <p className="mt-2 text-sm text-white">
-        Receita:{" "}
-        <span className="text-[var(--gold)] font-medium">
-          R$ {payload[0].value}
-        </span>
-      </p>
-    </div>
+    <section aria-label="Vendas do período" className="card p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="section-title">Vendas confirmadas</h2>
+        <div role="group" aria-label="Período" className="flex gap-1.5">
+          {PERIODS.map((option) => (
+            <button
+              key={option.days}
+              type="button"
+              className="chip !px-2.5"
+              aria-pressed={period === option.days}
+              onClick={() => onPeriod(option.days)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-[auto_1fr] sm:items-end">
+        <div>
+          <p data-sales className="text-3xl font-semibold tabular-nums sm:text-4xl">
+            {money(sales.total)}
+          </p>
+          <p className="mt-1 text-sm text-[var(--muted2)]">
+            {sales.orders} {sales.orders === 1 ? "pedido pago" : "pedidos pagos"}
+          </p>
+        </div>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm sm:justify-end">
+          <div>
+            <dt className="text-[var(--muted2)]">Peças no varejo</dt>
+            <dd className="mt-0.5 font-medium tabular-nums">{money(sales.retail)}</dd>
+          </div>
+          <div>
+            <dt className="text-[var(--muted2)]">Peças no atacado</dt>
+            <dd className="mt-0.5 font-medium tabular-nums text-[var(--gold-2)]">
+              {money(sales.wholesale)}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      {sales.days.length > 1 && <Bars days={sales.days} />}
+    </section>
   );
 }
 
-export default function RevenueChart() {
+function Bars({ days }: { days: Day[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const top = Math.max(...days.map((day) => day.total));
+  if (top === 0) {
+    return <p className="mt-8 text-sm text-[var(--muted2)]">Nenhuma venda confirmada no período.</p>;
+  }
+  const current = active === null ? null : days[active];
   return (
-    <div className="bs-glass border border-white/10 rounded-[28px] p-6 md:p-7 shadow-[0_20px_80px_rgba(0,0,0,0.30)]">
-      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-white/50">
-            Receita
-          </p>
-
-          <h3 className="text-2xl font-light mt-2">
-            Evolução de <span className="bs-title">vendas</span>
-          </h3>
-        </div>
-
-        <div className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[11px] uppercase tracking-[0.24em] text-white/55">
-          Últimos 6 meses
-        </div>
-      </div>
-
-      <div className="h-[320px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart
-            data={data}
-            margin={{ top: 10, right: 10, left: -18, bottom: 0 }}
+    <figure className="mt-6">
+      <figcaption aria-live="polite" className="mb-2 h-5 text-[13px] tabular-nums text-[var(--muted)]">
+        {current
+          ? `${short.format(current.date)}: ${money(current.total)} em ${current.orders} ${current.orders === 1 ? "pedido" : "pedidos"}`
+          : `Maior dia: ${money(top)}`}
+      </figcaption>
+      <div
+        className="flex h-32 items-stretch border-b border-[var(--line-2)] sm:h-40"
+        onMouseLeave={() => setActive(null)}
+      >
+        {days.map((day, index) => (
+          <button
+            key={day.key}
+            type="button"
+            tabIndex={-1}
+            aria-label={`${short.format(day.date)}: ${money(day.total)}`}
+            onMouseEnter={() => setActive(index)}
+            onClick={() => setActive(index)}
+            className={`flex min-w-0 flex-1 items-end ${days.length > 40 ? "px-px" : "px-[2px] sm:px-[3px]"}`}
           >
-            <defs>
-              <linearGradient id="blackstoreRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgba(212,175,55,0.35)" />
-                <stop offset="100%" stopColor="rgba(212,175,55,0)" />
-              </linearGradient>
-            </defs>
-
-            <CartesianGrid
-              stroke="rgba(255,255,255,0.06)"
-              strokeDasharray="3 3"
-              vertical={false}
+            <span
+              className={`block w-full rounded-t-[3px] ${active === index ? "bg-[var(--gold-2)]" : "bg-[var(--gold)]"}`}
+              style={{ height: day.total === 0 ? 0 : `max(3px, ${(day.total / top) * 100}%)` }}
             />
-
-            <XAxis
-              dataKey="name"
-              stroke="rgba(255,255,255,0.35)"
-              tickLine={false}
-              axisLine={false}
-              fontSize={12}
-            />
-
-            <YAxis
-              stroke="rgba(255,255,255,0.35)"
-              tickLine={false}
-              axisLine={false}
-              fontSize={12}
-            />
-
-            <Tooltip content={<CustomTooltip />} />
-
-            <Area
-              type="monotone"
-              dataKey="value"
-              stroke="var(--gold)"
-              strokeWidth={2.5}
-              fill="url(#blackstoreRevenueFill)"
-              dot={false}
-              activeDot={{
-                r: 5,
-                stroke: "var(--gold)",
-                strokeWidth: 2,
-                fill: "#0b0b0d",
-              }}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+          </button>
+        ))}
       </div>
-    </div>
+      <div aria-hidden className="mt-2 flex justify-between text-xs tabular-nums text-[var(--muted2)]">
+        <span>{short.format(days[0].date)}</span>
+        <span>{short.format(days[days.length - 1].date)}</span>
+      </div>
+    </figure>
   );
 }

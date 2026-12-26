@@ -50,12 +50,12 @@ export default function SupplyStatusForm({
     <form onSubmit={save} className="mt-2 flex flex-wrap gap-2">
       <select
         aria-label="Situação do fornecimento"
-        className="input !w-auto"
+        className="input sm:!w-auto"
         value={value}
         onChange={(event) => setValue(event.target.value)}
       >
         {(resolving ? (["RESOLVED"] as const) : SUPPLY_STATUS_OPTIONS).map((option) => (
-          <option key={option} value={option} className="text-black">
+          <option key={option} value={option}>
             {SUPPLY_STATUS_LABELS[option]}
           </option>
         ))}
@@ -64,14 +64,14 @@ export default function SupplyStatusForm({
         aria-label="Observação interna"
         placeholder="Observação interna"
         maxLength={500}
-        className="input min-w-0 flex-1"
+        className="input min-w-40 !w-auto flex-1"
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
       <button
         type="submit"
         disabled={saving}
-        className="rounded-full border border-white/25 px-4 py-2 text-sm disabled:opacity-50"
+        className="btn"
       >
         {saving ? "Salvando..." : "Registrar"}
       </button>

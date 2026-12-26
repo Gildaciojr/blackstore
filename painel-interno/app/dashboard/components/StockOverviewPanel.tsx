@@ -1,107 +1,87 @@
 "use client";
 
-type StockProduct = {
-  id: string;
-  name: string;
-  slug: string;
-  stock: number;
-  image: string;
+import Link from "next/link";
+import Thumb from "@/components/ui/Thumb";
+import { freeUnits, LOW_STOCK } from "../products/catalog";
+import type { Product } from "../products/types/types";
+
+export type PendingItem = {
+  size?: string | null;
+  pending: number;
+  product: { id: string; name: string; image: string };
 };
 
-type Props = {
-  products: StockProduct[];
-};
-
-function getStockStatus(stock: number): {
-  label: string;
-  classes: string;
-} {
-  if (stock <= 3) {
-    return {
-      label: "Crítico",
-      classes: "border-red-400/20 bg-red-400/10 text-red-300",
+/** O que precisa chegar do fornecedor e como está o estoque livre. */
+export default function StockOverviewPanel({
+  products,
+  pending,
+}: {
+  products: Product[];
+  pending: PendingItem[] | undefined;
+}) {
+  const groups = new Map<string, { name: string; image: string; size: string; total: number }>();
+  for (const item of pending ?? []) {
+    const key = `${item.product.id}|${item.size ?? ""}`;
+    const group = groups.get(key) ?? {
+      name: item.product.name,
+      image: item.product.image,
+      size: item.size ?? "",
+      total: 0,
     };
+    group.total += item.pending;
+    groups.set(key, group);
   }
+  const top = [...groups.entries()].sort((a, b) => b[1].total - a[1].total).slice(0, 5);
 
-  if (stock <= 8) {
-    return {
-      label: "Baixo",
-      classes: "border-amber-400/20 bg-amber-400/10 text-amber-300",
-    };
-  }
-
-  return {
-    label: "Ok",
-    classes: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
-  };
-}
-
-export default function StockOverviewPanel({ products }: Props) {
-  const lowStockProducts = [...products]
-    .sort((a, b) => a.stock - b.stock)
-    .slice(0, 5);
+  const active = products.filter((product) => product.active !== false);
+  const none = active.filter((product) => freeUnits(product) === 0).length;
+  const low = active.filter((product) => {
+    const free = freeUnits(product);
+    return free > 0 && free <= LOW_STOCK;
+  }).length;
 
   return (
-    <div className="bs-glass border border-white/10 rounded-[28px] p-6 md:p-7 shadow-[0_20px_80px_rgba(0,0,0,0.30)]">
-      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-white/50">
-            Estoque
-          </p>
-
-          <h3 className="text-2xl font-light mt-2">
-            Atenção ao <span className="bs-title">estoque</span>
-          </h3>
-        </div>
-
-        <div className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[11px] uppercase tracking-[0.24em] text-white/55">
-          Monitoramento rápido
-        </div>
+    <section aria-label="Estoque e fornecimento" className="card overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+        <h2 className="section-title">Peças a encomendar</h2>
+        <Link href="/dashboard/supply" className="btn btn-quiet -mr-3 !text-[var(--gold)]">
+          Fornecimento
+        </Link>
       </div>
-
-      <div className="space-y-4">
-        {lowStockProducts.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-5 text-center text-white/45">
-            Nenhum produto disponível para monitoramento.
-          </div>
-        ) : (
-          lowStockProducts.map((product) => {
-            const stockStatus = getStockStatus(product.stock);
-
-            return (
-              <div
-                key={product.id}
-                className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-4 transition hover:bg-white/[0.05]"
-              >
-                <div className="h-14 w-14 overflow-hidden rounded-xl border border-white/10 bg-black/20 shrink-0">
-                  <img
-                    src={`${process.env.NEXT_PUBLIC_API_URL}${product.image}`}
-                    alt={product.name}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-white">{product.name}</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-white/35">
-                    {product.slug}
-                  </p>
-                </div>
-
-                <div className="flex flex-col items-end gap-2">
-                  <span className="text-sm text-white">{product.stock} un.</span>
-
-                  <span
-                    className={`inline-flex rounded-full border px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] ${stockStatus.classes}`}
-                  >
-                    {stockStatus.label}
-                  </span>
-                </div>
-              </div>
-            );
-          })
-        )}
+      {top.length === 0 ? (
+        <p className="px-4 pb-4 pt-2 text-sm text-[var(--muted2)] sm:px-6">
+          {pending ? "Nenhuma peça vendida está pendente." : "Sem leitura do fornecimento agora."}
+        </p>
+      ) : (
+        <ul className="mt-2 divide-y divide-[var(--line)] border-t border-[var(--line)]">
+          {top.map(([key, group]) => (
+            <li key={key} className="flex items-center gap-3 px-4 py-2.5 sm:px-6">
+              <Thumb src={group.image} size={96} className="h-11 w-10" />
+              <span className="min-w-0 flex-1 truncate text-sm">{group.name}</span>
+              <span className="text-sm text-[var(--muted2)]">{group.size || "Único"}</span>
+              <span className="w-8 text-right text-sm font-semibold tabular-nums text-amber-300">
+                {group.total}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid grid-cols-2 border-t border-[var(--line)] text-sm">
+        <Link
+          href="/dashboard/products?situacao=ativo&estoque=baixo"
+          className="px-4 py-3.5 transition-colors hover:bg-white/[.03] sm:px-6"
+        >
+          <strong className="tabular-nums">{low}</strong>{" "}
+          <span className="text-[var(--muted)]">com estoque baixo</span>
+        </Link>
+        <Link
+          href="/dashboard/products?situacao=ativo&estoque=sem"
+          className="border-l border-[var(--line)] px-4 py-3.5 transition-colors hover:bg-white/[.03] sm:px-6"
+        >
+          <strong className="tabular-nums">{none}</strong>{" "}
+          <span className="text-[var(--muted)]">sem estoque livre</span>
+        </Link>
       </div>
-    </div>
+    </section>
   );
 }

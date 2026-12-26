@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { MessageCircle } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
+import { notify } from "@/components/ui/feedback";
+import { ChannelBadge, StatusBadge } from "@/components/ui/OrderBadges";
+import Thumb from "@/components/ui/Thumb";
 import { apiFetch } from "@/lib/api";
+import { CHANNEL_LABELS } from "@/lib/commerce";
+import { customerWhatsAppLink } from "@/lib/whatsapp";
 import { nextStatusOptions, orderStatusLabel } from "../status";
 import { Order } from "../types/types";
 import { soldSizeLabel } from "../items";
@@ -21,43 +28,31 @@ function formatCurrency(value: number) {
   });
 }
 
-function statusBadge(status: string) {
-  const base =
-    "px-3 py-1 text-xs rounded-full uppercase tracking-wider";
-
-  switch (status) {
-    case "pending":
-      return `${base} bg-yellow-400/10 text-yellow-400`;
-
-    case "processing":
-      return `${base} bg-blue-400/10 text-blue-400`;
-
-    case "paid":
-      return `${base} bg-green-400/10 text-green-400`;
-
-    case "shipped":
-      return `${base} bg-purple-400/10 text-purple-400`;
-
-    case "delivered":
-      return `${base} bg-emerald-400/10 text-emerald-400`;
-
-    case "canceled":
-    case "cancelled":
-      return `${base} bg-red-400/10 text-red-400`;
-
-    default:
-      return `${base} bg-white/10 text-white`;
-  }
+/** Quadro com rótulo e valor, no lugar de linhas soltas. */
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="card p-4 sm:p-5">
+      <h3 className="section-title mb-3">{title}</h3>
+      {children}
+    </section>
+  );
 }
 
-function resolveImage(url: string) {
-  if (!url) return "";
-
-  if (url.startsWith("/images")) return url;
-  if (url.startsWith("http")) return url;
-
-  return `${process.env.NEXT_PUBLIC_API_URL}${url}`;
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 py-1 text-sm">
+      <dt className="shrink-0 text-[var(--muted2)]">{label}</dt>
+      <dd className="min-w-0 break-words text-right">{children}</dd>
+    </div>
+  );
 }
+
+const PAYMENT_STATUS: Record<string, string> = {
+  processing: "Processando",
+  pending: "Aguardando",
+  paid: "Confirmado",
+  failed: "Recusado ou encerrado",
+};
 
 export default function OrderDetails({
   order,
@@ -84,318 +79,143 @@ export default function OrderDetails({
       });
 
       await onUpdated();
-      onClose();
+      notify(`Pedido marcado como ${orderStatusLabel(status).toLowerCase()}.`);
     } catch (error) {
-      // Recarregar a lista aqui fecharia a janela e esconderia o aviso.
       setStatusError(
-        `${error instanceof Error ? error.message : "Não foi possível atualizar o status."} Feche e reabra o pedido para ver o status atual.`,
+        error instanceof Error ? error.message : "Não foi possível atualizar o status.",
       );
+      // A janela passa a mostrar o status que está valendo.
+      await onUpdated();
     } finally {
       setSaving(false);
     }
   }
 
+  const link = customerWhatsAppLink(order.customer, order.id);
+  const address = order.address;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center px-3 sm:px-6 py-4">
-
-      <div
-        className="
-        w-full
-        max-w-5xl
-        max-h-[90vh]
-        overflow-y-auto
-        bs-glass
-        border border-white/10
-        bg-[#0b0b0d]
-        p-4 sm:p-6 md:p-8 lg:p-10
-        rounded-2xl
-        shadow-[0_20px_80px_rgba(0,0,0,0.6)]
-        "
-      >
-
-        {/* HEADER */}
-
-        <div className="flex items-start justify-between gap-4 mb-8 sm:mb-10">
-
-          <div className="space-y-2 min-w-0">
-
-            <p className="text-[10px] sm:text-xs uppercase tracking-[0.3em] sm:tracking-[0.35em] text-white/40">
-              Pedido
-            </p>
-
-            <h2 className="text-2xl sm:text-3xl font-light break-words">
-              #{order.id.slice(0, 8)}
-            </h2>
-
-            <p className="text-xs sm:text-sm text-white/50">
-              Criado em{" "}
-              {new Date(order.createdAt).toLocaleDateString("pt-BR", {
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-              })}
-            </p>
-
-          </div>
-
-          <button
-            onClick={onClose}
-            className="
-            w-9
-            h-9
-            sm:w-10
-            sm:h-10
-            shrink-0
-            flex
-            items-center
-            justify-center
-            rounded-full
-            border border-white/10
-            hover:border-[var(--gold)]
-            hover:text-[var(--gold)]
-            transition
-            "
-          >
-            ✕
-          </button>
-
-        </div>
-
-        {/* STATUS */}
-
-        <div className="mb-8 sm:mb-10">
-          <span className={statusBadge(order.status)}>
-            {orderStatusLabel(order.status)}
-          </span>
-        </div>
-
-        {/* CLIENTE + ENTREGA */}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8 mb-8 sm:mb-10">
-
-          <div className="border border-white/10 rounded-xl p-4 sm:p-6">
-
-            <h3 className="text-base sm:text-lg mb-4">Cliente</h3>
-
-            <p className="break-words">
+    <Dialog
+      open
+      onClose={onClose}
+      width="sm:max-w-5xl"
+      title={
+        <span className="flex flex-wrap items-center gap-2.5">
+          Pedido #{order.id.slice(0, 8)}
+          <StatusBadge status={order.status} />
+          <ChannelBadge channel={order.channel} />
+        </span>
+      }
+      description={new Date(order.createdAt).toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })}
+    >
+      <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Panel title="Cliente">
+            <p className="break-words text-sm font-medium">
               {order.customer.name} {order.customer.surname}
             </p>
-
-            <p className="text-white/70 mt-2 break-words">
-              {order.customer.email}
-            </p>
-
-            <p className="text-white/70 mt-2 break-words">
-              {order.customer.phone || "Sem telefone"}
-            </p>
-
-            <p className="text-white/70 mt-2 break-words">
-              CPF: {order.customer.cpf || "Não informado"}
-            </p>
-
-          </div>
-
-          <div className="border border-white/10 rounded-xl p-4 sm:p-6">
-
-            <h3 className="text-base sm:text-lg mb-4">Entrega</h3>
-
-            {order.address ? (
-              <>
-                <p className="break-words">
-                  {order.address.street}, {order.address.number}
-                </p>
-
-                {order.address.complement && (
-                  <p className="mt-2 break-words">
-                    {order.address.complement}
-                  </p>
-                )}
-
-                <p className="mt-2 break-words">
-                  {order.address.district} - {order.address.city}/
-                  {order.address.state}
-                </p>
-
-                <p className="mt-2 break-words">
-                  CEP {order.address.zipCode}
-                </p>
-              </>
-            ) : (
-              <p className="text-white/60">
-                Endereço não informado
-              </p>
+            <dl className="mt-1">
+              <Row label="E-mail">{order.customer.email}</Row>
+              <Row label="Telefone">{order.customer.phone || "Sem telefone"}</Row>
+              <Row label="CPF">{order.customer.cpf || "Não informado"}</Row>
+            </dl>
+            {link && (
+              <a href={link} target="_blank" rel="noopener noreferrer" className="btn mt-3">
+                <MessageCircle size={16} aria-hidden />
+                WhatsApp
+              </a>
             )}
+          </Panel>
 
-          </div>
-
+          <Panel title="Entrega">
+            {address ? (
+              <address className="break-words text-sm not-italic leading-relaxed">
+                {address.name && <span className="block font-medium">{address.name}</span>}
+                {address.street}, {address.number}
+                {address.complement && ` · ${address.complement}`}
+                <br />
+                {address.district} · {address.city}/{address.state}
+                <br />
+                CEP {address.zipCode}
+              </address>
+            ) : (
+              <p className="text-sm text-[var(--muted2)]">Endereço não informado</p>
+            )}
+            <dl className="mt-3 border-t border-[var(--line)] pt-2">
+              <Row label="Frete">{order.shippingName || order.shippingMethod || "-"}</Row>
+              {order.shippingName && order.shippingMethod && (
+                <Row label="Método">{order.shippingMethod}</Row>
+              )}
+              <Row label="Prazo">{order.shippingDeadline || "-"}</Row>
+              <Row label="Valor">{formatCurrency(order.shippingPrice)}</Row>
+            </dl>
+          </Panel>
         </div>
 
-{/* PAGAMENTO + FRETE */}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8 mb-8 sm:mb-10">
-
-          <div className="border border-white/10 rounded-xl p-4 sm:p-6">
-
-            <h3 className="text-base sm:text-lg mb-4">Pagamento</h3>
-
-            {order.payment ? (
-              <>
-                <p className="break-words">Método: {order.payment.method}</p>
-
-                <p className="mt-2 break-words">
-                  Status: {order.payment.status}
-                </p>
-
-                <p className="mt-2 break-words">
-                  Valor: {formatCurrency(order.payment.amount)}
-                </p>
-
-                {order.payment.providerId && (
-                  <p className="mt-2 break-words text-[10px] text-white/50">
-                    ID PagBank: {order.payment.providerId}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-white/60">
-                Pagamento não iniciado
-              </p>
-            )}
-
-          </div>
-
-          <div className="border border-white/10 rounded-xl p-4 sm:p-6">
-
-            <h3 className="text-base sm:text-lg mb-4">Frete</h3>
-
-            <p className="break-words">Nome: {order.shippingName || "-"}</p>
-
-            <p className="mt-2 break-words">
-              Método: {order.shippingMethod || "-"}
-            </p>
-
-            <p className="mt-2 break-words">
-              Prazo: {order.shippingDeadline || "-"}
-            </p>
-
-            <p className="mt-2 break-words">
-              Valor: {formatCurrency(order.shippingPrice)}
-            </p>
-
-          </div>
-
-        </div>
-
-        {/* ITENS */}
-
-        <div className="border border-white/10 rounded-xl p-4 sm:p-6 mb-8 sm:mb-10">
-
-          <h3 className="text-base sm:text-lg mb-6">Itens do pedido</h3>
-
-          <div className="space-y-5">
-
+        <Panel title="Itens do pedido">
+          <ul className="divide-y divide-[var(--line)]">
             {order.items.map((item) => (
-
-              <div
-                key={item.id}
-                className="
-                flex
-                flex-col
-                sm:flex-row
-                sm:items-center
-                sm:justify-between
-                gap-4
-                border-b border-white/10
-                pb-4
-                "
-              >
-
-                <div className="flex items-center gap-4 min-w-0">
-
-                  <img
-                    src={resolveImage(item.product.image)}
-                    alt={item.product.name}
-                    className="w-14 h-14 rounded object-cover shrink-0"
-                  />
-
-                  <div className="min-w-0">
-
-                    <p className="break-words">{item.product.name}</p>
-
+              <li key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <Thumb src={item.product.image} alt={item.product.name} size={96} className="h-16 w-14" />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="break-words font-medium">{item.product.name}</p>
+                  <p className="mt-0.5 text-[var(--muted)]">
                     {soldSizeLabel(item) && (
-                      <p className="text-sm mt-1 text-[var(--gold)]">
-                        Tamanho: {soldSizeLabel(item)}
-                      </p>
+                      <span className="text-[var(--gold-2)]">Tamanho: {soldSizeLabel(item)} · </span>
                     )}
-
-                    {item.variantId && (
-                      <p className="text-xs text-white/40 mt-1 break-all">
-                        Variação: {item.variantId.slice(0, 8)}
-                      </p>
-                    )}
-
-                    <p className="text-sm text-white/50 mt-1">
-                      Quantidade: {item.quantity}
-                    </p>
-
-                  </div>
-
-                </div>
-
-                <div className="text-left sm:text-right shrink-0">
-
-                  <p>
-                    {formatCurrency(item.price)}
+                    {item.quantity} × {formatCurrency(item.price)}
                   </p>
-
-                  <p className="text-sm text-white/50 mt-1">
-                    Total: {formatCurrency(item.price * item.quantity)}
+                  <p className="mt-0.5 break-all text-xs text-[var(--muted2)]">
+                    {CHANNEL_LABELS[item.channel ?? "RETAIL"]}
+                    {item.variantId && ` · variação ${item.variantId.slice(0, 8)}`}
                   </p>
-
                 </div>
-
-              </div>
-
+                <p className="shrink-0 text-sm font-medium tabular-nums">
+                  {formatCurrency(item.price * item.quantity)}
+                </p>
+              </li>
             ))}
-
-          </div>
-
-        </div>
+          </ul>
+        </Panel>
 
         <OrderPreparation key={`prep-${order.id}`} order={order} onChanged={onUpdated} />
 
-        {/* RESUMO */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <Panel title="Pagamento">
+            {order.payment ? (
+              <dl>
+                <Row label="Método">{order.payment.method}</Row>
+                <Row label="Situação">
+                  {PAYMENT_STATUS[order.payment.status] ?? order.payment.status}
+                </Row>
+                <Row label="Valor">{formatCurrency(order.payment.amount)}</Row>
+                {order.payment.providerId && (
+                  <Row label="ID PagBank">
+                    <span className="break-all text-xs">{order.payment.providerId}</span>
+                  </Row>
+                )}
+              </dl>
+            ) : (
+              <p className="text-sm text-[var(--muted2)]">Pagamento não iniciado</p>
+            )}
+          </Panel>
 
-        <div className="border border-white/10 rounded-xl p-4 sm:p-6 mb-8 sm:mb-10">
-
-          <h3 className="text-base sm:text-lg mb-4">
-            Resumo financeiro
-          </h3>
-
-          <div className="space-y-3">
-
-            <div className="flex justify-between gap-4">
-              <span>Subtotal</span>
-              <span className="text-right">{formatCurrency(order.subtotal)}</span>
-            </div>
-
-            <div className="flex justify-between gap-4">
-              <span>Frete</span>
-              <span className="text-right">{formatCurrency(order.shippingPrice)}</span>
-            </div>
-
-            <div className="flex justify-between text-base sm:text-lg pt-4 border-t border-white/10 gap-4">
-
-              <span>Total</span>
-
-              <span className="text-[var(--gold)] font-semibold text-right">
-                {formatCurrency(order.total)}
-              </span>
-
-            </div>
-
-          </div>
-
+          <Panel title="Resumo financeiro">
+            <dl>
+              <Row label="Subtotal">{formatCurrency(order.subtotal)}</Row>
+              <Row label="Frete">{formatCurrency(order.shippingPrice)}</Row>
+              <div className="mt-2 flex justify-between border-t border-[var(--line)] pt-3 font-semibold">
+                <dt>Total</dt>
+                <dd className="tabular-nums text-[var(--gold-2)]">{formatCurrency(order.total)}</dd>
+              </div>
+            </dl>
+          </Panel>
         </div>
 
         <TrackingPanel
@@ -403,37 +223,27 @@ export default function OrderDetails({
           order={order}
           onSaved={async () => {
             await onUpdated();
-            onClose();
+            notify("Rastreio salvo.");
           }}
         />
 
-        {/* STATUS ACTION */}
-
-        <div className="border border-white/10 rounded-xl p-4 sm:p-6">
-
-          <h3 className="text-base sm:text-lg mb-4">
-            Atualizar status
-          </h3>
-
-          <div className="flex flex-wrap gap-2 sm:gap-3">
-
+        <Panel title="Atualizar status">
+          <div className="flex flex-wrap gap-2">
             {statusOptions.map((status) => (
-
               <button
                 key={status}
+                type="button"
                 onClick={() => void handleStatusChange(status)}
                 disabled={saving}
-                className="px-3 sm:px-4 py-2 border rounded-full text-xs sm:text-sm transition border-white/20 hover:border-white disabled:opacity-50"
+                className="btn"
               >
                 Marcar como {orderStatusLabel(status)}
               </button>
-
             ))}
-
           </div>
 
           {!statusOptions.length && (
-            <p className="text-sm text-white/50">
+            <p className="text-sm text-[var(--muted2)]">
               {order.payment?.status === "paid"
                 ? "Não há mudança de status disponível para este pedido."
                 : "Pagamento não confirmado: o pedido não pode ser preparado nem enviado."}
@@ -441,14 +251,12 @@ export default function OrderDetails({
           )}
 
           {statusError && (
-            <p role="alert" className="mt-3 text-sm text-red-400">
+            <p role="alert" className="field-error">
               {statusError}
             </p>
           )}
-
-        </div>
-
+        </Panel>
       </div>
-    </div>
+    </Dialog>
   );
 }

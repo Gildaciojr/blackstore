@@ -58,9 +58,9 @@ export default function RecoveryPanel({ customerId }: { customerId: string }) {
   }
 
   return (
-    <div className="mb-10 border border-white/10 p-6">
-      <h3 className="mb-2 text-lg">Recuperação de acesso</h3>
-      <p className="mb-4 text-sm text-white/70">
+    <div className="card p-4 sm:p-5">
+      <h3 className="section-title mb-2">Recuperação de acesso</h3>
+      <p className="mb-4 text-sm text-[var(--muted)]">
         O link só é emitido com o código de recuperação que o cliente gerou. Nome, CPF, telefone,
         e-mail ou número de pedido não comprovam identidade. Envie o link somente pelo canal em que
         o código foi recebido e nunca peça a senha.
@@ -81,10 +81,10 @@ export default function RecoveryPanel({ customerId }: { customerId: string }) {
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setCode(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-white/20 bg-black px-3 py-2 font-mono text-base outline-none focus:border-[var(--gold)]"
+              className="input mt-1.5 font-mono"
             />
           </label>
-          <button type="submit" disabled={busy || !code.trim()} className="min-h-11 border border-white/20 px-4 disabled:opacity-50">
+          <button type="submit" disabled={busy || !code.trim()} className="btn">
             {busy ? "Verificando..." : "Emitir link"}
           </button>
         </form>
@@ -112,7 +112,7 @@ export default function RecoveryPanel({ customerId }: { customerId: string }) {
                 setMessage("Selecione o link e copie.");
               }
             }}
-            className="mt-3 min-h-11 border border-white/20 px-4 text-sm"
+            className="btn mt-3"
           >
             Copiar link
           </button>
@@ -125,7 +125,7 @@ export default function RecoveryPanel({ customerId }: { customerId: string }) {
       )}
 
       {status && status.history.length > 0 && (
-        <ul className="mt-4 space-y-1 text-sm text-white/70">
+        <ul className="mt-4 space-y-1 text-sm text-[var(--muted)]">
           {status.history.map((item) => (
             <li key={item.id}>
               {new Date(item.createdAt).toLocaleString("pt-BR")}: {ACTIONS[item.action] ?? item.action} ({item.actor})

@@ -1,6 +1,6 @@
 export const ORDER_STATUS_LABELS: Record<string, string> = {
-  pending: "Pendente",
-  processing: "Processando",
+  pending: "Aguardando pagamento",
+  processing: "Em preparação",
   paid: "Pago",
   shipped: "Enviado",
   delivered: "Entregue",
