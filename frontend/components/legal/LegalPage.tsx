@@ -38,6 +38,7 @@ export default function LegalPage({
   intro,
   sections,
   subject,
+  updated = LEGAL_UPDATED,
 }: {
   path: string;
   eyebrow: string;
@@ -46,6 +47,8 @@ export default function LegalPage({
   sections: LegalSection[];
   /** Assunto já preenchido no WhatsApp e no e-mail. */
   subject: string;
+  /** Quando só esta página mudou depois da última revisão geral. */
+  updated?: { iso: string; label: string };
 }) {
   return (
     <article className="w-full max-w-3xl mx-auto px-5 sm:px-8 py-10 md:py-16">
@@ -54,7 +57,7 @@ export default function LegalPage({
         <h1 className="text-4xl md:text-5xl text-white text-balance">{title}</h1>
         <div className="mt-5 space-y-3 text-[15px] md:text-base text-white/75">{intro}</div>
         <p className="mt-5 text-xs text-white/60">
-          Atualizado em <time dateTime={LEGAL_UPDATED.iso}>{LEGAL_UPDATED.label}</time>
+          Atualizado em <time dateTime={updated.iso}>{updated.label}</time>
         </p>
       </header>
 

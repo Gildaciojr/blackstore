@@ -5,6 +5,7 @@ import { parseProduct, type Product } from "@/lib/parseProduct";
 import { parseCategories, parseHome, type HomeResponse } from "@/lib/homeData";
 import { pickLooks } from "@/lib/looks";
 import { imageSize, readHead, uploadUrl } from "@/lib/imageSize";
+import { parseGallery } from "@/lib/community";
 import { parseCommerceRules, type CommerceRules } from "@/lib/commerce";
 
 export type CatalogProduct = Product;
@@ -111,11 +112,13 @@ async function heroShapes(home: HomeResponse | null): Promise<Record<string, boo
 }
 
 export async function getHomePage() {
-  const [home, categories, products] = await Promise.all([
+  const [home, categories, products, community] = await Promise.all([
     read("/home", true),
     read("/categories", true),
     // Fotos das categorias e looks, estes com preço: sem cache.
     readProducts(true),
+    // Sem cache: uma foto retirada não pode reaparecer.
+    read("/community", true),
   ]);
 
   // Uma foto por categoria; só o endereço da imagem vai para o navegador.
@@ -133,6 +136,7 @@ export async function getHomePage() {
     covers,
     heroShapes: await heroShapes(parsedHome),
     home: parsedHome,
+    gallery: community.status === "ok" ? parseGallery(community.data) : null,
     categories: categories.status === "ok" ? parseCategories(categories.data) : [],
   };
 }

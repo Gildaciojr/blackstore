@@ -23,6 +23,7 @@ const sections: LegalSection[] = [
           <li><strong>Pagamentos:</strong> forma, situação e identificadores da transação; no cartão, nome impresso, número de parcelas, bandeira e 4 últimos dígitos; no PIX, o código de cobrança.</li>
           <li><strong>Acesso e recuperação de senha:</strong> a senha e os códigos de recuperação são guardados apenas como resumos criptográficos (hash).</li>
           <li><strong>Avaliações:</strong> nota e comentário de compras entregues. Publicamente aparece apenas o seu primeiro nome.</li>
+          <li><strong>Comunidade:</strong> a foto que você decide enviar, a peça e o pedido ligados a ela, a data e a versão da autorização e, se você permitir, o seu primeiro nome. Removemos da foto os dados gravados pela câmera, como a localização.</li>
           <li><strong>Atendimento:</strong> o que você nos envia por WhatsApp ou e-mail.</li>
           <li><strong>Dados técnicos:</strong> endereço IP e informações da conexão, usados para segurança e para limitar tentativas na recuperação de senha.</li>
         </ul>
@@ -43,6 +44,7 @@ const sections: LegalSection[] = [
         <li><strong>Obrigação legal ou regulatória</strong> (art. 7º, II): registros fiscais, contábeis e de consumo.</li>
         <li><strong>Exercício regular de direitos</strong> (art. 7º, VI): comprovar transações e responder a reclamações e disputas.</li>
         <li><strong>Legítimo interesse</strong> (art. 7º, IX): proteger contas, prevenir abusos e exibir avaliações de compras verificadas.</li>
+        <li><strong>Consentimento</strong> (art. 7º, I): publicar sua foto somente na Comunidade do site, depois da aprovação da loja. Participar é opcional, as fotos devem mostrar apenas pessoas adultas que autorizaram a publicação, e você pode retirar a autorização depois. Ela não vale para anúncios pagos, redes sociais ou campanhas externas.</li>
       </ul>
     ),
   },
@@ -105,11 +107,20 @@ const sections: LegalSection[] = [
     title: "Por quanto tempo guardamos",
     icon: Clock,
     content: (
-      <p>
-        Os dados de conta e de pedidos são mantidos para atender você e cumprir prazos legais fiscais,
-        de consumo e de defesa em processos. Hoje a loja não faz exclusão nem anonimização automática
-        desses dados: pedidos de exclusão são analisados um a um pelo canal de privacidade.
-      </p>
+      <>
+        <p>
+          Os dados de conta e de pedidos são mantidos para atender você e cumprir prazos legais fiscais,
+          de consumo e de defesa em processos. Hoje a loja não faz exclusão nem anonimização automática
+          desses dados: pedidos de exclusão são analisados um a um pelo canal de privacidade.
+        </p>
+        <p>
+          Você pode retirar uma foto da Comunidade quando quiser, em Minha conta &gt; Meus looks. Ela
+          deixa de ser exibida na loja e os arquivos são apagados do sistema; o registro da autorização
+          e da retirada é mantido. Fotos recusadas ou retiradas pela loja são apagadas do sistema depois
+          de 30 dias. Cópias de segurança podem conter a foto por mais tempo, e não controlamos cópias
+          feitas por outras pessoas enquanto ela esteve pública.
+        </p>
+      </>
     ),
   },
   {
@@ -169,6 +180,7 @@ export default function PrivacyPage() {
       intro={<p>Explicamos aqui, de forma direta, quais dados a loja Blackstore trata e por quê.</p>}
       sections={sections}
       subject="Privacidade e dados pessoais"
+      updated={{ iso: "2026-12-27", label: "27 de dezembro de 2026" }}
     />
   );
 }

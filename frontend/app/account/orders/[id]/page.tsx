@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   CalendarDays,
+  Camera,
   CheckCircle2,
   CreditCard,
   MapPin,
@@ -25,6 +26,8 @@ import {
   type OrderEvent,
 } from "@/lib/orderStatus";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useShareableItems } from "@/hooks/useShareableItems";
+import { LOOKS_PATH } from "@/lib/community";
 
 type Product = {
   id: string;
@@ -134,7 +137,7 @@ function getPaymentMethodLabel(payment?: Payment | null) {
 }
 
 export default function OrderPage() {
-  useRequireAuth();
+  const user = useRequireAuth();
   const params = useParams<{ id: string }>();
   const orderId = params.id;
 
@@ -163,6 +166,10 @@ export default function OrderPage() {
 
     void loadOrder();
   }, [orderId]);
+
+  const shareable = useShareableItems(
+    order?.status === "delivered" && order.payment?.status === "paid" ? (user?.id ?? null) : null,
+  );
 
   const totalItems = useMemo(() => {
     if (!order) return 0;
@@ -388,6 +395,16 @@ export default function OrderPage() {
                             {formatCurrency(item.price * item.quantity)}
                           </span>
                         </div>
+                        {shareable.has(item.id) && (
+                          <Link
+                            href={`${LOOKS_PATH}?pedido=${order.id}&item=${item.id}`}
+                            prefetch={false}
+                            className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm text-[var(--gold)] underline underline-offset-4"
+                          >
+                            <Camera size={16} aria-hidden /> Compartilhar meu look
+                            <span className="sr-only">: {item.product?.name}</span>
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </div>

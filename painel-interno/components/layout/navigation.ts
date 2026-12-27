@@ -3,6 +3,7 @@ import {
   ClipboardList,
   Flame,
   FolderTree,
+  Images,
   Layers,
   LayoutDashboard,
   LayoutTemplate,
@@ -56,6 +57,7 @@ export const NAVIGATION: { title: string | null; items: NavEntry[] }[] = [
     items: [
       { href: "/dashboard/home-sections", label: "Curadoria da home", icon: LayoutTemplate },
       { href: "/dashboard/weekly-best-sellers", label: "Mais vendidos", icon: Flame },
+      { href: "/dashboard/community", label: "Comunidade", icon: Images },
     ],
   },
   {

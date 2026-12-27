@@ -14,6 +14,7 @@ import {
   type PointerEvent,
 } from "react";
 import LookPhoto, { type PhotoState } from "@/components/sections/LookPhoto";
+import { reducedMotion, savesData, watchReducedMotion } from "@/lib/device";
 import { brl } from "@/lib/format";
 import type { Look } from "@/lib/looks";
 
@@ -24,24 +25,9 @@ const FADE_MS = 260;
 const SETTLE_MS = 140;
 
 const priceText = (look: Look) => `${look.varies ? "A partir de " : ""}${brl(look.price)}`;
-const REDUCED = "(prefers-reduced-motion: reduce)";
-const reducedMotion = () => window.matchMedia(REDUCED).matches;
-function watchReducedMotion(notify: () => void) {
-  const query = window.matchMedia(REDUCED);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
 
 /** Produto e foto: se a foto do mesmo produto muda, o que se sabia da antiga não vale. */
 const photoKey = (look: Look) => `${look.id}|${look.image}`;
-
-/** Economia de dados ligada ou rede muito lenta: antecipa só o próximo look. */
-function savesData() {
-  const { connection } = navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string };
-  };
-  return connection?.saveData === true || /2g/.test(connection?.effectiveType ?? "");
-}
 
 /**
  * Vitrine editorial. A faixa usa a rolagem nativa com encaixe, então o gesto no celular
@@ -112,6 +98,7 @@ export default function Lookbook({ looks }: { looks: Look[] }) {
   const wanted: number[] = [];
   if (near && count > 0) {
     wanted.push(goal);
+    // Economia de dados ligada ou rede muito lenta: antecipa só o próximo look.
     const reach = frugal || stateOf(goal) === "loading" ? 2 : 3;
     for (let step = 1; step < count && wanted.length < reach; step += 1) {
       if (stateOf(goal + step) !== "failed") wanted.push(goal + step);

@@ -229,6 +229,11 @@ input:focus, button:focus, select:focus{
 .bs-panel-left{ inset: 0 auto 0 0; width: min(20rem, 88vw); height: 100dvh; max-height: 100dvh; padding-top: env(safe-area-inset-top); }
 .bs-panel-top{ inset: 0 0 auto 0; width: min(40rem, 100vw); margin: 0 auto; max-height: min(80dvh, 40rem); padding-top: env(safe-area-inset-top); border-radius: 0 0 1.25rem 1.25rem; }
 .bs-panel-full{ inset: 0; width: 100vw; height: 100dvh; max-height: 100dvh; background: #000; }
+/* Tela cheia no celular; cartão centralizado a partir do tablet. */
+.bs-panel-card{ inset: 0; width: 100vw; height: 100dvh; max-height: 100dvh; padding-top: env(safe-area-inset-top); }
+@media (min-width: 48rem){
+  .bs-panel-card{ width: min(58rem, calc(100vw - 4rem)); height: fit-content; max-height: min(44rem, calc(100dvh - 3rem)); margin: auto; padding-top: 0; border: 1px solid var(--line); border-radius: 1.25rem; }
+}
 }
 
 /* ===== entrada suave ao rolar, sem JavaScript ===== */
@@ -310,6 +315,22 @@ body:has([data-minibag]) footer{ padding-bottom: calc(5.5rem + env(safe-area-ins
 }
 @keyframes bsPhotoWait{ from{ transform: translateX(-100%); } to{ transform: translateX(100%); } }
 
+/* ===== comunidade: fotos das clientes em movimento ===== */
+
+/* As fotos surgem de um lado e somem do outro sem corte: a máscara faz o esmaecer. */
+.bs-wall{
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+/* Cada coluna traz a lista duas vezes: percorrida a metade, a volta não aparece. */
+@keyframes bsWall{ from{ transform: translateY(0); } to{ transform: translateY(-50%); } }
+.bs-wall-column{ animation: bsWall linear infinite; will-change: transform; }
+.bs-wall-column[data-down]{ animation-direction: reverse; }
+.bs-wall:not([data-running]) .bs-wall-column{ animation-play-state: paused; }
+/* As colunas entram em cascata na primeira vez. */
+@keyframes bsWallIn{ from{ opacity: 0; transform: translateY(2.5rem); } to{ opacity: 1; transform: none; } }
+.bs-wall-lane{ animation: bsWallIn .9s ease-out both; }
+
 /* ===== respostas ao toque ===== */
 
 /* Botões e links já têm resposta própria: o clarão cinza do sistema sobra. */
@@ -326,6 +347,7 @@ a, button{ -webkit-tap-highlight-color: transparent; }
 .bs-panel-right[open]{ --from: translateX(2.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
 .bs-panel-left[open]{ --from: translateX(-2.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
 .bs-panel-top[open]{ --from: translateY(-1.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
+.bs-panel-card[open]{ --from: translateY(1.5rem); animation: bsPanel .24s ease-out, bsBackdrop .18s ease-out; }
 .bs-panel::backdrop{ animation: bsBackdrop .24s ease-out; }
 
 /* ===== entrar e criar conta ===== */

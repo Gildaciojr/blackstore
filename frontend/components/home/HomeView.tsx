@@ -6,7 +6,8 @@ import Reveal from "@/components/ui/Reveal";
 import Image from "next/image";
 import Link from "next/link";
 import Lookbook from "@/components/sections/Lookbook";
-import InstagramShowcase from "@/components/sections/InstagramShowcase";
+import CommunitySection from "@/components/community/CommunitySection";
+import type { Gallery } from "@/lib/community";
 import { apiFetch } from "@/lib/api";
 import HomeRecent from "@/components/home/HomeRecent";
 import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
@@ -57,6 +58,7 @@ export default function HomeView({
   renderedAt,
   heroShapes,
   initialLooks,
+  initialGallery,
 }: {
   initialHome: HomeResponse | null;
   categories: Category[];
@@ -66,6 +68,8 @@ export default function HomeView({
   renderedAt: number;
   /** Escolhidos no servidor: só os looks exibidos chegam ao navegador. */
   initialLooks: Look[];
+  /** Fotos aprovadas das clientes; nulo quando a API não respondeu. */
+  initialGallery: Gallery | null;
 }) {
   const [home, setHome] = useState<HomeResponse | null>(initialHome);
   const [looks, setLooks] = useState<Look[]>(initialLooks);
@@ -372,9 +376,7 @@ export default function HomeView({
         </Reveal>
       </section>
 
-      <Reveal>
-        <InstagramShowcase />
-      </Reveal>
+      <CommunitySection initialGallery={initialGallery} reused={reused} />
 
       {/* PROMOÇÃO DA SEMANA */}
       <section id="promocao" className="relative overflow-hidden py-10 md:py-16">

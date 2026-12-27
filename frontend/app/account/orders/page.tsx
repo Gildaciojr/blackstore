@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  Camera,
   CreditCard,
   Package,
   PackageCheck,
@@ -19,6 +20,8 @@ import {
   paymentStatusLabel,
 } from "@/lib/orderStatus";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { useShareableItems } from "@/hooks/useShareableItems";
+import { LOOKS_PATH } from "@/lib/community";
 
 type Product = {
   id: string;
@@ -114,7 +117,7 @@ function getTotalItems(items: OrderItem[]) {
 }
 
 export default function OrdersPage() {
-  useRequireAuth();
+  const user = useRequireAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +149,12 @@ export default function OrdersPage() {
 
     void loadOrders();
   }, []);
+
+  const shareable = useShareableItems(
+    orders.some((order) => order.status === "delivered" && order.payment?.status === "paid")
+      ? (user?.id ?? null)
+      : null,
+  );
 
   const totalOrders = orders.length;
 
@@ -423,6 +432,16 @@ export default function OrdersPage() {
                   Preciso de ajuda com este pedido
                   <span className="sr-only"> #{order.id.slice(0, 8)}</span>
                 </Link>
+                {order.items?.some((item) => shareable.has(item.id)) && (
+                  <Link
+                    href={`${LOOKS_PATH}?pedido=${order.id}`}
+                    prefetch={false}
+                    className="mt-1 ml-3 inline-flex items-center gap-2 px-2 py-2 text-xs text-[var(--gold)] underline underline-offset-4"
+                  >
+                    <Camera size={14} aria-hidden /> Compartilhar meu look
+                    <span className="sr-only"> do pedido #{order.id.slice(0, 8)}</span>
+                  </Link>
+                )}
               </div>
             );
           })}

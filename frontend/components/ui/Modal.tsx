@@ -7,7 +7,7 @@ type Props = {
   title: string;
   onClose: () => void;
   /** Posição e tamanho do painel. */
-  variant: "right" | "left" | "top" | "full";
+  variant: "right" | "left" | "top" | "full" | "card";
   children: React.ReactNode;
 };
 
@@ -16,6 +16,7 @@ const VARIANTS: Record<Props["variant"], string> = {
   left: "bs-panel bs-panel-left",
   top: "bs-panel bs-panel-top",
   full: "bs-panel bs-panel-full",
+  card: "bs-panel bs-panel-card",
 };
 
 /**

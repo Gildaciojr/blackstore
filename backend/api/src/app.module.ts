@@ -22,6 +22,7 @@ import { HomeSectionsModule } from './home-sections/home-sections.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { CollectionsModule } from './collections/collections.module';
+import { CommunityModule } from './community/community.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { CollectionsModule } from './collections/collections.module';
     ReviewsModule,
     CommerceModule,
     CollectionsModule,
+    CommunityModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -112,3 +112,17 @@ export async function apiFetch<T>(
 
   return data;
 }
+
+/** Imagem que só o painel pode ver: o endereço exige a sessão e nada fica em cache. */
+export async function fetchPrivateImage(path: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: { Authorization: `Bearer ${localStorage.getItem("admin_token") ?? ""}` },
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) {
+    if (response.status === 401) window.location.href = "/login";
+    throw new ApiError("Imagem indisponível", response.status);
+  }
+  return response.blob();
+}

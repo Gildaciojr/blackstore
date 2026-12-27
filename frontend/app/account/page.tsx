@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   KeyRound,
   Star, 
+  Camera,
 } from "lucide-react";
 import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
@@ -102,8 +103,14 @@ export default function AccountPage() {
           <Star size={18} className="text-[var(--gold)]" /> Minhas avaliações
         </Link>
         <Link
-          href="/account/profile#recovery-code"
+          href="/account/looks"
           className="flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
+        >
+          <Camera size={18} className="text-[var(--gold)]" /> Meus looks na Comunidade
+        </Link>
+        <Link
+          href="/account/profile#recovery-code"
+          className="sm:col-span-2 flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 text-sm hover:border-[var(--gold)]/50"
         >
           <KeyRound size={18} className="text-[var(--gold)]" /> Código de recuperação
         </Link>

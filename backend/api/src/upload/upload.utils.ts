@@ -41,7 +41,7 @@ export function imageFileFilter(
   callback(new BadRequestException(INVALID_IMAGE_MESSAGE), false);
 }
 
-function detectImageType(header: Buffer) {
+export function detectImageType(header: Buffer) {
   if (header.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
     return 'image/jpeg';
   }

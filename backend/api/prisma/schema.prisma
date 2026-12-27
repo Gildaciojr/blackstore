@@ -108,6 +108,7 @@ model Customer {
   emailRecoveries     EmailRecoveryChallenge[]
   reviews             Review[]
   cartOperations      CartOperation[]
+  communityPhotos     CommunityPhoto[]
 }
 
 /// Autorização temporária e de uso único para definir uma nova senha.
@@ -389,6 +390,7 @@ model OrderItem {
   allocatedQuantity Int?
   supplyStatus      String?
   supplyEvents      SupplyEvent[]
+  communityPhotos   CommunityPhoto[]
 
   orderId String
   order   Order  @relation(fields: [orderId], references: [id])
@@ -615,4 +617,78 @@ model CartOperation {
   createdAt  DateTime @default(now())
 
   @@id([customerId, id])
+}
+
+enum CommunityPhotoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REMOVED
+}
+
+/// Linha única (id = 1). Desligada, a seção e as fotos deixam de ser públicas.
+model CommunitySettings {
+  id        Int      @id @default(1)
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// Foto enviada por uma cliente. Produto e pedido vêm do item comprado.
+model CommunityPhoto {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  orderItemId  String
+  orderItem    OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  /// Repete o item enquanto a foto está pendente ou publicada: no máximo uma por item.
+  activeItemId String?   @unique
+
+  /// Gerada pelo aparelho: repetir um envio já gravado não cria outra foto.
+  submissionKey String @db.Uuid
+
+  status CommunityPhotoStatus @default(PENDING)
+
+  /// Nome autorizado para exibição. Vazio publica de forma anônima.
+  publicName String?
+
+  consentVersion   String
+  consentAt        DateTime
+  consentRevokedAt DateTime?
+
+  width  Int
+  height Int
+
+  featured Boolean @default(false)
+  position Int     @default(0)
+
+  rejectionReason String?
+  moderationNote  String?
+  moderatedBy     String?
+  moderatedAt     DateTime?
+
+  publishedAt DateTime?
+  removedAt   DateTime?
+  /// "customer" ou "admin".
+  removedBy   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  files CommunityPhotoFile[]
+
+  @@unique([customerId, submissionKey])
+  @@index([orderItemId])
+  @@index([status, featured, position])
+  @@index([status, createdAt])
+}
+
+/// Versões reprocessadas da foto. Ficam no banco para nunca passar por pasta pública.
+model CommunityPhotoFile {
+  photoId String
+  photo   CommunityPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  variant String
+  bytes   Bytes
+
+  @@id([photoId, variant])
 }

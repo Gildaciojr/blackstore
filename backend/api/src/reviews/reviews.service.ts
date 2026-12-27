@@ -12,7 +12,7 @@ const PUBLIC_LIMIT = 50;
 const MIN_NOTE = 10;
 
 /** Compra verificada: pedido do próprio cliente, pago e entregue. */
-const verifiedOrder = (customerId: string) =>
+export const verifiedOrder = (customerId: string) =>
   ({
     customerId,
     status: 'delivered',
