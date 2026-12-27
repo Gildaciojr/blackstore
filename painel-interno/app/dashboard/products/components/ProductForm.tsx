@@ -24,11 +24,14 @@ import {
   sizesOf,
   validate,
 } from "../draft";
+import { type Collection, COLLECTIONS, membership, sameIds } from "../collections";
 import { isUnknown } from "../outcome";
-import { handoff, LIST_PATH, listHref } from "../session";
+import { type CollectionChange, handoff, LIST_PATH, listHref } from "../session";
 import type { Category, Product } from "../types/types";
+import CollectionField from "./CollectionField";
 import PhotoManager from "./PhotoManager";
 import SizeGrid from "./SizeGrid";
+import { readCollections, useCollectionSave } from "./useCollectionSave";
 import { PRODUCTS, saveMessage, useProductSave } from "./useProductSave";
 
 function Section({
@@ -82,7 +85,12 @@ export default function ProductForm({ product }: { product: Product | null }) {
     };
   }, []);
   const [errors, setErrors] = useState<DraftErrors>({});
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(carried?.failure ?? null);
+  /** O aviso fica no fim do formulário: quem salvou do começo é levado até ele. */
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failure) notice.current?.scrollIntoView({ block: "center" });
+  }, [failure]);
   const [uploading, setUploading] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -91,9 +99,18 @@ export default function ProductForm({ product }: { product: Product | null }) {
 
   const categories = useResource<Category[]>("/categories");
   const rules = useResource<CommerceRules>("/commerce");
-  const { save, saving } = useProductSave();
+  const collections = useResource<Collection[]>(COLLECTIONS);
+  /** Vazio enquanto ninguém tocar nas coleções: a tela mostra a situação atual. */
+  const [picked, setPicked] = useState<CollectionChange | null>(carried?.collections ?? null);
+  const { save, saving: savingProduct } = useProductSave();
+  const { saveMembership, saving: savingCollections } = useCollectionSave();
+  const [submitting, setSubmitting] = useState(false);
+  const saving = submitting || savingProduct || savingCollections;
 
-  const dirty = !leaving && isDirty(draft, saved ? draftFrom(saved) : emptyDraft());
+  const current = membership(collections.data ?? [], saved?.id);
+  const productDirty = isDirty(draft, saved ? draftFrom(saved) : emptyDraft());
+  const collectionsDirty = picked !== null && !sameIds(picked.base, picked.ids);
+  const dirty = !leaving && (productDirty || collectionsDirty);
 
   // Uma leitura mais nova só entra na tela se nada foi digitado. Com edição em curso, a base
   // continua a de quando a tela abriu e a API recusa o que tiver mudado nesse meio tempo.
@@ -120,7 +137,8 @@ export default function ProductForm({ product }: { product: Product | null }) {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (saving || uploading) return;
-    const found = validate(draft, saved);
+    // Mudar só as coleções não envia nem confere nenhum outro campo.
+    const found = !saved || productDirty ? validate(draft, saved) : {};
     setErrors(found);
     setFailure(null);
     if (Object.keys(found).length > 0) {
@@ -137,24 +155,63 @@ export default function ProductForm({ product }: { product: Product | null }) {
       notify("Nada mudou neste produto.");
       return;
     }
+    setSubmitting(true);
     try {
+      await submit();
+    } catch (error) {
+      setFailure(saveMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  /** Produto e coleções são gravações separadas: a falha de uma não esconde a outra. */
+  async function submit() {
+    let stored = saved;
+    let checked = false;
+    if (!saved || productDirty) {
       const result = await save(draft, saved);
       if (!result) return;
-      const { product: stored, recovered } = result;
-      const checked = recovered ? "A resposta se perdeu, mas conferimos: " : "";
+      stored = result.product;
+      checked = result.recovered;
       if (saved) {
         setSaved(stored);
         setDraft(draftFrom(stored));
-        notify(checked ? `${checked}as alterações estão salvas.` : "Alterações salvas.");
-        return;
       }
-      setLeaving(true);
-      notify(`${checked}${stored.name} foi cadastrado.`);
-      // Quem já saiu desta tela não é puxado de volta.
-      if (mounted.current) router.replace(`${LIST_PATH}/${stored.id}`);
-    } catch (error) {
-      setFailure(saveMessage(error));
     }
+    if (!stored) return;
+
+    let problem: string | null = null;
+    if (picked && collectionsDirty) {
+      try {
+        const result = await saveMembership(stored.id, picked.base, picked.ids);
+        if (!result) return;
+        checked = checked || result.recovered;
+        setPicked(null);
+      } catch (error) {
+        const reason = saveMessage(error);
+        if (saved && !productDirty) problem = reason;
+        else {
+          problem = `${saved ? "As outras alterações foram salvas" : "O produto foi cadastrado"}, mas falta conferir as coleções. ${reason}`;
+        }
+      }
+    }
+
+    const prefix = checked ? "A resposta se perdeu, mas conferimos: " : "";
+    if (saved) {
+      if (problem) setFailure(problem);
+      else notify(prefix ? `${prefix}as alterações estão salvas.` : "Alterações salvas.");
+      return;
+    }
+    setLeaving(true);
+    if (!problem) notify(`${prefix}${stored.name} foi cadastrado.`);
+    else notify(problem, false);
+    // Quem já saiu desta tela não é puxado de volta.
+    if (!mounted.current) return;
+    if (problem && picked) {
+      handoff.current = { saved: stored, draft: draftFrom(stored), collections: picked, failure: problem };
+    }
+    router.replace(`${LIST_PATH}/${stored.id}`);
   }
 
   async function reload() {
@@ -170,12 +227,13 @@ export default function ProductForm({ product }: { product: Product | null }) {
       return;
     }
     try {
-      const list = await apiFetch<Product[]>(PRODUCTS);
+      const [list] = await Promise.all([apiFetch<Product[]>(PRODUCTS), readCollections()]);
       updateResource<Product[]>(PRODUCTS, () => list);
       const fresh = list.find((item) => item.id === saved.id);
       if (!fresh) throw new Error("O produto não existe mais.");
       setSaved(fresh);
       setDraft(draftFrom(fresh));
+      setPicked(null);
       setErrors({});
       setFailure(null);
     } catch (error) {
@@ -464,6 +522,16 @@ export default function ProductForm({ product }: { product: Product | null }) {
         </div>
 
         <div className="min-w-0 space-y-5 2xl:sticky 2xl:top-6">
+          <Section title="Coleções">
+            <CollectionField
+              collections={collections.data}
+              error={collections.error}
+              selected={picked?.ids ?? current}
+              onChange={(ids) => setPicked({ base: picked?.base ?? current, ids })}
+              onRetry={() => void collections.refresh()}
+            />
+          </Section>
+
           <Section title="Configurações comerciais">
             <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-1">
               <Switch
@@ -501,6 +569,7 @@ export default function ProductForm({ product }: { product: Product | null }) {
 
       {failure && (
         <div
+          ref={notice}
           role="alert"
           className="flex flex-col gap-3 rounded-xl border border-red-400/40 bg-red-400/10 p-4 text-sm sm:flex-row sm:items-center"
         >
@@ -537,6 +606,7 @@ export default function ProductForm({ product }: { product: Product | null }) {
             disabled={saving}
             onClick={() => {
               setDraft(draftFrom(saved));
+              setPicked(null);
               setErrors({});
               setFailure(null);
             }}

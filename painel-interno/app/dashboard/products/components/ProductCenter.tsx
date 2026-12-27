@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Plus, Shirt, Tags, X } from "lucide-react";
+import { Layers, Plus, Shirt, Tags, X } from "lucide-react";
 import { ask, notify, notifyError } from "@/components/ui/feedback";
 import PageHeader from "@/components/ui/PageHeader";
 import Pagination from "@/components/ui/Pagination";
@@ -22,6 +22,7 @@ import {
   useSelection,
 } from "../session";
 import type { Category, Product } from "../types/types";
+import { COLLECTIONS_PATH } from "../collections";
 import { isUnknown } from "../outcome";
 import { BULK_PRICES_ENABLED } from "../features";
 import ProductFilters from "./ProductFilters";
@@ -126,16 +127,22 @@ export default function ProductCenter() {
       <PageHeader
         title="Produtos"
         actions={
-          <Link
-            href={`${LIST_PATH}/new`}
-            onClick={() =>
-              rememberPlace({ search: writeFilters(filters), y: window.scrollY, id: null })
-            }
-            className="btn btn-primary"
-          >
-            <Plus size={17} aria-hidden />
-            Novo produto
-          </Link>
+          <>
+            <Link href={COLLECTIONS_PATH} className="btn">
+              <Layers size={17} aria-hidden />
+              Coleções
+            </Link>
+            <Link
+              href={`${LIST_PATH}/new`}
+              onClick={() =>
+                rememberPlace({ search: writeFilters(filters), y: window.scrollY, id: null })
+              }
+              className="btn btn-primary"
+            >
+              <Plus size={17} aria-hidden />
+              Novo produto
+            </Link>
+          </>
         }
       />
 

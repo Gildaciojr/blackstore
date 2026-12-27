@@ -14,10 +14,19 @@ export const toggleSelection = (id: string) =>
     ids: ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
   }));
 
-/** O que foi digitado na edição rápida segue para a edição completa. */
-export const handoff: { current: { saved: Product; draft: ProductDraft } | null } = {
-  current: null,
+/** Mudança nas coleções de um produto: a situação lida e a desejada. */
+export type CollectionChange = { base: string[]; ids: string[] };
+
+type Handoff = {
+  saved: Product;
+  draft: ProductDraft;
+  /** Cadastro gravado cujas coleções não entraram: seguem marcadas para salvar de novo. */
+  collections?: CollectionChange;
+  failure?: string;
 };
+
+/** O que foi digitado na edição rápida segue para a edição completa. */
+export const handoff: { current: Handoff | null } = { current: null };
 
 const KEY = "bs_products_list";
 export const LIST_PATH = "/dashboard/products";

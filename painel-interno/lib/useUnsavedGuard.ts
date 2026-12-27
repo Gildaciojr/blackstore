@@ -4,19 +4,19 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ask } from "@/components/ui/feedback";
 
-const question = (saving: boolean) =>
+const question = (saving: boolean, where: string) =>
   ask(
     saving
       ? {
           title: "Sair durante a gravação?",
           description:
-            "Sair não cancela o envio. O resultado não aparecerá nesta tela: confira o produto depois.",
+            "Sair não cancela o envio. O resultado não aparecerá nesta tela: confira depois.",
           confirmText: "Sair mesmo assim",
           cancelText: "Aguardar",
         }
       : {
           title: "Sair sem salvar?",
-          description: "As alterações feitas neste produto ainda não foram salvas e serão perdidas.",
+          description: `As alterações feitas ${where} ainda não foram salvas e serão perdidas.`,
           confirmText: "Descartar alterações",
           cancelText: "Continuar editando",
         },
@@ -26,7 +26,7 @@ const question = (saving: boolean) =>
  * Impede a perda de uma edição: links do painel, botão voltar, recarregar e fechar a aba
  * passam por uma confirmação enquanto houver algo por salvar.
  */
-export function useUnsavedGuard(dirty: boolean, saving = false) {
+export function useUnsavedGuard(dirty: boolean, saving = false, where = "neste produto") {
   const router = useRouter();
   const state = useRef({ dirty, saving, barrier: false, leaving: false });
 
@@ -56,7 +56,7 @@ export function useUnsavedGuard(dirty: boolean, saving = false) {
       event.preventDefault();
       event.stopPropagation();
       const target = `${link.pathname}${link.search}`;
-      void question(current.saving).then((leave) => {
+      void question(current.saving, where).then((leave) => {
         if (!leave) return;
         current.leaving = true;
         router.push(target);
@@ -72,7 +72,7 @@ export function useUnsavedGuard(dirty: boolean, saving = false) {
         return;
       }
       window.history.pushState(window.history.state, "", window.location.href);
-      void question(current.saving).then((leave) => {
+      void question(current.saving, where).then((leave) => {
         if (!leave) return;
         current.leaving = true;
         window.history.go(-2);
@@ -87,5 +87,5 @@ export function useUnsavedGuard(dirty: boolean, saving = false) {
       window.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPop);
     };
-  }, [router]);
+  }, [router, where]);
 }

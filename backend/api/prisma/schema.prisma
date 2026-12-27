@@ -242,6 +242,35 @@ model Product {
   homeSectionItems HomeSectionItem[]
   lookbookItems    LookbookItem[]
   reviews          Review[]
+  collections      CollectionProduct[]
+}
+
+/// Divisão comercial do catálogo, com produtos escolhidos no painel.
+model Collection {
+  id       String @id
+  name     String
+  slug     String @unique
+  position Int
+
+  /// Aumenta a cada gravação; quem partiu de uma leitura antiga é recusado.
+  version   Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt
+
+  products CollectionProduct[]
+}
+
+/// Associação explícita. Removê-la nunca altera o produto.
+model CollectionProduct {
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([collectionId, productId])
+  @@index([productId])
 }
 
 model ProductVariant {

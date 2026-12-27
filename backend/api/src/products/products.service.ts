@@ -50,13 +50,18 @@ export class ProductsService {
         category: true,
         medias: true,
         variants: true,
+        collections: { select: { collection: { select: { slug: true } } } },
       },
       orderBy: {
         createdAt: 'desc',
       },
     });
 
-    return products.map((product) => publicProduct(rules, product));
+    // Só o endereço de cada coleção: é o que o filtro do catálogo usa.
+    return products.map(({ collections, ...product }) => ({
+      ...publicProduct(rules, product),
+      collections: collections.map(({ collection }) => collection.slug),
+    }));
   }
 
   async findBySlug(slug: string) {

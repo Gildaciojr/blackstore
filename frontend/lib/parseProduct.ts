@@ -35,6 +35,8 @@ export type Product = {
   wholesalePrice?: number | null;
   /** Vendido sob encomenda, com prazo de preparação. */
   madeToOrder?: boolean;
+  /** Endereços das coleções comerciais em que a peça aparece. */
+  collections?: string[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -185,5 +187,9 @@ export function parseProduct(value: unknown): Product | null {
     variants,
     ...(isPrice(value.wholesalePrice) ? { wholesalePrice: value.wholesalePrice } : {}),
     ...(value.madeToOrder === true ? { madeToOrder: true } : {}),
+    // Só organiza a navegação: ausente ou malformado não tira a peça do catálogo.
+    ...(Array.isArray(value.collections)
+      ? { collections: value.collections.filter(isText) }
+      : {}),
   };
 }

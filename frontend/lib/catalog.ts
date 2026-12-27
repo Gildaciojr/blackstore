@@ -1,10 +1,13 @@
 /** Filtros e ordenação do catálogo, refletidos no endereço da página. */
+import { findCollection } from "@/lib/collections";
 
 export type CatalogSort = "relevancia" | "menor-preco" | "maior-preco" | "novidades";
 
 export type CatalogFilters = {
   query: string;
   category: string;
+  /** Endereço da coleção comercial escolhida; vazio mostra todas as peças. */
+  collection: string;
   size: string;
   price: string;
   sort: CatalogSort;
@@ -20,6 +23,7 @@ export type CatalogItem = {
   stock: number;
   categoryId: string;
   createdAt?: string;
+  collections?: string[];
   variants?: { size: string; stock: number }[];
 };
 
@@ -72,6 +76,8 @@ export function parseFilters(
   return {
     query: params.get("q") ?? "",
     category: params.get("categoria") ?? fromFooter?.slug ?? "all",
+    // Coleção desconhecida no endereço não esconde o catálogo.
+    collection: findCollection(params.get("colecao"))?.slug ?? "",
     size: params.get("tamanho") ?? "",
     price: params.get("preco") ?? "",
     sort: SORTS.some((option) => option.value === sort) ? (sort as CatalogSort) : "relevancia",
@@ -85,6 +91,7 @@ export function toSearch(filters: CatalogFilters) {
   if (filters.query) params.set("q", filters.query);
   if (filters.bestSellers) params.set("filter", "mais-vendidos");
   if (filters.category !== "all") params.set("categoria", filters.category);
+  if (filters.collection) params.set("colecao", filters.collection);
   if (filters.size) params.set("tamanho", filters.size);
   if (filters.price) params.set("preco", filters.price);
   if (filters.sort !== "relevancia") params.set("ordem", filters.sort);
@@ -105,6 +112,7 @@ export function applyFilters<T extends CatalogItem>(
 
   const matches = items.filter((item) => {
     if (filters.category !== "all" && item.categoryId !== categoryId) return false;
+    if (filters.collection && !item.collections?.includes(filters.collection)) return false;
     if (filters.bestSellers && !bestSellerIds.includes(item.id)) return false;
     const text = normalizeText(`${item.name} ${item.description ?? ""}`);
     if (!words.every((word) => text.includes(word))) return false;

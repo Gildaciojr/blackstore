@@ -21,6 +21,7 @@ import { WeeklyBestSellersModule } from './weekly-best-sellers/weekly-best-selle
 import { HomeSectionsModule } from './home-sections/home-sections.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { CommerceModule } from './commerce/commerce.module';
+import { CollectionsModule } from './collections/collections.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { CommerceModule } from './commerce/commerce.module';
     HomeSectionsModule,
     ReviewsModule,
     CommerceModule,
+    CollectionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

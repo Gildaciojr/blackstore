@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import ProductCard from "@/components/ui/ProductCard";
 import Reveal from "@/components/ui/Reveal";
 import ProductQuickView, {
   Product as QuickProduct,
 } from "@/components/ui/ProductQuickView";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useFreshOnReuse } from "@/hooks/useFreshOnReuse";
 import { useCommerce } from "@/store/commerce";
@@ -18,6 +18,7 @@ import PreparationNotice from "@/components/commerce/PreparationNotice";
 import MiniBag from "@/components/commerce/MiniBag";
 import Link from "next/link";
 import { parseProduct } from "@/lib/parseProduct";
+import { COLLECTIONS, findCollection } from "@/lib/collections";
 import { parseBestSellerIds, parseCategories } from "@/lib/homeData";
 import {
   applyFilters,
@@ -63,6 +64,7 @@ type Product = {
   createdAt?: string;
   wholesalePrice?: number | null;
   madeToOrder?: boolean;
+  collections?: string[];
 };
 
 type Category = {
@@ -139,9 +141,26 @@ function CatalogPage({
     window.history.replaceState(null, "", `${basePath}${toSearch({ ...filters, ...changes })}`);
   }
 
-  function clearFilters() {
-    window.history.replaceState(null, "", basePath);
+  // Trocar de coleção é navegar: o botão voltar desfaz a escolha.
+  function navigate(changes: Partial<CatalogFilters>) {
+    window.history.pushState(null, "", `${basePath}${toSearch({ ...filters, ...changes })}`);
   }
+
+  function clearFilters() {
+    if (filters.collection) window.history.pushState(null, "", basePath);
+    else window.history.replaceState(null, "", basePath);
+  }
+
+  const collection = findCollection(filters.collection);
+  const collectionStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // No celular, a coleção ativa pode estar fora da parte visível da faixa.
+    const strip = collectionStrip.current;
+    const active = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!strip || !active) return;
+    const start = active.offsetLeft - strip.offsetLeft;
+    strip.scrollTo({ left: start - (strip.clientWidth - active.offsetWidth) / 2 });
+  }, [filters.collection]);
 
   const [selectedProduct, setSelectedProduct] = useState<QuickProduct | null>(
     null,
@@ -201,6 +220,13 @@ function CatalogPage({
   const offered = wholesale ? products.filter(soldWholesale) : products;
   const filtered = applyFilters(offered, filters, categories, bestSellerIds);
   const hasFilters = toSearch(filters) !== "";
+  const onlyCollection = hasFilters && toSearch({ ...filters, collection: "" }) === "";
+  // No celular estes controles ficam recolhidos; o botão avisa que há algum em uso.
+  const hiddenFilters =
+    filters.size !== "" ||
+    filters.price !== "" ||
+    filters.sort !== "relevancia" ||
+    filters.onlyAvailable;
 
   return (
     <div className="pt-4 md:pt-8 pb-24 bg-[#0b0b0d] min-h-screen">
@@ -280,18 +306,24 @@ function CatalogPage({
 
         {/* TOOLBAR */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-8 overflow-hidden">
-          <div className="order-last md:order-none text-xs text-white/60 whitespace-nowrap shrink-0">
+          <div role="status" className="order-last md:order-none text-xs text-white/60 whitespace-nowrap shrink-0">
             {status === "ready"
-              ? `${filtered.length} ${filtered.length === 1 ? "produto" : "produtos"}`
+              ? `${filtered.length} ${filtered.length === 1 ? "produto" : "produtos"}${
+                  collection ? ` em ${collection.name}` : ""
+                }`
               : "\u00a0"}
           </div>
 
           {/* CATEGORIAS COM SCROLL HORIZONTAL NATIVO */}
           <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide snap-x w-full md:w-auto">
             <button
-              onClick={() => update({ category: "all", bestSellers: false })}
+              onClick={() =>
+                filters.collection
+                  ? navigate({ category: "all", bestSellers: false, collection: "" })
+                  : update({ category: "all", bestSellers: false })
+              }
               className={`min-h-11 px-5 rounded-full border whitespace-nowrap snap-start transition text-xs md:text-sm ${
-                filters.category === "all" && !filters.bestSellers
+                filters.category === "all" && !filters.bestSellers && !collection
                   ? "bg-[var(--gold)] border-[var(--gold)] text-black font-semibold"
                   : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10"
               }`}
@@ -315,20 +347,52 @@ function CatalogPage({
           </div>
         </div>
 
-        {/* FILTROS E ORDENAÇÃO */}
-        <button
-          type="button"
-          aria-expanded={showFilters}
-          aria-controls="catalog-filters"
-          onClick={() => setShowFilters((value) => !value)}
-          className="bs-btn bs-btn-secondary -mt-4 mb-4 w-full md:hidden"
-        >
-          <SlidersHorizontal size={16} />
-          Filtrar e ordenar
-        </button>
+        {/* COLEÇÕES, FILTROS E ORDENAÇÃO: uma fileira só no computador */}
+        <div className="-mt-4 mb-8 md:-mt-6 md:mb-10 md:flex md:flex-wrap md:items-center md:gap-3">
+        <div className="flex items-center gap-2 md:contents">
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            aria-controls="catalog-filters"
+            aria-label="Filtrar e ordenar"
+            onClick={() => setShowFilters((value) => !value)}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-xs text-white/90 md:hidden ${
+              hiddenFilters ? "border-[var(--gold)]" : "border-white/20"
+            }`}
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+            Filtrar
+          </button>
+          <div
+            ref={collectionStrip}
+            role="group"
+            aria-label="Coleções"
+            className="-mr-4 flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain py-1 pl-0.5 pr-4 scrollbar-hide md:mr-0 md:flex-wrap md:overflow-visible md:p-0"
+          >
+            {COLLECTIONS.map(({ slug, name }) => {
+              const active = filters.collection === slug;
+              return (
+                <button
+                  key={slug}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => navigate({ collection: active ? "" : slug })}
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs transition-colors md:text-sm ${
+                    active
+                      ? "border-[var(--gold)] bg-[var(--gold)] font-semibold text-black"
+                      : "border-white/15 bg-black text-white/80 hover:border-[var(--gold)] hover:text-white"
+                  }`}
+                >
+                  {name}
+                  {active && <X size={14} aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div
           id="catalog-filters"
-          className={`${showFilters ? "grid" : "hidden"} mb-8 grid-cols-1 min-[360px]:grid-cols-2 gap-3 md:-mt-6 md:mb-10 md:flex md:flex-wrap md:items-center`}
+          className={`${showFilters ? "grid" : "hidden"} mt-3 grid-cols-1 min-[360px]:grid-cols-2 gap-3 md:contents`}
         >
           {filters.bestSellers && (
             <p className="min-[360px]:col-span-2 text-sm text-[var(--gold)]">Mostrando os mais vendidos</p>
@@ -392,6 +456,7 @@ function CatalogPage({
             </button>
           )}
         </div>
+        </div>
 
         {status === "loading" && (
           <p role="status" className="py-20 text-center text-sm text-white/60">
@@ -422,13 +487,28 @@ function CatalogPage({
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <Search size={48} className="text-white/20 mb-4" />
             <p className="text-white/65 text-sm md:text-base">
-              Nenhum produto encontrado para esta busca ou categoria.
+              {collection
+                ? onlyCollection
+                  ? `Ainda não há produtos em ${collection.name}.`
+                  : `Nenhum produto de ${collection.name} com estes filtros.`
+                : "Nenhum produto encontrado para esta busca ou categoria."}
             </p>
+            {collection && !onlyCollection && (
+              <button
+                type="button"
+                onClick={() =>
+                  update({ ...parseFilters(new URLSearchParams(), []), collection: collection.slug })
+                }
+                className="mt-6 min-h-11 rounded-full bg-[var(--gold)] px-6 text-xs font-semibold uppercase tracking-widest text-black"
+              >
+                Ver toda a coleção
+              </button>
+            )}
             <button
               onClick={clearFilters}
-              className="mt-6 px-6 py-2 text-xs tracking-widest uppercase border border-white/20 rounded-full hover:bg-white/5 transition"
+              className="mt-6 min-h-11 px-6 py-2 text-xs tracking-widest uppercase border border-white/20 rounded-full hover:bg-white/5 transition"
             >
-              Limpar Filtros
+              {collection ? "Ver todos os produtos" : "Limpar Filtros"}
             </button>
           </div>
         )}
