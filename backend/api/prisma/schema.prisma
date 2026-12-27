@@ -244,6 +244,7 @@ model Product {
   lookbookItems    LookbookItem[]
   reviews          Review[]
   collections      CollectionProduct[]
+  communityPhotos  CommunityPhoto[]
 }
 
 /// Divisão comercial do catálogo, com produtos escolhidos no painel.
@@ -633,28 +634,49 @@ model CommunitySettings {
   updatedAt DateTime @default(now()) @updatedAt
 }
 
-/// Foto enviada por uma cliente. Produto e pedido vêm do item comprado.
+enum CommunityPhotoOrigin {
+  CUSTOMER
+  ADMIN
+}
+
+/// Foto da Comunidade. Enviada por uma cliente, produto e pedido vêm do item comprado;
+/// adicionada pela administração, não tem cliente nem compra, e o produto é opcional.
 model CommunityPhoto {
-  id         String   @id @default(uuid())
-  customerId String
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  id         String               @id @default(uuid())
+  origin     CommunityPhotoOrigin @default(CUSTOMER)
+  /// Cliente, item e autorização são obrigatórios na origem CUSTOMER (regra no banco).
+  customerId String?
+  customer   Customer?            @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  orderItemId  String
-  orderItem    OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  orderItemId  String?
+  orderItem    OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   /// Repete o item enquanto a foto está pendente ou publicada: no máximo uma por item.
-  activeItemId String?   @unique
+  activeItemId String?    @unique
 
-  /// Gerada pelo aparelho: repetir um envio já gravado não cria outra foto.
+  /// Só na origem ADMIN: na outra, o produto é o do item comprado.
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  /// Gerada pelo aparelho: repetir um envio já gravado não cria outra foto. Na origem ADMIN,
+  /// a unicidade vem de um índice parcial criado na migration.
   submissionKey String @db.Uuid
 
   status CommunityPhotoStatus @default(PENDING)
 
   /// Nome autorizado para exibição. Vazio publica de forma anônima.
   publicName String?
+  /// Usuário do Instagram, sem o @. Só existe com a confirmação da administração.
+  instagram  String?
 
-  consentVersion   String
-  consentAt        DateTime
+  /// Autorização dada pela própria cliente, na conta dela.
+  consentVersion   String?
+  consentAt        DateTime?
   consentRevokedAt DateTime?
+
+  /// Confirmação feita pela administração de que tem a autorização da pessoa fotografada.
+  adminConsentVersion String?
+  adminConsentAt      DateTime?
+  adminConsentBy      String?
 
   width  Int
   height Int
@@ -679,6 +701,7 @@ model CommunityPhoto {
 
   @@unique([customerId, submissionKey])
   @@index([orderItemId])
+  @@index([productId])
   @@index([status, featured, position])
   @@index([status, createdAt])
 }

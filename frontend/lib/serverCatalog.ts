@@ -5,7 +5,7 @@ import { parseProduct, type Product } from "@/lib/parseProduct";
 import { parseCategories, parseHome, type HomeResponse } from "@/lib/homeData";
 import { pickLooks } from "@/lib/looks";
 import { imageSize, readHead, uploadUrl } from "@/lib/imageSize";
-import { parseGallery } from "@/lib/community";
+import { GALLERY_PATH, parseGallery } from "@/lib/community";
 import { parseCommerceRules, type CommerceRules } from "@/lib/commerce";
 
 export type CatalogProduct = Product;
@@ -118,7 +118,7 @@ export async function getHomePage() {
     // Fotos das categorias e looks, estes com preço: sem cache.
     readProducts(true),
     // Sem cache: uma foto retirada não pode reaparecer.
-    read("/community", true),
+    read(GALLERY_PATH, true),
   ]);
 
   // Uma foto por categoria; só o endereço da imagem vai para o navegador.

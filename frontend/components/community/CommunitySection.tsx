@@ -9,6 +9,7 @@ import { useGalleryRefresh } from "@/hooks/useGalleryRefresh";
 import { useNearViewport } from "@/hooks/useNearViewport";
 import { apiFetch } from "@/lib/api";
 import {
+  GALLERY_PATH,
   LOOKS_PATH,
   parseGallery,
   photoAlt,
@@ -43,7 +44,7 @@ export default function CommunitySection({
   const stale = initialGallery === null || reused;
   const refresh = useCallback(
     () =>
-      apiFetch<unknown>("/community")
+      apiFetch<unknown>(GALLERY_PATH)
         .then((data) =>
           setGallery((current) => {
             const next = parseGallery(data);

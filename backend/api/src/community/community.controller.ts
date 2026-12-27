@@ -20,6 +20,7 @@ import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
 import { CurrentCustomer } from '../auth/current-customer.decorator';
 import { CustomerJwtGuard, type AuthenticatedCustomer } from '../auth/customer-jwt.guard';
+import { GALLERY_VERSION } from './community.gallery';
 import { isPhotoVariant, MAX_PHOTO_BYTES } from './community.rules';
 import { CommunityService } from './community.service';
 import { MyItemsDto, MyPhotosDto, SubmitPhotoDto } from './dto/community.dto';
@@ -32,8 +33,10 @@ export class CommunityController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  gallery() {
-    return this.community.gallery();
+  gallery(@Query('v') version?: string) {
+    return version === GALLERY_VERSION
+      ? this.community.gallery()
+      : this.community.verifiedGallery();
   }
 
   /**

@@ -21,7 +21,7 @@ import {
 } from '../../test/support/disposable-database';
 import { CommunityAdminService } from './community-admin.service';
 import { CommunityModule } from './community.module';
-import { CONSENT, MAX_PHOTO_BYTES, MAX_STORED_PHOTOS } from './community.rules';
+import { ADMIN_CONSENT, CONSENT, MAX_PHOTO_BYTES, MAX_STORED_PHOTOS } from './community.rules';
 
 const suite = process.env.TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -42,7 +42,13 @@ type PhotoBody = {
 };
 type GalleryBody = {
   enabled: boolean;
-  photos: { id: string; author: string | null; product: { name: string; slug: string | null } }[];
+  photos: {
+    id: string;
+    author: string | null;
+    instagram: string | null;
+    verified: boolean;
+    product: { name: string; slug: string | null } | null;
+  }[];
 };
 type Listing = { total: number; items: { id: string; featured: boolean; verified: boolean }[] };
 
@@ -130,7 +136,7 @@ suite('Comunidade com PostgreSQL real', () => {
     return photo;
   };
   const gallery = async () =>
-    (await request(server()).get('/community').expect(200)).body as GalleryBody;
+    (await request(server()).get('/community?v=2').expect(200)).body as GalleryBody;
   const mine = async (customerId: string) =>
     (
       await request(server())
@@ -238,7 +244,7 @@ suite('Comunidade com PostgreSQL real', () => {
         consentRevokedAt: null,
         publishedAt: null,
       });
-      expect(Date.now() - row.consentAt.getTime()).toBeLessThan(10_000);
+      expect(Date.now() - (row.consentAt?.getTime() ?? 0)).toBeLessThan(10_000);
       expect(row.files.map(({ variant }) => variant).sort()).toEqual(['large', 'medium', 'small']);
       for (const { bytes } of row.files) {
         const metadata = await sharp(Buffer.from(bytes)).metadata();
@@ -417,7 +423,7 @@ suite('Comunidade com PostgreSQL real', () => {
     it('a galeria não expõe nenhum dado pessoal nem identificador da compra', async () => {
       const { id } = await published();
       const [item] = await prisma.orderItem.findMany({ include: { order: true } });
-      const response = await request(server()).get('/community').expect(200);
+      const response = await request(server()).get('/community?v=2').expect(200);
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.body).toEqual({
         enabled: true,
@@ -428,6 +434,8 @@ suite('Comunidade com PostgreSQL real', () => {
             height: 1200,
             featured: false,
             author: 'Ana',
+            instagram: null,
+            verified: true,
             product: { name: 'Conjunto', slug: 'conjunto' },
           },
         ],
@@ -449,7 +457,7 @@ suite('Comunidade com PostgreSQL real', () => {
       await prisma.product.update({ where: { id: productId }, data: { active: false } });
       expect((await gallery()).photos[0].product).toEqual({ name: 'Conjunto', slug: null });
       await prisma.product.update({ where: { id: productId }, data: { active: true, stock: 0 } });
-      expect((await gallery()).photos[0].product.slug).toBeNull();
+      expect((await gallery()).photos[0].product?.slug).toBeNull();
     });
 
     it('a foto pública exige nova conferência a cada uso e responde 304 sem reenviar', async () => {
@@ -502,7 +510,7 @@ suite('Comunidade com PostgreSQL real', () => {
       // Repetir não muda nada, e o painel não consegue publicar de novo.
       await withdraw(ana).expect(200);
       await moderate(id, { action: 'approve' }).expect(409);
-      await send(ana, row.orderItemId).expect(201);
+      await send(ana, row.orderItemId ?? '').expect(201);
     });
 
     it('apaga também uma foto recusada, sem mudar a situação', async () => {
@@ -864,6 +872,456 @@ suite('Comunidade com PostgreSQL real', () => {
       expect((body as Mine).items.map(({ id }) => id)).toEqual([own]);
       await request(server()).get('/community/mine/photos').expect(401);
       await request(server()).get('/community/mine/items').expect(401);
+    });
+  });
+
+  describe('fotos adicionadas pela administração', () => {
+    type Fields = Partial<{
+      submissionKey: string;
+      consent: string;
+      consentVersion: string;
+      name: string;
+      instagram: string;
+      productId: string;
+      featured: string;
+    }>;
+    const publish = (fields: Fields = {}, file: Buffer | null = jpeg, token = adminToken()) => {
+      const call = request(server())
+        .post('/admin/community/photos')
+        .set('Authorization', token)
+        .field({
+          submissionKey: randomUUID(),
+          consent: 'true',
+          consentVersion: ADMIN_CONSENT.version,
+          featured: 'false',
+          ...fields,
+        });
+      return file ? call.attach('file', file, { filename: 'a.jpg' }) : call;
+    };
+    const added = async (fields: Fields = {}) =>
+      ((await publish(fields).expect(201)).body as { id: string }).id;
+    const edit = (id: string, body: object) =>
+      request(server())
+        .patch(`/admin/community/photos/${id}`)
+        .set('Authorization', adminToken())
+        .send(body);
+    const revoke = (id: string) =>
+      request(server())
+        .post(`/admin/community/photos/${id}/revocation`)
+        .set('Authorization', adminToken());
+    const stored = (id: string) => prisma.communityPhoto.findUniqueOrThrow({ where: { id } });
+    const consentVersion = ADMIN_CONSENT.version;
+
+    it('publica na hora com todos os campos, sem inventar cliente, compra ou selo', async () => {
+      const id = await added({
+        name: '  Ana   Paula ',
+        instagram: '@Ana.Paula_1',
+        productId,
+        featured: 'true',
+      });
+      const [photo] = (await gallery()).photos;
+      expect(photo).toEqual({
+        id,
+        width: 900,
+        height: 1200,
+        featured: true,
+        author: 'Ana Paula',
+        instagram: 'ana.paula_1',
+        verified: false,
+        product: { name: 'Conjunto', slug: 'conjunto' },
+      });
+      expect(await publicStatus(id)).toBe(200);
+      expect(await stored(id)).toMatchObject({
+        origin: 'ADMIN',
+        customerId: null,
+        orderItemId: null,
+        consentVersion: null,
+        consentAt: null,
+        adminConsentVersion: consentVersion,
+        adminConsentBy: process.env.ADMIN_EMAIL ?? 'admin',
+      });
+      expect(await prisma.order.count()).toBe(0);
+      expect(await prisma.customer.count()).toBe(2);
+      const log = await prisma.adminAuditLog.findFirstOrThrow({ where: { targetId: id } });
+      expect(log.action).toBe('community-added');
+      expect(log.details).not.toMatch(/paula/i);
+    });
+
+    it('publica só com a foto, sem nenhum dado inventado, e apaga os metadados', async () => {
+      const id = await added({ name: '  ', instagram: '', productId: '' });
+      expect((await gallery()).photos[0]).toMatchObject({
+        author: null,
+        instagram: null,
+        product: null,
+        verified: false,
+      });
+      const { body } = await request(server())
+        .get(`/community/photos/${id}/large`)
+        .responseType('blob')
+        .expect(200);
+      const metadata = await sharp(body as Buffer).metadata();
+      expect(metadata.format).toBe('webp');
+      expect(metadata.exif).toBeUndefined();
+    });
+
+    it('exige a sessão do painel em todas as rotas novas', async () => {
+      const id = await added();
+      for (const token of ['', 'Bearer x', customerToken(ana)]) {
+        await publish({}, null, token).expect(401);
+        const call = (method: 'patch' | 'post', path: string) =>
+          request(server())
+            [method](`/admin/community/photos/${id}${path}`)
+            .set('Authorization', token)
+            .send({ name: null });
+        await call('patch', '').expect(401);
+        await call('post', '/revocation').expect(401);
+      }
+      expect(await prisma.communityPhoto.count()).toBe(1);
+    });
+
+    it('exige a confirmação vigente, a foto e um produto que exista', async () => {
+      await publish({ consent: 'false' }).expect(400);
+      await publish({ consentVersion: CONSENT.version }).expect(409);
+      await publish({ productId: randomUUID() }).expect(400);
+      await publish({}, null).expect(400);
+      await publish({}, Buffer.from('<svg onload="alert(1)"/>')).expect(415);
+      await publish({}, jpeg.subarray(0, 400)).expect(400);
+      expect(await prisma.communityPhoto.count()).toBe(0);
+    });
+
+    it('recusa endereço, script e texto que não seja nome ou usuário', async () => {
+      for (const instagram of [
+        'https://instagram.com/ana',
+        'instagram.com/ana',
+        'javascript:alert(1)',
+        '<b>ana</b>',
+        'ana paula',
+        '.ana',
+        'ana.',
+        'a..b',
+        '@@ana',
+        'a'.repeat(31),
+      ]) {
+        await publish({ instagram }).expect(400);
+      }
+      for (const name of ['62 99999-0000', 'ana@lab.test', '<script>', 'https://x.com', '123']) {
+        await publish({ name }).expect(400);
+      }
+      for (const name of ['Ana', "Maria d'Ávila", 'Ana-Clara', 'Maria S. Souza', 'Ana P.']) {
+        await added({ name });
+      }
+    });
+
+    it('o mesmo envio, repetido ou simultâneo, publica uma foto só', async () => {
+      const submissionKey = randomUUID();
+      const results = await Promise.all(
+        Array.from({ length: 4 }, () => publish({ submissionKey, name: 'Ana' })),
+      );
+      expect(results.map(({ status }) => status)).toEqual([201, 201, 201, 201]);
+      expect(new Set(results.map(({ body }) => (body as PhotoBody).id)).size).toBe(1);
+      // Dados diferentes na repetição não são descartados em silêncio.
+      await publish({ submissionKey, name: 'Bia' }).expect(409);
+      expect(await prisma.communityPhoto.count()).toBe(1);
+    });
+
+    it('convive com as fotos de clientes na mesma ordem e nas mesmas ações', async () => {
+      const customer = await published();
+      const first = await added();
+      const second = await added();
+      const ids = async () => (await gallery()).photos.map(({ id }) => id);
+      expect(await ids()).toEqual([second, first, customer.id]);
+      const act = (id: string, path: string, method: 'post' | 'patch', body: object) =>
+        request(server())
+          [method](`/admin/community/photos/${id}/${path}`)
+          .set('Authorization', adminToken())
+          .send(body);
+      await act(first, 'move', 'post', { direction: 'down' }).expect(201);
+      expect(await ids()).toEqual([second, customer.id, first]);
+      await act(first, 'featured', 'patch', { featured: true }).expect(200);
+      expect(await ids()).toEqual([first, second, customer.id]);
+      expect((await gallery()).photos.map(({ verified }) => verified)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+
+      await moderate(second, { action: 'remove' }).expect(201);
+      expect(await ids()).toEqual([first, customer.id]);
+      expect(await publicStatus(second)).toBe(404);
+      await moderate(second, { action: 'approve' }).expect(409);
+      // A lista e a área de cada cliente seguem inteiras.
+      expect((await listing('APPROVED')).total).toBe(2);
+      expect((await mine(ana)).photos).toHaveLength(1);
+    });
+
+    it('produto fora de venda some da foto; produto excluído não a derruba', async () => {
+      const id = await added({ productId });
+      await prisma.product.update({ where: { id: productId }, data: { stock: 0 } });
+      expect((await gallery()).photos[0].product).toBeNull();
+      await prisma.product.delete({ where: { id: productId } });
+      expect((await gallery()).photos[0]).toMatchObject({ id, product: null });
+    });
+
+    it('edita os dados; mostrar nome ou Instagram novo exige confirmar de novo', async () => {
+      const id = await added({ name: 'Ana' });
+      await edit(id, { instagram: 'ana.fit' }).expect(400);
+      await edit(id, { name: 'Bia' }).expect(400);
+      await edit(id, { name: 'Bia', consentVersion: 'antigo' }).expect(409);
+      await edit(id, { productId: randomUUID() }).expect(400);
+      await edit(id, { instagram: 'http://x', consentVersion }).expect(400);
+      await edit(id, { name: 'Bia', instagram: '@Bia.Fit', productId, consentVersion }).expect(200);
+      expect((await gallery()).photos[0]).toMatchObject({
+        author: 'Bia',
+        instagram: 'bia.fit',
+        product: { slug: 'conjunto' },
+      });
+      // Apagar não depende de confirmação; campo ausente fica como está.
+      await edit(id, { instagram: null }).expect(200);
+      expect((await gallery()).photos[0]).toMatchObject({ author: 'Bia', instagram: null });
+      await edit(id, { name: '', productId: null }).expect(200);
+      expect((await gallery()).photos[0]).toMatchObject({ author: null, product: null });
+      expect(await prisma.adminAuditLog.count({ where: { action: 'community-edited' } })).toBe(3);
+    });
+
+    it('na foto de cliente, o produto é o da compra e a autorização dela não muda', async () => {
+      const { id } = await published();
+      const before = await stored(id);
+      await edit(id, { productId: null }).expect(400);
+      await edit(id, { name: 'Ana Paula', instagram: 'ana', consentVersion }).expect(200);
+      expect(await stored(id)).toMatchObject({
+        origin: 'CUSTOMER',
+        consentVersion: before.consentVersion,
+        consentAt: before.consentAt,
+        adminConsentVersion: consentVersion,
+      });
+      expect((await gallery()).photos[0]).toMatchObject({ instagram: 'ana', verified: true });
+      // Pendente ainda não foi analisada: primeiro a decisão, depois os dados.
+      const pending = await submitted(bia);
+      await edit(pending.id, { name: null }).expect(409);
+    });
+
+    it('autorização retirada pela cliente: nenhuma ação do painel traz a foto de volta', async () => {
+      const { id } = await published();
+      await edit(id, { instagram: 'ana', consentVersion }).expect(200);
+      await request(server())
+        .delete(`/community/mine/${id}`)
+        .set('Authorization', customerToken(ana))
+        .expect(200);
+      await edit(id, { name: 'Ana', consentVersion }).expect(409);
+      await edit(id, { name: null }).expect(409);
+      await moderate(id, { action: 'approve' }).expect(409);
+      await revoke(id).expect(201);
+      expect(await stored(id)).toMatchObject({
+        status: 'REMOVED',
+        removedBy: 'customer',
+        instagram: null,
+      });
+      expect(await publicStatus(id)).toBe(404);
+      await expect(
+        prisma.communityPhoto.update({
+          where: { id },
+          data: { status: 'APPROVED', activeItemId: (await stored(id)).orderItemId },
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('retirada pedida à loja apaga arquivos e dados, nas duas origens', async () => {
+      const admin = await added({ name: 'Ana', instagram: 'ana', productId });
+      const { id: customer } = await published();
+      for (const id of [admin, customer]) {
+        await revoke(id).expect(201);
+        await revoke(id).expect(201);
+        expect(await publicStatus(id)).toBe(404);
+        expect(await stored(id)).toMatchObject({ status: 'REMOVED', removedBy: 'admin' });
+      }
+      expect(await prisma.communityPhotoFile.count()).toBe(0);
+      expect(await stored(admin)).toMatchObject({ publicName: null, instagram: null });
+      expect(
+        await prisma.adminAuditLog.count({ where: { action: 'community-consent-revoked' } }),
+      ).toBe(2);
+      expect((await mine(ana)).photos[0].revoked).toBe(true);
+      await revoke(randomUUID()).expect(404);
+    });
+
+    it('edição e retirada simultâneas terminam sempre com a foto fora da loja', async () => {
+      for (let round = 0; round < 6; round += 1) {
+        const { id } = await published();
+        const [, edited] = await Promise.all([
+          request(server())
+            .delete(`/community/mine/${id}`)
+            .set('Authorization', customerToken(ana))
+            .expect(200),
+          edit(id, { instagram: 'ana', consentVersion }),
+        ]);
+        expect([200, 409]).toContain(edited.status);
+        expect(await stored(id)).toMatchObject({ status: 'REMOVED', instagram: null });
+        expect(await publicStatus(id)).toBe(404);
+      }
+    });
+
+    it('painel e clientes ao mesmo tempo dividem o mesmo limite, sem travar', async () => {
+      const items = await order(ana, { items: 1 });
+      const other = await order(bia, { items: 1 });
+      const [seed] = await order(bia, { items: 1 });
+      const base = {
+        origin: 'ADMIN' as const,
+        status: 'REMOVED' as const,
+        adminConsentVersion: consentVersion,
+        adminConsentAt: new Date(),
+        adminConsentBy: 'admin',
+        width: 1,
+        height: 1,
+      };
+      const rows = Array.from({ length: MAX_STORED_PHOTOS - 2 }, () => ({
+        ...base,
+        id: randomUUID(),
+        submissionKey: randomUUID(),
+      }));
+      await prisma.communityPhoto.createMany({ data: rows });
+      await prisma.communityPhotoFile.createMany({
+        data: rows.map(({ id }) => ({ photoId: id, variant: 'small', bytes: new Uint8Array(1) })),
+      });
+      const results = await Promise.all([
+        publish(),
+        publish(),
+        send(ana, items[0]),
+        send(bia, other[0]),
+        send(bia, seed),
+      ]);
+      const statuses = results.map(({ status }) => status);
+      expect(statuses.filter((status) => status === 201)).toHaveLength(2);
+      expect(statuses.filter((status) => status === 503)).toHaveLength(3);
+      expect(await prisma.communityPhoto.count({ where: { files: { some: {} } } })).toBe(
+        MAX_STORED_PHOTOS,
+      );
+    });
+
+    it('sem versão, a loja da 10.7 recebe só compras verificadas, no formato dela', async () => {
+      const customer = await published();
+      const id = await added({ name: 'Bia', instagram: 'bia', productId, featured: 'true' });
+      for (const path of ['/community', '/community?v=1', '/community?v=2&v=2']) {
+        const { body } = await request(server()).get(path).expect(200);
+        expect(body).toEqual({
+          enabled: true,
+          photos: [
+            {
+              id: customer.id,
+              width: 900,
+              height: 1200,
+              featured: false,
+              author: 'Ana',
+              product: { name: 'Conjunto', slug: 'conjunto' },
+            },
+          ],
+        });
+      }
+      const { photos } = await gallery();
+      expect(photos.map((photo) => [photo.id, photo.verified])).toEqual([
+        [id, false],
+        [customer.id, true],
+      ]);
+      // As administrativas não ocupam as 24 posições da loja antiga.
+      await fillAdmin(24, true);
+      const { body } = await request(server()).get('/community').expect(200);
+      expect((body as GalleryBody).photos).toHaveLength(1);
+    });
+
+    const fillAdmin = async (count: number, featured: boolean) => {
+      const now = new Date();
+      const rows = Array.from({ length: count }, (_, position) => ({
+        id: randomUUID(),
+        origin: 'ADMIN' as const,
+        status: 'APPROVED' as const,
+        submissionKey: randomUUID(),
+        adminConsentVersion: consentVersion,
+        adminConsentAt: now,
+        adminConsentBy: 'admin',
+        publishedAt: now,
+        publicName: 'Foto',
+        width: 900,
+        height: 1200,
+        featured,
+        position,
+      }));
+      await prisma.communityPhoto.createMany({ data: rows });
+      return rows.map(({ id }) => id);
+    };
+    const show = (id: string, leaving: string | null, token = adminToken()) =>
+      request(server())
+        .post(`/admin/community/photos/${id}/home`)
+        .set('Authorization', token)
+        .send({ leaving });
+    const home = async () =>
+      (
+        (
+          await request(server())
+            .get('/admin/community/summary')
+            .set('Authorization', adminToken())
+            .expect(200)
+        ).body as { home: { limit: number; featured: number; last: { id: string } | null } }
+      ).home;
+
+    it('24 destacadas: avisa que a nova ficou fora e só a mostra quando pedido', async () => {
+      const featured = await fillAdmin(24, true);
+      const last = featured[23];
+      expect(await home()).toEqual({ limit: 24, featured: 24, last: { id: last, name: 'Foto' } });
+      const { body } = await publish().expect(201);
+      const { id, onHome } = body as { id: string; onHome: boolean };
+      expect(onHome).toBe(false);
+      const ids = async () => (await gallery()).photos.map((photo) => photo.id);
+      expect(await ids()).toEqual(featured);
+
+      await show(id, last, customerToken(ana)).expect(401);
+      await show(id, null).expect(409);
+      await show(id, featured[0]).expect(409);
+      expect(await ids()).toEqual(featured);
+      const shown = await show(id, last).expect(201);
+      expect(shown.body).toMatchObject({ onHome: true, featured: true });
+      expect(await ids()).toEqual([id, ...featured.slice(0, 23)]);
+      // Nenhum destaque existente foi desfeito, e repetir não tira mais ninguém.
+      expect(await prisma.communityPhoto.count({ where: { featured: true } })).toBe(25);
+      expect(await stored(last)).toMatchObject({ status: 'APPROVED', featured: true });
+      await show(id, last).expect(201);
+      expect(await ids()).toEqual([id, ...featured.slice(0, 23)]);
+    });
+
+    it('com vaga entre as sem destaque, mostrar não destaca a foto', async () => {
+      const featured = await fillAdmin(3, true);
+      const others = await fillAdmin(25, false);
+      const list = async (page: number) =>
+        (
+          (
+            await request(server())
+              .get(`/admin/community/photos?status=APPROVED&page=${page}`)
+              .set('Authorization', adminToken())
+              .expect(200)
+          ).body as { items: { id: string; onHome: boolean }[] }
+        ).items;
+      expect((await list(1)).every(({ onHome }) => onHome)).toBe(true);
+      const outside = await list(2);
+      expect(outside.map(({ onHome }) => onHome)).toEqual([false, false, false, false]);
+      const target = outside[3].id;
+      expect((await show(target, others[20]).expect(201)).body).toMatchObject({
+        onHome: true,
+        featured: false,
+      });
+      expect((await gallery()).photos.map(({ id }) => id).slice(0, 4)).toEqual([
+        ...featured,
+        target,
+      ]);
+    });
+
+    it('a seleção informada ignora fotos cujo pedido deixou de valer', async () => {
+      await fillAdmin(24, true);
+      const customer = await published();
+      await prisma.communityPhoto.update({ where: { id: customer.id }, data: { featured: true } });
+      expect((await home()).last?.id).not.toBe(customer.id);
+      await prisma.order.updateMany({ data: { status: 'canceled' } });
+      const { last } = await home();
+      await show(customer.id, last?.id ?? null).expect(409);
+      expect((await publish({ featured: 'true' }).expect(201)).body).toMatchObject({
+        onHome: true,
+      });
     });
   });
 });

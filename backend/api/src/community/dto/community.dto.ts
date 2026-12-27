@@ -14,7 +14,13 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { cleanComment } from '../../reviews/reviews.dto';
-import { REJECTION_REASONS, type RejectionReason } from '../community.rules';
+import {
+  INSTAGRAM_USER,
+  MAX_NAME,
+  PERSON_NAME,
+  REJECTION_REASONS,
+  type RejectionReason,
+} from '../community.rules';
 
 /** Campos que acompanham o arquivo. Em formulário com arquivo, tudo chega como texto. */
 export class SubmitPhotoDto {
@@ -66,6 +72,62 @@ export class ModeratePhotoDto {
   note?: string;
 }
 
+/** Campo vazio e ausente são a mesma coisa: sem a informação. */
+const cleanName = (value: unknown) => {
+  const text = cleanComment(value);
+  return typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() || null : text;
+};
+
+/** Aceita com ou sem @. Endereços não são interpretados: a conferência seguinte os recusa. */
+const cleanInstagram = (value: unknown) =>
+  typeof value === 'string' ? value.trim().replace(/^@/, '').toLowerCase() || null : value;
+
+class PhotoDetailsDto {
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => cleanName(value))
+  @MaxLength(MAX_NAME, { message: `O nome pode ter até ${MAX_NAME} letras.` })
+  @Matches(PERSON_NAME, { message: 'Escreva só o nome, sem números, e-mail ou endereço.' })
+  name?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => cleanInstagram(value))
+  @Matches(INSTAGRAM_USER, {
+    message: 'Escreva só o usuário do Instagram, como @nome.sobrenome, sem endereço de site.',
+  })
+  instagram?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsString()
+  @MaxLength(64)
+  productId?: string | null;
+}
+
+/** Foto adicionada pelo painel. Em formulário com arquivo, tudo chega como texto. */
+export class PublishPhotoDto extends PhotoDetailsDto {
+  @IsUUID()
+  submissionKey!: string;
+
+  @Equals('true', { message: 'Confirme que a pessoa fotografada autorizou a publicação.' })
+  consent!: string;
+
+  @IsString()
+  @MaxLength(40)
+  consentVersion!: string;
+
+  @IsIn(['true', 'false'])
+  featured!: string;
+}
+
+/** Campo ausente fica como está; nulo ou vazio apaga a informação. */
+export class EditPhotoDto extends PhotoDetailsDto {
+  /** Versão do texto confirmado. Exigida para incluir ou trocar nome ou Instagram. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  consentVersion?: string;
+}
+
 export class FeaturePhotoDto {
   @IsBoolean()
   featured!: boolean;
@@ -74,6 +136,13 @@ export class FeaturePhotoDto {
 export class MovePhotoDto {
   @IsIn(['up', 'down', 'first'])
   direction!: 'up' | 'down' | 'first';
+}
+
+export class ShowPhotoDto {
+  /** Foto que o painel avisou que sairia da Home; nula quando nenhuma sai. */
+  @ValidateIf((dto: ShowPhotoDto) => dto.leaving !== null)
+  @IsUUID()
+  leaving!: string | null;
 }
 
 export class CommunitySettingsDto {

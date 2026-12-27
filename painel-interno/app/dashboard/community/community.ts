@@ -2,18 +2,28 @@ export type PhotoStatus = "PENDING" | "APPROVED" | "REJECTED" | "REMOVED";
 
 export type Summary = {
   enabled: boolean;
+  /** Texto que o administrador confirma ao publicar ou ao mostrar nome e Instagram. */
+  consent: { version: string; text: string };
   counts: Record<PhotoStatus, number>;
   oldestPendingAt: string | null;
+  /** Seleção atual da Home. `last` sai quando outra foto entra; nula enquanto há lugar. */
+  home: { limit: number; featured: number; last: { id: string; name: string | null } | null };
   storage: { photos: number; limit: number; bytes: number };
 };
 
 export type CommunityPhoto = {
   id: string;
+  /** Enviada pela cliente, com compra, ou adicionada pela administração. */
+  origin: "CUSTOMER" | "ADMIN";
   status: PhotoStatus;
   publicName: string | null;
-  consentVersion: string;
-  consentAt: string;
+  instagram: string | null;
+  consentVersion: string | null;
+  consentAt: string | null;
   consentRevokedAt: string | null;
+  adminConsentVersion: string | null;
+  adminConsentAt: string | null;
+  adminConsentBy: string | null;
   width: number;
   height: number;
   featured: boolean;
@@ -24,13 +34,15 @@ export type CommunityPhoto = {
   removedAt: string | null;
   removedBy: string | null;
   createdAt: string;
-  customer: { id: string; name: string; surname: string };
+  customer: { id: string; name: string; surname: string } | null;
   hasImage: boolean;
-  product: { id: string; name: string; image: string; slug: string; active: boolean };
+  product: { id: string; name: string; image: string; slug: string; active: boolean } | null;
   size: string | null;
-  quantity: number;
-  order: { id: string; createdAt: string; status: string };
+  quantity: number | null;
+  order: { id: string; createdAt: string; status: string } | null;
   verified: boolean;
+  /** Está entre as fotos que a Home mostra agora. */
+  onHome: boolean;
 };
 
 export type PhotoPage = { items: CommunityPhoto[]; total: number; page: number; pages: number };
@@ -61,5 +73,35 @@ export const day = (value: string) => new Date(value).toLocaleDateString("pt-BR"
 export const megabytes = (bytes: number) =>
   `${(bytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
 
-export const customerName = ({ customer }: CommunityPhoto) =>
-  `${customer.name} ${customer.surname}`.trim();
+export const personName = ({ customer, publicName }: CommunityPhoto) =>
+  customer ? `${customer.name} ${customer.surname}`.trim() : (publicName ?? "Sem nome");
+
+export const ORIGIN: Record<CommunityPhoto["origin"], string> = {
+  CUSTOMER: "Enviada pela cliente",
+  ADMIN: "Adicionada pela administração",
+};
+
+/** Foto de cliente depende de a compra continuar paga e entregue; a administrativa, não. */
+export const inStore = (photo: CommunityPhoto) => photo.origin === "ADMIN" || photo.verified;
+
+/** Quem deixa a Home, para o administrador decidir sabendo. */
+export const leavingText = ({ last }: Summary["home"]) =>
+  last
+    ? `A última da seleção, ${last.name ? `de ${last.name}` : "sem nome"}, sai da Home, mas continua publicada e com o destaque que tiver.`
+    : "Nenhuma outra foto sai da Home.";
+
+/* ===== dados exibidos na loja, com as mesmas regras da API ===== */
+
+const INSTAGRAM_USER = /^(?!.*\.\.)[a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?$/;
+const PERSON_NAME = /^\p{L}[\p{L}\p{M}]*(?:(?:\. ?|[ '’-])[\p{L}\p{M}]+)*\.?$/u;
+export const MAX_NAME = 60;
+
+export const cleanName = (value: string) => value.replace(/\s+/g, " ").trim();
+export const cleanInstagram = (value: string) => value.trim().replace(/^@/, "").toLowerCase();
+
+export const nameError = (name: string) =>
+  !name || PERSON_NAME.test(name) ? null : "Escreva só o nome, sem números, e-mail ou endereço.";
+export const instagramError = (user: string) =>
+  !user || INSTAGRAM_USER.test(user)
+    ? null
+    : "Escreva só o usuário, como @nome.sobrenome, sem endereço de site.";

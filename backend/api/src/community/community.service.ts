@@ -6,7 +6,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { CommunityPhotoStatus, Prisma } from '@prisma/client';
+import { CommunityPhotoOrigin, Prisma } from '@prisma/client';
 import { commerceRules, publicProduct } from '../commerce/commerce';
 import { PrismaService } from '../prisma/prisma.service';
 import { publicAuthor, verifiedOrder } from '../reviews/reviews.service';
@@ -14,11 +14,12 @@ import {
   CONSENT,
   MAX_PER_DAY,
   MAX_PER_ITEM,
-  MAX_STORED_PHOTOS,
   PUBLIC_LIMIT,
   type PhotoVariant,
 } from './community.rules';
 import type { MyItemsDto, MyPhotosDto, SubmitPhotoDto } from './dto/community.dto';
+import { GALLERY_ORDER, PUBLIC_PHOTO } from './community.gallery';
+import { reserveStorage, revokePhoto, storedPhoto } from './community.storage';
 import { PhotoProcessor } from './photo-processing';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,18 +30,13 @@ const PHOTOS_PAGE = 30;
 const NOT_ELIGIBLE =
   'Este item não está liberado para foto. O envio vale para pedidos seus, pagos e entregues.';
 
-/** Aprovada, com autorização vigente e compra que continua paga e entregue. */
-const PUBLIC_PHOTO = {
-  status: CommunityPhotoStatus.APPROVED,
-  consentRevokedAt: null,
-  orderItem: { order: { status: 'delivered', payment: { is: { status: 'paid' } } } },
-} satisfies Prisma.CommunityPhotoWhereInput;
-
 const MINE = {
   id: true,
+  origin: true,
   status: true,
   orderItemId: true,
   publicName: true,
+  instagram: true,
   rejectionReason: true,
   moderationNote: true,
   removedBy: true,
@@ -82,25 +78,29 @@ const pageOf = <Row extends { id: string }>(rows: Row[], size: number) => ({
 
 type MineRow = Prisma.CommunityPhotoGetPayload<{ select: typeof MINE }>;
 
-const presentMine = ({ orderItem, _count, removedBy, consentRevokedAt, ...photo }: MineRow) => ({
-  ...photo,
-  removedByStore: removedBy === 'admin',
-  revoked: consentRevokedAt !== null,
-  hasImage: _count.files > 0,
-  orderId: orderItem.orderId,
-  product: { name: orderItem.product.name, size: orderItem.size },
-});
+const presentMine = ({
+  origin,
+  orderItem,
+  _count,
+  removedBy,
+  consentRevokedAt,
+  ...photo
+}: MineRow) => {
+  // O banco exige o item em toda foto de cliente, e só elas chegam aqui.
+  if (!orderItem) throw new Error(`Foto ${photo.id} (${origin}) sem item comprado`);
+  return {
+    ...photo,
+    removedByStore: removedBy === 'admin',
+    revoked: consentRevokedAt !== null,
+    hasImage: _count.files > 0,
+    orderId: orderItem.orderId,
+    product: { name: orderItem.product.name, size: orderItem.size },
+  };
+};
 
 /** Fila por cliente: dois envios simultâneos da mesma conta são conferidos um por vez. */
 const lockCustomer = (tx: Prisma.TransactionClient, customerId: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`community:${customerId}`}, 0))`;
-
-/**
- * Vaga no espaço comum a todas as clientes, segurada até o fim da gravação. É sempre a última
- * trava do envio, depois da trava da cliente; retirada e moderação não usam nenhuma das duas.
- */
-const lockStorage = (tx: Prisma.TransactionClient) =>
-  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('community-storage', 0))`;
 
 @Injectable()
 export class CommunityService {
@@ -114,36 +114,63 @@ export class CommunityService {
     return settings?.enabled ?? true;
   }
 
+  /** Galeria da loja da Fase 10.7, que pode seguir aberta em uma aba: só compras verificadas. */
+  async verifiedGallery() {
+    const { enabled, photos } = await this.gallery({ origin: CommunityPhotoOrigin.CUSTOMER });
+    return {
+      enabled,
+      photos: photos.map(({ id, width, height, featured, author, product }) => ({
+        id,
+        width,
+        height,
+        featured,
+        author,
+        product,
+      })),
+    };
+  }
+
   /** Galeria pública: nada que identifique a cliente ou o pedido sai daqui. */
-  async gallery() {
+  async gallery(only: Prisma.CommunityPhotoWhereInput = {}) {
     if (!(await this.isEnabled())) return { enabled: false, photos: [] };
 
     const [rules, rows] = await Promise.all([
       commerceRules(this.prisma),
       this.prisma.communityPhoto.findMany({
-        where: PUBLIC_PHOTO,
-        orderBy: [{ featured: 'desc' }, { position: 'asc' }, { id: 'asc' }],
+        where: { ...PUBLIC_PHOTO, ...only },
+        orderBy: GALLERY_ORDER,
         take: PUBLIC_LIMIT,
         select: {
           id: true,
+          origin: true,
           publicName: true,
+          instagram: true,
           width: true,
           height: true,
           featured: true,
           orderItem: { select: { product: { include: { variants: true } } } },
+          product: { include: { variants: true } },
         },
       }),
     ]);
 
     return {
       enabled: true,
-      photos: rows.map(({ orderItem, publicName, ...photo }) => {
-        const product = publicProduct(rules, orderItem.product);
+      photos: rows.map(({ origin, orderItem, product: linked, publicName, ...photo }) => {
+        const verified = origin === CommunityPhotoOrigin.CUSTOMER;
+        const source = orderItem?.product ?? linked;
+        const product = source && publicProduct(rules, source);
         return {
           ...photo,
           author: publicName,
-          // Peça fora da loja ou esgotada: o nome continua, o endereço não vai.
-          product: { name: product.name, slug: product.available ? product.slug : null },
+          /** Só a foto enviada por quem comprou e recebeu a peça. */
+          verified,
+          // Peça comprada fora da loja ou esgotada: o nome continua, o endereço não vai.
+          // Sem compra, o produto só aparece enquanto está à venda.
+          product:
+            product && (verified || product.available)
+              ? { name: product.name, slug: product.available ? product.slug : null }
+              : null,
         };
       }),
     };
@@ -324,7 +351,7 @@ export class CommunityService {
       const item = await this.findEligible(tx, customerId, orderItemId);
       if (!item) throw new ForbiddenException(NOT_ELIGIBLE);
       await this.checkLimits(tx, customerId, orderItemId);
-      await this.reserveStorage(tx);
+      await reserveStorage(tx, 'O envio de fotos está pausado no momento.');
 
       const created = await tx.communityPhoto.create({
         data: {
@@ -335,14 +362,7 @@ export class CommunityService {
           publicName: dto.showName === 'true' ? publicAuthor(item.order.customer.name) : null,
           consentVersion: CONSENT.version,
           consentAt: new Date(),
-          width: photo.width,
-          height: photo.height,
-          files: {
-            create: photo.files.map(({ variant, bytes }) => ({
-              variant,
-              bytes: new Uint8Array(bytes),
-            })),
-          },
+          ...storedPhoto(photo),
         },
         select: MINE,
       });
@@ -368,15 +388,6 @@ export class CommunityService {
     }
   }
 
-  /** Conta só depois de ter a trava: a gravação anterior, de qualquer cliente, já aparece. */
-  private async reserveStorage(tx: Prisma.TransactionClient) {
-    await lockStorage(tx);
-    const stored = await tx.communityPhoto.count({ where: { files: { some: {} } } });
-    if (stored >= MAX_STORED_PHOTOS) {
-      throw new ServiceUnavailableException('O envio de fotos está pausado no momento.');
-    }
-  }
-
   /** A cliente retira a autorização: a foto sai da loja e os arquivos são apagados juntos. */
   async withdraw(customerId: string, id: string) {
     return this.prisma.$transaction(async (tx) => {
@@ -389,26 +400,8 @@ export class CommunityService {
       if (!photo) throw new NotFoundException('Foto não encontrada');
       if (photo.consentRevokedAt) return presentMine(photo);
 
-      const now = new Date();
-      const open =
-        photo.status === CommunityPhotoStatus.PENDING ||
-        photo.status === CommunityPhotoStatus.APPROVED;
-      await tx.communityPhotoFile.deleteMany({ where: { photoId: id } });
-      const updated = await tx.communityPhoto.update({
-        where: { id },
-        data: {
-          consentRevokedAt: now,
-          featured: false,
-          // Recusada ou retirada pela loja mantém a situação; só a autorização e os arquivos saem.
-          ...(open && {
-            status: CommunityPhotoStatus.REMOVED,
-            activeItemId: null,
-            removedAt: now,
-            removedBy: 'customer',
-          }),
-        },
-        select: MINE,
-      });
+      await revokePhoto(tx, photo, 'customer');
+      const updated = await tx.communityPhoto.findUniqueOrThrow({ where: { id }, select: MINE });
       return presentMine(updated);
     });
   }

@@ -130,6 +130,7 @@ function LookRow({
           Pedido {orderCode(photo.orderId)} · enviada em{" "}
           {new Date(photo.createdAt).toLocaleDateString("pt-BR")} ·{" "}
           {photo.publicName ? `como ${photo.publicName}` : "sem nome"}
+          {photo.instagram && ` · @${photo.instagram}`}
         </p>
         {detail && <p className="mt-2 break-words text-sm text-white/75">{detail}</p>}
 

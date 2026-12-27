@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ArrowUpToLine, Star } from "lucide-react";
-import { type CommunityPhoto, customerName, day, REJECTION_REASONS } from "../community";
+import { type CommunityPhoto, day, inStore, ORIGIN, personName, REJECTION_REASONS } from "../community";
 import PrivatePhoto from "./PrivatePhoto";
 
 export type Direction = "up" | "down" | "first";
@@ -25,7 +25,9 @@ export default function PhotoCard({ photo, place, edges, busy, onOpen, onFeature
       : photo.status === "REMOVED"
         ? photo.removedBy === "customer"
           ? "Pela cliente"
-          : "Pela loja"
+          : photo.consentRevokedAt
+            ? "Autorização retirada"
+            : "Pela loja"
         : null;
 
   return (
@@ -33,7 +35,7 @@ export default function PhotoCard({ photo, place, edges, busy, onOpen, onFeature
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Abrir foto de ${customerName(photo)}, ${photo.product.name}`}
+        aria-label={`Abrir foto de ${personName(photo)}${photo.product ? `, ${photo.product.name}` : ""}`}
         className="relative block w-full"
       >
         <PrivatePhoto
@@ -48,16 +50,25 @@ export default function PhotoCard({ photo, place, edges, busy, onOpen, onFeature
             {place}º
           </span>
         )}
-        {published && !photo.verified && (
+        {published && !inStore(photo) && (
           <span className="absolute inset-x-0 bottom-0 bg-black/80 px-2 py-1.5 text-xs text-yellow-300">
             Fora da loja: o pedido mudou
           </span>
         )}
+        {published && inStore(photo) && !photo.onHome && (
+          <span className="absolute inset-x-0 bottom-0 bg-black/80 px-2 py-1.5 text-xs text-yellow-300">
+            Fora da Home
+          </span>
+        )}
       </button>
       <div className="flex flex-1 flex-col gap-0.5 p-3 text-sm">
-        <p className="truncate font-medium">{customerName(photo)}</p>
-        <p className="line-clamp-2 text-[var(--muted)]">{photo.product.name}</p>
-        <p className="text-xs text-[var(--muted2)]">
+        <p className="truncate font-medium">{personName(photo)}</p>
+        {photo.instagram && <p className="truncate text-[var(--muted)]">@{photo.instagram}</p>}
+        <p className="line-clamp-2 text-[var(--muted)]">{photo.product?.name ?? "Sem produto"}</p>
+        <p className={`text-xs ${photo.origin === "ADMIN" ? "text-[var(--gold-2)]" : "text-[var(--muted2)]"}`}>
+          {ORIGIN[photo.origin]}
+        </p>
+        <p className="mt-auto text-xs text-[var(--muted2)]">
           {detail && `${detail} · `}
           {day(photo.removedAt ?? photo.publishedAt ?? photo.moderatedAt ?? photo.createdAt)}
         </p>

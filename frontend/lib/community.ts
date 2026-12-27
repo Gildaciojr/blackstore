@@ -9,19 +9,39 @@ export type GalleryPhoto = {
   height: number;
   /** Nome que a cliente autorizou; nulo quando ela preferiu não aparecer. */
   author: string | null;
-  /** Sem endereço quando a peça não está à venda. */
-  product: { name: string; slug: string | null };
+  /** Usuário do Instagram, sem o @, quando a exibição foi autorizada. */
+  instagram: string | null;
+  /** Enviada por quem comprou e recebeu a peça. */
+  verified: boolean;
+  /** Sem endereço quando a peça não está à venda; nulo quando a foto não tem produto. */
+  product: { name: string; slug: string | null } | null;
 };
+
+/**
+ * Endereço da galeria, o mesmo na primeira exibição e nas atualizações. A versão pede as fotos
+ * das duas origens; sem ela, a API responde só com compras verificadas, como a loja anterior
+ * espera.
+ */
+export const GALLERY_PATH = "/community?v=2";
 
 export type Gallery = { enabled: boolean; photos: GalleryPhoto[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** O mesmo formato que a API aceita: nada além de um usuário vira endereço. */
+const INSTAGRAM_USER = /^(?!.*\.\.)[a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?$/;
+
+export const instagramUrl = (user: string) => `https://www.instagram.com/${encodeURIComponent(user)}/`;
+
 function parsePhoto(value: unknown): GalleryPhoto[] {
-  if (!isRecord(value) || !isRecord(value.product)) return [];
-  const { id, width, height, author, product } = value;
-  if (typeof id !== "string" || typeof product.name !== "string") return [];
+  if (!isRecord(value)) return [];
+  const { id, width, height, author, instagram, verified } = value;
+  if (typeof id !== "string") return [];
+  const product =
+    isRecord(value.product) && typeof value.product.name === "string"
+      ? { name: value.product.name, slug: value.product.slug }
+      : null;
   if (typeof width !== "number" || typeof height !== "number" || width <= 0 || height <= 0) {
     return [];
   }
@@ -31,7 +51,11 @@ function parsePhoto(value: unknown): GalleryPhoto[] {
       width,
       height,
       author: typeof author === "string" && author ? author : null,
-      product: {
+      instagram:
+        typeof instagram === "string" && INSTAGRAM_USER.test(instagram) ? instagram : null,
+      // Só a confirmação explícita da API produz o selo.
+      verified: verified === true,
+      product: product && {
         name: product.name,
         slug: typeof product.slug === "string" && product.slug ? product.slug : null,
       },
@@ -69,7 +93,11 @@ export const photoSources = (photo: GalleryPhoto, sizes: PhotoSize[]) =>
     .join(", ");
 
 export const photoAlt = (photo: GalleryPhoto) =>
-  `${photo.author ?? "Cliente BLACKSTORE"} usando ${photo.product.name}`;
+  photo.product
+    ? `${photo.author ?? (photo.verified ? "Cliente BLACKSTORE" : "Look da Comunidade")} usando ${photo.product.name}`
+    : photo.author
+      ? `Look de ${photo.author}`
+      : "Look da Comunidade BLACKSTORE";
 
 /* ===== área da cliente ===== */
 
@@ -88,6 +116,7 @@ export type MyPhoto = {
   orderItemId: string;
   orderId: string;
   publicName: string | null;
+  instagram: string | null;
   rejectionReason: string | null;
   moderationNote: string | null;
   removedByStore: boolean;

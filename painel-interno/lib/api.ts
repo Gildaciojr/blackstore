@@ -126,3 +126,57 @@ export async function fetchPrivateImage(path: string, signal: AbortSignal): Prom
   }
   return response.blob();
 }
+
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+/**
+ * Formulário com arquivo e andamento do envio, que o fetch não informa. Queda de rede e tempo
+ * esgotado chegam como erro comum: não se sabe se a gravação aconteceu.
+ */
+export function uploadForm<T>(
+  path: string,
+  form: FormData,
+  onProgress: (fraction: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${API_URL}${path}`);
+    request.setRequestHeader("Authorization", `Bearer ${localStorage.getItem("admin_token") ?? ""}`);
+    request.timeout = UPLOAD_TIMEOUT_MS;
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    const interrupted = () => reject(new Error("A conexão caiu durante o envio."));
+    request.onerror = interrupted;
+    request.ontimeout = interrupted;
+    request.onload = () => {
+      let data: unknown = null;
+      try {
+        data = JSON.parse(request.responseText);
+      } catch {
+        // Resposta do caminho até a API, sem o formato dela.
+      }
+      if (request.status >= 200 && request.status < 300) {
+        if (data === null) interrupted();
+        else resolve(data as T);
+        return;
+      }
+      if (request.status === 401) window.location.href = "/login";
+      const message =
+        typeof data === "object" && data !== null && "message" in data ? data.message : null;
+      reject(
+        new ApiError(
+          request.status === 413
+            ? "A foto ficou grande demais para o envio."
+            : Array.isArray(message)
+              ? message.join(" ")
+              : typeof message === "string"
+                ? message
+                : "A foto não foi enviada. Tente de novo.",
+          request.status,
+        ),
+      );
+    };
+    request.send(form);
+  });
+}

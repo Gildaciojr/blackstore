@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ExternalLink, Images } from "lucide-react";
+import { ExternalLink, Images, Plus } from "lucide-react";
 import { isUnknown } from "@/app/dashboard/products/outcome";
 import { ask, notify, notifyError } from "@/components/ui/feedback";
 import PageHeader from "@/components/ui/PageHeader";
@@ -9,10 +9,11 @@ import Pagination from "@/components/ui/Pagination";
 import { EmptyState, LoadError } from "@/components/ui/states";
 import Switch from "@/components/ui/Switch";
 import { apiFetch } from "@/lib/api";
-import { useResource } from "@/lib/resource";
+import { refreshResource, useResource } from "@/lib/resource";
 import {
   type CommunityPhoto,
   day,
+  leavingText,
   megabytes,
   type PhotoPage,
   type PhotoStatus,
@@ -23,6 +24,7 @@ import {
 } from "./community";
 import PhotoCard from "./components/PhotoCard";
 import PhotoDetails, { type Moderation } from "./components/PhotoDetails";
+import PhotoForm from "./components/PhotoForm";
 
 const STORE_URL = process.env.NEXT_PUBLIC_STORE_URL || "https://blackstore.cloud";
 
@@ -36,6 +38,8 @@ export default function CommunityPage() {
   const [status, setStatus] = useState<PhotoStatus>("PENDING");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
+  /** Formulário aberto: uma foto nova ou os dados de uma já publicada. */
+  const [form, setForm] = useState<"new" | CommunityPhoto | null>(null);
   const [busy, setBusy] = useState(false);
   /** Trava imediata: o segundo clique chega antes de o botão aparecer desligado. */
   const running = useRef(false);
@@ -85,6 +89,60 @@ export default function CommunityPage() {
     if (saved) setOpenId(next?.id ?? null);
   }
 
+  /** A autorização foi retirada fora do site: apaga a foto na hora. */
+  async function revoke(photo: CommunityPhoto) {
+    const saved = await run(
+      `/admin/community/photos/${photo.id}/revocation`,
+      { method: "POST", body: {} },
+      "Autorização retirada. A foto foi apagada.",
+    );
+    if (saved) setOpenId(null);
+  }
+
+  /** Nunca tira uma foto da Home sem dizer qual e receber a confirmação. */
+  async function show(id: string, title: string) {
+    const home = summary.data?.home;
+    if (!home) return;
+    const crowded = home.featured >= home.limit;
+    const agreed = await ask({
+      tone: "primary",
+      title,
+      description: `${
+        crowded
+          ? `As ${home.limit} posições da Home estão com fotos destacadas. Para aparecer, esta também será destacada e ficará no começo.`
+          : "A foto vai para o começo das fotos sem destaque."
+      } ${leavingText(home)}`,
+      confirmText: "Mostrar na Home",
+      cancelText: "Deixar fora",
+    });
+    if (!agreed) return;
+    await run(
+      `/admin/community/photos/${id}/home`,
+      { method: "POST", body: { leaving: home.last?.id ?? null } },
+      "A foto está na seleção da Home.",
+    );
+  }
+
+  async function afterSave(created: boolean, saved: CommunityPhoto) {
+    setForm(null);
+    notify(
+      !created
+        ? "Dados da foto atualizados na loja."
+        : hidden
+          ? "Foto salva. Ela aparece quando a seção voltar a ficar visível na loja."
+          : saved.onHome
+            ? "Foto publicada e visível na Home."
+            : "Foto publicada, mas fora da Home.",
+    );
+    if (created) {
+      setStatus("APPROVED");
+      setPage(1);
+      setOpenId(null);
+    }
+    await Promise.all([reload(), refreshResource(photosPath("APPROVED", 1))]);
+    if (created && !saved.onHome) await show(saved.id, "Publicada, mas fora da Home. Mostrar agora?");
+  }
+
   async function toggleGallery(enabled: boolean) {
     if (
       !enabled &&
@@ -112,12 +170,23 @@ export default function CommunityPage() {
     <section className="space-y-5">
       <PageHeader
         title="Comunidade"
-        description="Fotos enviadas por clientes que compraram e receberam a peça. Nada aparece na loja sem a sua aprovação."
+        description="Fotos de clientes, que dependem da sua aprovação, e fotos adicionadas por você, publicadas na hora."
         actions={
-          <a href={`${STORE_URL}/#comunidade`} target="_blank" rel="noopener noreferrer" className="btn">
-            <ExternalLink size={16} aria-hidden />
-            Ver na loja
-          </a>
+          <>
+            <a href={`${STORE_URL}/#comunidade`} target="_blank" rel="noopener noreferrer" className="btn">
+              <ExternalLink size={16} aria-hidden />
+              Ver na loja
+            </a>
+            <button
+              type="button"
+              disabled={!summary.data}
+              onClick={() => setForm("new")}
+              className="btn btn-primary"
+            >
+              <Plus size={17} aria-hidden />
+              Adicionar fotografia
+            </button>
+          </>
         }
       />
 
@@ -225,13 +294,26 @@ export default function CommunityPage() {
 
       {pages > 1 && <Pagination page={page} totalPages={pages} setPage={setPage} />}
 
-      {opened && (
+      {opened && form === null && (
         <PhotoDetails
           key={opened.id}
           photo={opened}
           busy={busy}
           onClose={() => setOpenId(null)}
           onModerate={(moderation) => void moderate(opened, moderation)}
+          onEdit={() => setForm(opened)}
+          onShow={() => void show(opened.id, "Mostrar esta foto na Home?")}
+          onRevoke={() => void revoke(opened)}
+        />
+      )}
+
+      {form !== null && summary.data && (
+        <PhotoForm
+          photo={form === "new" ? null : form}
+          consent={summary.data.consent}
+          onClose={() => setForm(null)}
+          home={summary.data.home}
+          onSaved={(saved) => void afterSave(form === "new", saved)}
         />
       )}
     </section>

@@ -10,6 +10,16 @@ export const CONSENT = {
     'externas, e posso retirá-la quando quiser em Minha conta, na página Meus looks.',
 } as const;
 
+/** Confirmação de quem publica pelo painel. Não substitui nem imita a autorização da cliente. */
+export const ADMIN_CONSENT = {
+  version: 'admin-2026-12-27-r1',
+  text:
+    'Confirmo que a pessoa fotografada é adulta e autorizou a BLACKSTORE a publicar esta ' +
+    'fotografia na Comunidade do site da loja, inclusive com o nome e o Instagram, quando ' +
+    'informados aqui. Ela pode retirar a autorização quando quiser, e nesse caso a foto será ' +
+    'apagada.',
+} as const;
+
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
 /** Largura de cada versão guardada. O original nunca é gravado. */
@@ -31,6 +41,14 @@ export const MAX_STORED_PHOTOS = 1500;
 
 /** Prazo em que uma foto recusada ou retirada pela loja ainda pode ser conferida no painel. */
 export const CLOSED_PHOTO_DAYS = 30;
+
+export const MAX_NAME = 60;
+
+/** Um usuário do Instagram, já sem o @: letras, números, ponto e sublinhado. */
+export const INSTAGRAM_USER = /^(?!.*\.\.)[a-z0-9_](?:[a-z0-9._]{0,28}[a-z0-9_])?$/;
+
+/** Letras e a pontuação de nomes. Telefone, e-mail e endereço de site ficam de fora. */
+export const PERSON_NAME = /^\p{L}[\p{L}\p{M}]*(?:(?:\. ?|[ '’-])[\p{L}\p{M}]+)*\.?$/u;
 
 export const REJECTION_REASONS = [
   'quality',
