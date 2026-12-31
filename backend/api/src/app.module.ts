@@ -23,6 +23,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { CollectionsModule } from './collections/collections.module';
 import { CommunityModule } from './community/community.module';
+import { VisitsModule } from './visits/visits.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { CommunityModule } from './community/community.module';
     CommerceModule,
     CollectionsModule,
     CommunityModule,
+    VisitsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

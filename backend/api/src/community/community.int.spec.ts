@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
+import helmet from 'helmet';
 import * as jwt from 'jsonwebtoken';
 import { Client } from 'pg';
 import { Server } from 'http';
@@ -169,6 +170,8 @@ suite('Comunidade com PostgreSQL real', () => {
 
     const moduleRef = await Test.createTestingModule({ imports: [CommunityModule] }).compile();
     app = moduleRef.createNestApplication();
+    // Como em main.ts: o padrão dele, same-origin, impediria a loja de exibir as fotos.
+    app.use(helmet());
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
     );
@@ -467,7 +470,10 @@ suite('Comunidade com PostgreSQL real', () => {
       expect(first.headers['cache-control']).toBe('private, no-cache');
       expect(first.headers['cross-origin-resource-policy']).toBe('same-site');
       const etag = first.headers.etag;
-      await request(server()).get(path).set('If-None-Match', etag).expect(304);
+      // A confirmação substitui os cabeçalhos da cópia guardada: precisa manter a permissão.
+      const again = await request(server()).get(path).set('If-None-Match', etag).expect(304);
+      expect(again.headers['cross-origin-resource-policy']).toBe('same-site');
+      expect(again.headers['cache-control']).toBe('private, no-cache');
       await request(server()).get(`/community/photos/${id}/original`).expect(404);
       await request(server()).get(`/community/photos/${id}/__proto__`).expect(404);
 

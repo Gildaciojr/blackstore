@@ -80,17 +80,34 @@ const WIDTHS: Record<PhotoSize, number> = { small: 320, medium: 640, large: 1280
  * Direto da API, sem o redimensionador da loja: ele guardaria uma cópia por 30 dias, e uma
  * foto retirada precisa sumir na hora. As três versões já vêm prontas e leves.
  */
-export const photoUrl = (id: string, size: PhotoSize) => `${API_URL}/community/photos/${id}/${size}`;
+const photoUrl = (id: string, size: PhotoSize, version: number) =>
+  // Depois de uma falha o endereço muda: uma cópia ruim guardada no aparelho não é reaproveitada.
+  `${API_URL}/community/photos/${id}/${size}${version ? `?r=${version}` : ""}`;
 
-export const photoSources = (photo: GalleryPhoto, sizes: PhotoSize[]) =>
+const photoSources = (photo: GalleryPhoto, sizes: PhotoSize[], version: number) =>
   sizes
-    .map((size) => `${photoUrl(photo.id, size)} ${Math.min(WIDTHS[size], photo.width)}w`)
+    .map((size) => `${photoUrl(photo.id, size, version)} ${Math.min(WIDTHS[size], photo.width)}w`)
     // Foto original pequena: versões da mesma largura não se repetem.
     .filter((entry, index, all) => {
       const width = entry.split(" ")[1];
       return all.findIndex((other) => other.split(" ")[1] === width) === index;
     })
     .join(", ");
+
+/** `card` é a foto da galeria; `large`, a ampliada. Uma pode falhar sem a outra. */
+export type PhotoView = "card" | "large";
+
+/** Endereços da foto. `version` aumenta a cada recuperação depois de uma falha. */
+export const photoImage = (photo: GalleryPhoto, view: PhotoView, version: number) =>
+  view === "card"
+    ? {
+        src: photoUrl(photo.id, "medium", version),
+        srcSet: photoSources(photo, ["small", "medium"], version),
+      }
+    : {
+        src: photoUrl(photo.id, "large", version),
+        srcSet: photoSources(photo, ["medium", "large"], version),
+      };
 
 export const photoAlt = (photo: GalleryPhoto) =>
   photo.product

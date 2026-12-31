@@ -1,4 +1,5 @@
 import { Database, HardDrive, Lock, Scale, Share2, UserCheck, Clock, Target, Mail } from "lucide-react";
+import VisitPreference from "@/components/legal/VisitPreference";
 import LegalPage, { textLink, type LegalSection } from "@/components/legal/LegalPage";
 import { mailtoLink, STORE_EMAIL } from "@/lib/contact";
 import { pageMetadata } from "@/lib/seo";
@@ -25,7 +26,8 @@ const sections: LegalSection[] = [
           <li><strong>Avaliações:</strong> nota e comentário de compras entregues. Publicamente aparece apenas o seu primeiro nome.</li>
           <li><strong>Comunidade:</strong> a foto que você decide enviar, a peça e o pedido ligados a ela, a data e a versão da autorização e, se você permitir, o seu primeiro nome. A loja também pode adicionar fotos de pessoas adultas que autorizaram a publicação fora do site; nesse caso guardamos a foto, a data e o responsável pela confirmação dessa autorização e, se a pessoa permitir, o nome, o Instagram e a peça usada. Removemos da foto os dados gravados pela câmera, como a localização.</li>
           <li><strong>Atendimento:</strong> o que você nos envia por WhatsApp ou e-mail.</li>
-          <li><strong>Dados técnicos:</strong> endereço IP e informações da conexão, usados para segurança e para limitar tentativas na recuperação de senha.</li>
+          <li><strong>Dados técnicos:</strong> endereço IP e informações da conexão, usados para segurança e para limitar tentativas na recuperação de senha e o excesso de pedidos.</li>
+          <li><strong>Visitas à loja:</strong> um código aleatório criado neste navegador, sem o seu nome ou a sua conta, o horário de início e da última atividade de cada visita, a quantidade de páginas abertas, o tipo aproximado de aparelho (celular, computador ou tablet) e de onde a visita chegou (por exemplo Instagram, Google ou acesso direto), se por anúncio e o nome da campanha do link. Não registramos quais páginas você abriu, o endereço delas nem o seu endereço IP nessas estatísticas.</li>
         </ul>
         <p>
           O número completo do cartão e o código de segurança são criptografados no seu navegador pela
@@ -43,7 +45,7 @@ const sections: LegalSection[] = [
         <li><strong>Execução do contrato</strong> (art. 7º, V, da LGPD): criar a conta, processar pedidos e pagamentos, entregar e atender você.</li>
         <li><strong>Obrigação legal ou regulatória</strong> (art. 7º, II): registros fiscais, contábeis e de consumo.</li>
         <li><strong>Exercício regular de direitos</strong> (art. 7º, VI): comprovar transações e responder a reclamações e disputas.</li>
-        <li><strong>Legítimo interesse</strong> (art. 7º, IX): proteger contas, prevenir abusos e exibir avaliações de compras verificadas.</li>
+        <li><strong>Legítimo interesse</strong> (art. 7º, IX): proteger contas, prevenir abusos, exibir avaliações de compras verificadas e saber quantas pessoas visitam a loja, com estatísticas próprias às quais você pode se opor.</li>
         <li><strong>Consentimento</strong> (art. 7º, I): publicar sua foto somente na Comunidade do site, depois da aprovação da loja. Participar é opcional, as fotos devem mostrar apenas pessoas adultas que autorizaram a publicação, e você pode retirar a autorização depois. Ela não vale para anúncios pagos, redes sociais ou campanhas externas. Quando a foto é adicionada pela loja, é a loja que confirma ter recebido a autorização de quem aparece, inclusive para mostrar nome ou Instagram.</li>
       </ul>
     ),
@@ -79,14 +81,23 @@ const sections: LegalSection[] = [
           <li>um cookie e um registro local de sessão, para manter você conectado por até 7 dias;</li>
           <li>dados básicos da conta, sacola de visitante, cupom, frete escolhido e andamento do pagamento;</li>
           <li>favoritos, guardados só neste navegador;</li>
+          <li>um código aleatório para contar as visitas, trocado a cada 90 dias;</li>
           <li>produtos vistos recentemente, exibidos por até 30 dias;</li>
-          <li>avisos já dispensados e parâmetros de campanha presentes no link de entrada, mantidos na aba e não enviados à nossa API.</li>
+          <li>avisos já dispensados e parâmetros de campanha presentes no link de entrada, mantidos na aba. Para a contagem de visitas, só o nome do site de origem e a origem, o tipo e o nome da campanha são enviados à loja; identificadores de anúncio não são enviados.</li>
         </ul>
         <p>
           A loja não usa hoje Google Analytics, Meta Pixel nem ferramentas próprias de publicidade. Você
           pode apagar esses dados nas configurações do navegador; isso encerra a sessão e limpa
           favoritos e histórico.
         </p>
+        <p>
+          <strong>Contagem de visitas.</strong> É feita pela própria loja, só para saber quantas pessoas
+          acessam o site e de onde chegam. Ela se baseia no legítimo interesse, e não é compartilhada, usada em anúncios nem ligada à sua conta ou aos seus
+          pedidos. Se você recusar, ou se o navegador enviar o sinal de privacidade (GPC) ou &ldquo;não
+          rastrear&rdquo;, o código é apagado deste aparelho e o acesso entra apenas nos totais, sem
+          identificar o navegador. A escolha vale para este navegador.
+        </p>
+        <VisitPreference />
       </>
     ),
   },
@@ -112,6 +123,10 @@ const sections: LegalSection[] = [
           Os dados de conta e de pedidos são mantidos para atender você e cumprir prazos legais fiscais,
           de consumo e de defesa em processos. Hoje a loja não faz exclusão nem anonimização automática
           desses dados: pedidos de exclusão são analisados um a um pelo canal de privacidade.
+        </p>
+        <p>
+          As estatísticas de visitas são apagadas do sistema depois de 100 dias. O código guardado no
+          navegador vale por até 90 dias.
         </p>
         <p>
           Você pode retirar uma foto da Comunidade quando quiser, em Minha conta &gt; Meus looks. Ela
@@ -181,7 +196,7 @@ export default function PrivacyPage() {
       intro={<p>Explicamos aqui, de forma direta, quais dados a loja Blackstore trata e por quê.</p>}
       sections={sections}
       subject="Privacidade e dados pessoais"
-      updated={{ iso: "2026-12-27", label: "27 de dezembro de 2026" }}
+      updated={{ iso: "2026-12-30", label: "30 de dezembro de 2026" }}
     />
   );
 }

@@ -7,34 +7,41 @@ import Modal from "@/components/ui/Modal";
 import {
   instagramUrl,
   photoAlt,
-  photoSources,
-  photoUrl,
+  photoImage,
   type GalleryPhoto,
 } from "@/lib/community";
+import { healthOf, type FailedPhoto, type Health } from "@/lib/photoRecovery";
+
+const SIZES = "(max-width: 767px) 100vw, 560px";
+
+type ViewerProps = {
+  photos: GalleryPhoto[];
+  /** A foto escolhida e o lugar que ela ocupava. */
+  current: { photo: GalleryPhoto; index: number };
+  health: Health;
+  onMove: (index: number) => void;
+  onFailed: (failure: FailedPhoto) => void;
+  onClose: () => void;
+};
 
 /** Foto ampliada com o que foi autorizado mostrar e a peça, quando houver. As setas percorrem a galeria inteira. */
 export default function PhotoViewer({
   photos,
   current,
-  missing,
+  health,
   onMove,
-  onMissing,
+  onFailed,
   onClose,
-}: {
-  photos: GalleryPhoto[];
-  /** A foto escolhida e o lugar que ela ocupava. */
-  current: { photo: GalleryPhoto; index: number };
-  missing: string[];
-  onMove: (index: number) => void;
-  onMissing: (id: string) => void;
-  onClose: () => void;
-}) {
+}: ViewerProps) {
   const [ready, setReady] = useState<string | null>(null);
   const { photo } = current;
   const place = photos.findIndex(({ id }) => id === photo.id);
   const listed = place >= 0;
   // Fora da lista atual, foi retirada: nem a foto nem os dados dela continuam na tela.
-  const gone = !listed || missing.includes(photo.id);
+  const { version, state } = healthOf(health, photo.id, "large");
+  const gone = !listed || state === "lost";
+  /** Uma recuperação troca o endereço: a entrada suave vale para cada um. */
+  const address = `${photo.id}:${version}`;
   const count = photos.length;
   // Quem saiu deixou o lugar para a seguinte: avançar mostra a que ocupa a posição agora.
   const previous = count ? ((listed ? place : current.index) - 1 + count) % count : 0;
@@ -76,24 +83,25 @@ export default function PhotoViewer({
         >
           {gone ? (
             <p className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm text-white/70">
-              Esta foto não está mais disponível.
+              {listed
+                ? "Não foi possível abrir esta foto agora."
+                : "Esta foto não está mais disponível."}
             </p>
-          ) : (
+          ) : state === "ok" ? (
             // Sem o redimensionador da loja: a retirada da foto precisa valer na hora.
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              key={photo.id}
-              src={photoUrl(photo.id, "large")}
-              srcSet={photoSources(photo, ["medium", "large"])}
-              sizes="(max-width: 767px) 100vw, 560px"
+              key={address}
+              {...photoImage(photo, "large", version)}
+              sizes={SIZES}
               alt={photoAlt(photo)}
-              onLoad={() => setReady(photo.id)}
-              onError={() => onMissing(photo.id)}
+              onLoad={() => setReady(address)}
+              onError={() => onFailed({ photo, view: "large", version, sizes: SIZES })}
               className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
-                ready === photo.id ? "opacity-100" : "opacity-0"
+                ready === address ? "opacity-100" : "opacity-0"
               }`}
             />
-          )}
+          ) : null}
         </div>
 
         <div

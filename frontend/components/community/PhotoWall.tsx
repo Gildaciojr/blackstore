@@ -12,6 +12,7 @@ import {
 import CommunityPhoto from "@/components/community/CommunityPhoto";
 import { photoAlt, type GalleryPhoto } from "@/lib/community";
 import { reducedMotion, savesData, watchReducedMotion } from "@/lib/device";
+import { healthOf, type FailedPhoto, type Health, type PhotoRecovery } from "@/lib/photoRecovery";
 
 /** Tempo para uma coluna andar uma foto. Cada coluna tem o próprio ritmo. */
 const PHOTO_SECONDS = 11;
@@ -40,21 +41,53 @@ const ratioOf = (photo: GalleryPhoto) =>
 
 const SIZES = "(max-width: 639px) 46vw, (max-width: 1023px) 30vw, (max-width: 1535px) 19vw, 220px";
 
-type Props = {
+type Place = { photo: GalleryPhoto; index: number };
+
+/**
+ * Enquanto uma foto não abre, outra da mesma coluna, já baixada, ocupa o cartão. A busca começa
+ * do lado oposto da volta, para as duas não aparecerem juntas, e nenhuma é emprestada duas vezes.
+ */
+function findStandIns(lane: Place[], health: Health, hasLoaded: (id: string) => boolean) {
+  const stateOf = (id: string) => healthOf(health, id, "card").state;
+  const standIns = new Map<string, Place>();
+  const used = new Set<string>();
+  lane.forEach((own, place) => {
+    if (stateOf(own.photo.id) !== "lost") return;
+    const start = place + Math.floor(lane.length / 2);
+    const found = lane
+      .map((_, step) => lane[(start + step) % lane.length])
+      .find(({ photo: { id } }) => stateOf(id) === "ok" && hasLoaded(id) && !used.has(id));
+    if (!found) return;
+    used.add(found.photo.id);
+    standIns.set(own.photo.id, found);
+  });
+  return standIns;
+}
+
+type WallProps = {
   photos: GalleryPhoto[];
-  missing: string[];
+  health: Health;
+  recovery: PhotoRecovery;
   /** Uma foto está aberta por cima. */
   held: boolean;
   heightClass: string;
   onOpen: (index: number) => void;
-  onMissing: (id: string) => void;
+  onFailed: (failure: FailedPhoto) => void;
 };
 
 /**
  * Mural em movimento. As colunas andam só com `transform`, em sentidos alternados, e param
  * fora da tela, com a aba oculta, durante o toque ou o foco e quando a cliente pede.
  */
-export default function PhotoWall({ photos, missing, held, heightClass, onOpen, onMissing }: Props) {
+export default function PhotoWall({
+  photos,
+  health,
+  recovery,
+  held,
+  heightClass,
+  onOpen,
+  onFailed,
+}: WallProps) {
   const wall = useRef<HTMLDivElement>(null);
   const release = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [paused, setPaused] = useState(false);
@@ -108,7 +141,7 @@ export default function PhotoWall({ photos, missing, held, heightClass, onOpen, 
     [],
   );
 
-  if (still) return <StillGrid {...{ photos, missing, onOpen, onMissing }} />;
+  if (still) return <StillGrid {...{ photos, health, recovery, onOpen, onFailed }} />;
 
   function hold() {
     if (release.current) clearTimeout(release.current);
@@ -145,6 +178,7 @@ export default function PhotoWall({ photos, missing, held, heightClass, onOpen, 
           /** Vez da foto: na coluna que desce, depois das primeiras entram as do fim. */
           const turn = (place: number) =>
             down && place >= FIRST ? FIRST + (lane.length - 1 - place) : place;
+          const standIns = findStandIns(lane, health, recovery.hasLoaded);
 
           return (
             <div
@@ -161,21 +195,28 @@ export default function PhotoWall({ photos, missing, held, heightClass, onOpen, 
               >
                 {[false, true].map((copy) => (
                   <div key={String(copy)} className="flex flex-col gap-3 pb-3 md:gap-4 md:pb-4">
-                    {lane.map(({ photo, index }, place) => (
-                      <CommunityPhoto
-                        key={photo.id}
-                        photo={photo}
-                        requested={turn(place) < reach}
-                        eager
-                        missing={missing.includes(photo.id)}
-                        sizes={SIZES}
-                        label={`Ver look: ${photoAlt(photo)}`}
-                        decorative={copy}
-                        style={{ aspectRatio: ratioOf(photo) }}
-                        onOpen={() => onOpen(index)}
-                        onMissing={onMissing}
-                      />
-                    ))}
+                    {lane.map((own, place) => {
+                      const standIn = standIns.get(own.photo.id);
+                      const { photo, index } = standIn ?? own;
+                      return (
+                        <CommunityPhoto
+                          key={standIn ? `${own.photo.id}:${photo.id}` : photo.id}
+                          photo={photo}
+                          requested={turn(place) < reach}
+                          eager
+                          health={healthOf(health, photo.id, "card")}
+                          sizes={SIZES}
+                          label={`Ver look: ${photoAlt(photo)}`}
+                          // Quem empresta a foto já é lido no próprio lugar.
+                          decorative={copy || standIn !== undefined}
+                          // O cartão mantém a medida: nada se desloca com a troca.
+                          style={{ aspectRatio: ratioOf(own.photo) }}
+                          onOpen={() => onOpen(index)}
+                          onLoaded={recovery.loaded}
+                          onFailed={onFailed}
+                        />
+                      );
+                    })}
                   </div>
                 ))}
               </div>
@@ -198,26 +239,33 @@ export default function PhotoWall({ photos, missing, held, heightClass, onOpen, 
 /** Movimento reduzido, economia de dados ou rede lenta: as mesmas fotos, paradas. */
 function StillGrid({
   photos,
-  missing,
+  health,
+  recovery,
   onOpen,
-  onMissing,
-}: Pick<Props, "photos" | "missing" | "onOpen" | "onMissing">) {
+  onFailed,
+}: Pick<WallProps, "photos" | "health" | "recovery" | "onOpen" | "onFailed">) {
   const [all, setAll] = useState(false);
-  const shown = all ? photos : photos.slice(0, STILL_FIRST);
+  const places = photos.map((photo, index) => ({ photo, index }));
+  const lost = ({ photo }: Place) => healthOf(health, photo.id, "card").state === "lost";
+  // Uma foto que não abre cede a vez para a seguinte enquanto houver outras guardadas.
+  const shown = all
+    ? places
+    : [...places.filter((place) => !lost(place)), ...places.filter(lost)].slice(0, STILL_FIRST);
   return (
     <div>
       <ul className="mx-auto grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        {shown.map((photo, index) => (
+        {shown.map(({ photo, index }) => (
           <li key={photo.id}>
             <CommunityPhoto
               photo={photo}
               requested
-              missing={missing.includes(photo.id)}
+              health={healthOf(health, photo.id, "card")}
               sizes="(max-width: 639px) 46vw, 220px"
               label={`Ver look: ${photoAlt(photo)}`}
               className="aspect-[4/5]"
               onOpen={() => onOpen(index)}
-              onMissing={onMissing}
+              onLoaded={recovery.loaded}
+              onFailed={onFailed}
             />
           </li>
         ))}

@@ -24,7 +24,7 @@ import { GALLERY_VERSION } from './community.gallery';
 import { isPhotoVariant, MAX_PHOTO_BYTES } from './community.rules';
 import { CommunityService } from './community.service';
 import { MyItemsDto, MyPhotosDto, SubmitPhotoDto } from './dto/community.dto';
-import { sendPhoto } from './send-photo';
+import { confirmPhoto, sendPhoto } from './send-photo';
 import { UploadAccessGuard } from './upload-access.guard';
 
 @Controller('community')
@@ -60,7 +60,7 @@ export class CommunityController {
     const bytes = known ? null : await this.community.readPublic(id, variant);
     response.set({ 'Cache-Control': 'private, no-cache', 'X-Accel-Expires': '0', ETag: etag });
     if (bytes) sendPhoto(response, bytes);
-    else response.status(304).end();
+    else confirmPhoto(response);
   }
 
   @Get('mine')

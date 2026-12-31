@@ -10,6 +10,7 @@ import DashboardCards from "./components/DashboardCards";
 import RecentOrdersPanel from "./components/RecentOrdersPanel";
 import RevenueChart from "./components/RevenueChart";
 import StockOverviewPanel, { type PendingItem } from "./components/StockOverviewPanel";
+import VisitsPanel from "./components/VisitsPanel";
 import { queueOf, salesOf } from "./metrics";
 import type { Order } from "./orders/types/types";
 import type { Product } from "./products/types/types";
@@ -69,15 +70,20 @@ export default function DashboardPage() {
         <>
           <DashboardCards queue={queue} />
           <RevenueChart sales={sales} period={period} onPeriod={setPeriod} />
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <RecentOrdersPanel orders={orders.data.slice(0, 6)} />
-            {products.data ? (
-              <StockOverviewPanel products={products.data} pending={supply.data} />
-            ) : (
-              <div className="skeleton h-80" />
-            )}
-          </div>
         </>
+      )}
+
+      <VisitsPanel />
+
+      {orders.data && (
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <RecentOrdersPanel orders={orders.data.slice(0, 6)} />
+          {products.data ? (
+            <StockOverviewPanel products={products.data} pending={supply.data} />
+          ) : (
+            <div className="skeleton h-80" />
+          )}
+        </div>
       )}
 
       {(orders.data || orders.error) && (

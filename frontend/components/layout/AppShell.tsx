@@ -14,6 +14,7 @@ import WhatsAppFloat from "@/components/commerce/WhatsAppFloat";
 import Script from "next/script";
 import { Suspense } from "react";
 import CampaignParams from "@/components/analytics/CampaignParams";
+import VisitCounter from "@/components/analytics/VisitCounter";
 import { MotionConfig } from "framer-motion";
 
 export default function AppShell({
@@ -40,6 +41,7 @@ export default function AppShell({
       <Suspense fallback={null}>
         <CampaignParams />
       </Suspense>
+      <VisitCounter />
 
       <a
         href="#conteudo"

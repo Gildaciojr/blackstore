@@ -1,11 +1,15 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Camera, Instagram } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import CommunityPhoto from "@/components/community/CommunityPhoto";
+// Junto da Home, com cerca de 4 KB: baixados só ao chegar à seção, uma queda de rede naquele
+// instante derrubava a página inteira, sem nova tentativa.
+import PhotoViewer from "@/components/community/PhotoViewer";
+import PhotoWall from "@/components/community/PhotoWall";
 import { useGalleryRefresh } from "@/hooks/useGalleryRefresh";
+import { usePhotoRecovery } from "@/hooks/usePhotoRecovery";
 import { useNearViewport } from "@/hooks/useNearViewport";
 import { apiFetch } from "@/lib/api";
 import {
@@ -16,16 +20,13 @@ import {
   type Gallery,
   type GalleryPhoto,
 } from "@/lib/community";
+import { healthOf, type FailedPhoto, type Health } from "@/lib/photoRecovery";
 import { STORE_WHATSAPP_URL } from "@/lib/whatsapp";
 
-/** O movimento e a janela só entram quando a cliente chega perto da seção. */
-const PhotoWall = dynamic(() => import("@/components/community/PhotoWall"), { ssr: false });
-const PhotoViewer = dynamic(() => import("@/components/community/PhotoViewer"), { ssr: false });
+const WALL_HEIGHT = "h-[27rem] sm:h-[31rem] lg:h-[36rem]";
 
 /** Com menos fotos que isto, o movimento repetiria as mesmas o tempo todo. */
 export const WALL_MINIMUM = 6;
-
-const WALL_HEIGHT = "h-[27rem] sm:h-[31rem] lg:h-[36rem]";
 
 export default function CommunitySection({
   initialGallery,
@@ -38,23 +39,25 @@ export default function CommunitySection({
   const [gallery, setGallery] = useState(initialGallery);
   /** A foto aberta e o lugar dela, para as setas continuarem dali se ela sair da galeria. */
   const [open, setOpen] = useState<{ photo: GalleryPhoto; index: number } | null>(null);
-  const [missing, setMissing] = useState<string[]>([]);
+  const { recovery, health } = usePhotoRecovery();
   const [area, near] = useNearViewport<HTMLDivElement>("70% 0px");
 
   const stale = initialGallery === null || reused;
   const refresh = useCallback(
     () =>
       apiFetch<unknown>(GALLERY_PATH)
-        .then((data) =>
-          setGallery((current) => {
-            const next = parseGallery(data);
+        .then((data) => {
+          const next = parseGallery(data);
+          if (!next) return;
+          setGallery((current) =>
             // Sem novidade, nada é redesenhado e o mural segue de onde está.
-            return !next || JSON.stringify(next) === JSON.stringify(current) ? current : next;
-          }),
-        )
+            JSON.stringify(next) === JSON.stringify(current) ? current : next,
+          );
+          recovery.confirm(next.photos);
+        })
         // Sem resposta, fica o que já está na tela.
         .catch(() => undefined),
-    [],
+    [recovery],
   );
 
   const section = useRef<HTMLElement>(null);
@@ -72,20 +75,12 @@ export default function CommunitySection({
     if (near && stale) check(true);
   }, [near, stale, check]);
 
-  // A conexão voltou: as fotos que falharam são pedidas de novo.
-  useEffect(() => {
-    const retry = () => setMissing([]);
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, []);
-
-  const markMissing = useCallback(
-    (id: string) => {
-      setMissing((known) => (known.includes(id) ? known : [...known, id]));
+  const onFailed = useCallback(
+    (failure: FailedPhoto) => {
       // Pode ter sido retirada: a lista atual diz se ela sai de vez.
-      check();
+      if (recovery.report(failure)) check();
     },
-    [check],
+    [check, recovery],
   );
 
   // Desligada no painel: a seção inteira sai da Home.
@@ -156,16 +151,23 @@ export default function CommunitySection({
               {near && (
                 <PhotoWall
                   photos={photos}
-                  missing={missing}
+                  health={health}
+                  recovery={recovery}
                   held={open !== null}
                   heightClass={WALL_HEIGHT}
                   onOpen={show}
-                  onMissing={markMissing}
+                  onFailed={onFailed}
                 />
               )}
             </div>
           ) : (
-            <FewPhotos photos={photos} missing={missing} onOpen={show} onMissing={markMissing} />
+            <FewPhotos
+              photos={photos}
+              health={health}
+              onOpen={show}
+              onLoaded={recovery.loaded}
+              onFailed={onFailed}
+            />
           )}
         </div>
       </div>
@@ -174,9 +176,9 @@ export default function CommunitySection({
         <PhotoViewer
           photos={photos}
           current={open}
-          missing={missing}
+          health={health}
           onMove={show}
-          onMissing={markMissing}
+          onFailed={onFailed}
           onClose={() => setOpen(null)}
         />
       )}
@@ -209,14 +211,16 @@ const FRAME = "rounded-2xl border border-white/10 bg-[linear-gradient(160deg,#1a
 
 function FewPhotos({
   photos,
-  missing,
+  health,
   onOpen,
-  onMissing,
+  onLoaded,
+  onFailed,
 }: {
   photos: GalleryPhoto[];
-  missing: string[];
+  health: Health;
   onOpen: (index: number) => void;
-  onMissing: (id: string) => void;
+  onLoaded: (id: string) => void;
+  onFailed: (failure: FailedPhoto) => void;
 }) {
   if (photos.length === 0) {
     return (
@@ -241,12 +245,13 @@ function FewPhotos({
           <CommunityPhoto
             photo={photo}
             requested
-            missing={missing.includes(photo.id)}
+            health={healthOf(health, photo.id, "card")}
             sizes={tiles === 2 ? "(max-width: 639px) 46vw, 280px" : "(max-width: 639px) 46vw, 220px"}
             label={`Ver look: ${photoAlt(photo)}`}
             className="aspect-[4/5]"
             onOpen={() => onOpen(index)}
-            onMissing={onMissing}
+            onLoaded={onLoaded}
+            onFailed={onFailed}
           />
         </li>
       ))}

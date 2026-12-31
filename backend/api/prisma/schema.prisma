@@ -715,3 +715,53 @@ model CommunityPhotoFile {
 
   @@id([photoId, variant])
 }
+
+// Fase 10.9: contagem de visitas. Sem relação com clientes, pedidos ou produtos.
+enum VisitDevice {
+  MOBILE
+  DESKTOP
+  TABLET
+  OTHER
+}
+
+enum VisitSource {
+  INSTAGRAM
+  FACEBOOK
+  GOOGLE
+  WHATSAPP
+  TIKTOK
+  DIRECT
+  OTHER
+}
+
+enum VisitMedium {
+  PAID
+  ORGANIC
+  UNKNOWN
+}
+
+model VisitSession {
+  id           Int         @id @default(autoincrement())
+  visitorId    String      @db.Uuid
+  startedAt    DateTime    @db.Timestamptz(3)
+  lastSeenAt   DateTime    @db.Timestamptz(3)
+  device       VisitDevice
+  views        Int         @default(0)
+  recentEvents String[]    @default([]) @db.Uuid
+  source       VisitSource @default(OTHER)
+  medium       VisitMedium @default(UNKNOWN)
+  campaign     String?     @db.VarChar(40)
+
+  @@index([visitorId, startedAt])
+  @@index([startedAt])
+}
+
+model VisitMinute {
+  minute          DateTime    @db.Timestamptz(0)
+  device          VisitDevice
+  views           Int         @default(0)
+  anonymousViews  Int         @default(0)
+  anonymousVisits Int         @default(0)
+
+  @@id([minute, device])
+}
